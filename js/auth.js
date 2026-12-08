@@ -28,7 +28,7 @@ function showView(view) {
     view.classList.remove('hidden');
 }
 
-// Semak sesi semasa halaman dibuka
+// Semak sesi semasa halaman dibuka & asingkan mengikut peranan
 async function checkSessionAndRoute() {
     clearAlert();
     const { data: { session }, error } = await supabaseClient.auth.getSession();
@@ -41,38 +41,48 @@ async function checkSessionAndRoute() {
     const user = session.user;
 
     // 1. Semak peranan (role) dalam jadual profiles
-    const { data: profile, error: profileErr } = await supabaseClient
+    let { data: profile, error: profileErr } = await supabaseClient
         .from('profiles')
         .select('role')
         .eq('id', user.id)
-        .single();
+        .maybeSingle();
 
-    if (profileErr || !profile) {
+    // Jika akaun Google baru pertama kali masuk & belum ada baris profil, cipta lalai 'student'
+    if (!profile && !profileErr) {
+        const { data: newProfile, error: insertErr } = await supabaseClient
+            .from('profiles')
+            .insert({ id: user.id, email: user.email, role: 'student' })
+            .select('role')
+            .single();
+
+        if (!insertErr) profile = newProfile;
+    }
+
+    if (!profile) {
         showAlert('Gagal memuatkan profil pengguna. Sila cuba log masuk semula.');
         showView(loginSection);
         return;
     }
 
-    // Jika Pengajar -> terus ke dashboard pengajar
-if (profile.role === 'lecturer' || profile.role === 'admin') {
+    // 2. Jika Pengajar atau Admin -> terus ke dashboard pengajar
+    if (profile.role === 'lecturer' || profile.role === 'admin') {
         window.location.replace('lecturer.html');
         return;
     }
 
-    // 2. Jika Pelajar -> semak sama ada akaun Google sudah diikat dalam students_master
+    // 3. Jika Pelajar -> semak sama ada akaun Google sudah diikat dalam students_master
     const { data: studentRecord } = await supabaseClient
         .from('students_master')
-        .select('course_name')
+        .select('ic_number')
         .eq('user_id', user.id)
         .maybeSingle();
 
     if (studentRecord) {
-        // Sudah disahkan sebelum ini -> terus masuk ke halaman peperiksaan
         window.location.replace('student.html');
         return;
     }
 
-    // Belum disahkan -> minta No. Kad Pengenalan
+    // Belum disahkan -> minta No. Kad Pengenalan untuk diikat dengan Google
     loggedEmailEl.textContent = `Log masuk sebagai: ${user.email}`;
     showView(icSection);
 }
@@ -113,7 +123,6 @@ icForm.addEventListener('submit', async (e) => {
         input_ic: cleanIc
     });
 
-    // Kosongkan medan input serta-merta atas faktor keselamatan
     icInput.value = '';
 
     if (error) {
