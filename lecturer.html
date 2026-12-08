@@ -565,17 +565,21 @@
         <div class="container">
             <div id="global-alert" class="alert hidden"></div>
 
-            <!-- TAB 1: SENARAI PELAJAR -->
-            <!-- TAB 1: SENARAI PELAJAR -->
+
+<!-- TAB 1: SENARAI PELAJAR -->
             <section id="tab-students" class="panel">
                 <div class="panel-header">
                     <h2>Muat Naik Senarai Induk Pelajar</h2>
-                    <button id="btn-toggle-pii" class="btn btn-outline" type="button">Papar No. KP Penuh</button>
+                    <div style="display: flex; gap: 8px;">
+                        <button id="btn-delete-selected" class="btn btn-danger-outline hidden" type="button">
+                            Padam Dipilih (<span id="selected-count">0</span>)
+                        </button>
+                        <button id="btn-toggle-pii" class="btn btn-outline" type="button">Papar No. KP Penuh</button>
+                    </div>
                 </div>
                 <div class="panel-body">
                     <p class="desc">
-                        Muat naik terus fail Excel (<code>.xlsx</code> / <code>.csv</code>) daripada sistem pendaftaran. Sistem akan membaca lajur:
-                        <code>Sesi Pengambilan</code>, <code>Kod Kursus</code>, <code>Nama Kursus</code>, <code>No. Kad Pengenalan</code>, <code>Nama Pelajar</code>, <code>Jantina</code>, <code>Bangsa</code>, <code>Tarikh Dikemaskini</code>.
+                        Muat naik terus fail Excel (<code>.xlsx</code> / <code>.csv</code>) daripada sistem pendaftaran.
                     </p>
 
                     <div style="display: flex; flex-wrap: wrap; align-items: end; gap: 10px;">
@@ -588,10 +592,34 @@
                         </button>
                     </div>
 
-                    <div class="table-wrap">
+                    <!-- FUNGSI 1: BAR PAGINATION & JUMLAH REKOD -->
+                    <div class="table-toolbar">
+                        <div class="pagination-bar">
+                            <span>Halaman</span>
+                            <button id="btn-first-page" class="page-btn" type="button" title="Halaman Pertama">&laquo;</button>
+                            <button id="btn-prev-page" class="page-btn" type="button" title="Sebelum">&lsaquo;</button>
+                            <input id="input-page-num" class="page-input" type="number" min="1" value="1">
+                            <button id="btn-next-page" class="page-btn" type="button" title="Seterusnya">&rsaquo;</button>
+                            <button id="btn-last-page" class="page-btn" type="button" title="Halaman Terakhir">&raquo;</button>
+                            <span>dari <strong id="total-pages">1</strong> jumlah halaman &nbsp;[Jumlah <strong id="total-records">0</strong> rekod]</span>
+                        </div>
+                        <div>
+                            <select id="select-page-size" class="page-size-select">
+                                <option value="20">20 / halaman</option>
+                                <option value="50" selected>50 / halaman</option>
+                                <option value="100">100 / halaman</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="table-wrap" style="margin-top: 0;">
                         <table>
                             <thead>
                                 <tr>
+                                    <!-- FUNGSI 3: CHECKBOX PILIH SEMUA -->
+                                    <th class="cb-col">
+                                        <input type="checkbox" id="cb-select-all" title="Pilih semua di halaman ini">
+                                    </th>
                                     <th>Sesi Pengambilan</th>
                                     <th>Kod Kursus</th>
                                     <th>Nama Kursus</th>
@@ -599,18 +627,45 @@
                                     <th>Nama Pelajar</th>
                                     <th>Jantina</th>
                                     <th>Bangsa</th>
-                                    <th>Tarikh Dikemaskini</th>
+                                    <th>No. Matrik / Tarikh</th>
                                     <th>Status Google</th>
+                                </tr>
+                                <!-- FUNGSI 2: BARIS PENAPIS (FILTER) SETIAP LAJUR -->
+                                <tr class="filter-row">
+                                    <th class="cb-col"></th>
+                                    <th><input type="text" id="f-session" class="filter-input" placeholder="cth: 202607"></th>
+                                    <th><input type="text" id="f-code" class="filter-input" placeholder="cth: SAE"></th>
+                                    <th><input type="text" id="f-course" class="filter-input" placeholder="Cari kursus..."></th>
+                                    <th><input type="text" id="f-ic" class="filter-input" placeholder="Cari No. KP..."></th>
+                                    <th><input type="text" id="f-name" class="filter-input" placeholder="Cari nama..."></th>
+                                    <th>
+                                        <select id="f-gender" class="filter-select">
+                                            <option value="">Semua</option>
+                                        </select>
+                                    </th>
+                                    <th>
+                                        <select id="f-race" class="filter-select">
+                                            <option value="">Semua</option>
+                                        </select>
+                                    </th>
+                                    <th><input type="text" id="f-matric" class="filter-input" placeholder="Cari..."></th>
+                                    <th>
+                                        <select id="f-status" class="filter-select">
+                                            <option value="">Semua</option>
+                                            <option value="bound">Sudah Diikat</option>
+                                            <option value="unbound">Belum Daftar</option>
+                                        </select>
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody id="students-tbody">
-                                <tr><td colspan="9">Memuatkan senarai pelajar...</td></tr>
+                                <tr><td colspan="10">Memuatkan senarai pelajar...</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </section>
-
+            
             <!-- TAB 2: KERTAS SOALAN PDF & SKEMA -->
             <section id="tab-exams" class="panel hidden">
                 <div class="panel-header">
