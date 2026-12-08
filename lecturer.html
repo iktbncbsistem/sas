@@ -418,6 +418,95 @@
             .modal-backdrop { position: static; background: none; padding: 0; }
             .modal-box { max-height: none; border: none; padding: 0; }
         }
+
+
+
+/* Bar Pagination & Tindakan Pukal */
+        .table-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-top: 16px;
+            margin-bottom: 8px;
+            font-size: 13px;
+            color: var(--gh-muted);
+        }
+
+        .pagination-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .page-btn {
+            background: var(--gh-bg-subtle);
+            border: 1px solid var(--gh-border);
+            color: var(--gh-text);
+            border-radius: 6px;
+            padding: 3px 9px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .page-btn:hover:not(:disabled) {
+            background: #eaeef2;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .page-input {
+            width: 48px;
+            text-align: center;
+            padding: 3px 6px;
+            border: 1px solid var(--gh-border);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .page-size-select {
+            padding: 3px 8px;
+            border: 1px solid var(--gh-border);
+            border-radius: 6px;
+            font-size: 13px;
+            background: #fff;
+        }
+
+        /* Baris Penapis (Filter) dalam Jadual */
+        .filter-row th {
+            background: #fffef0;
+            padding: 6px 8px;
+        }
+
+        .filter-input, .filter-select {
+            width: 100%;
+            min-width: 70px;
+            padding: 4px 6px;
+            font-size: 12px;
+            border: 1px solid var(--gh-border);
+            border-radius: 4px;
+            background: #fff;
+            color: var(--gh-text);
+            outline: none;
+        }
+
+        .filter-input:focus, .filter-select:focus {
+            border-color: var(--gh-accent);
+        }
+
+        .cb-col {
+            width: 36px;
+            text-align: center !important;
+        }
+
+
+
+        
     </style>
 </head>
 <body>
