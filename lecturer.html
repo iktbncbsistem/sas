@@ -358,6 +358,32 @@
         .inline-form { display: flex; gap: 8px; margin-bottom: 12px; }
         .inline-form input { flex: 1; padding: 5px 10px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 13px; }
 
+
+/* Header Rasmi Berlogo KBS & ILKBS */
+        .ilkbs-logo-header {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 6px 0 10px;
+        }
+        .ilkbs-logo-header td {
+            border: none !important;
+            padding: 4px !important;
+            vertical-align: middle;
+            background: #fff !important;
+        }
+        .ilkbs-logo-img {
+            max-height: 62px;
+            max-width: 110px;
+            object-fit: contain;
+        }
+        /* Ruang Luas Khusus Untuk Stamping Cop Jawatan & Tandatangan Hidup PS / PVS */
+        .stamp-box-cell {
+            height: 125px !important;
+            vertical-align: bottom !important;
+            position: relative;
+        }
+        
+        
         @media print {
             @page { size: A4 portrait; margin: 12mm; }
             body * { visibility: hidden; }
@@ -830,22 +856,24 @@
         </div>
     </div>
 
-    <!-- MODAL SLIP RASMI KERTAS JAWAPAN & PENGESAHAN PS / PVS -->
+<!-- MODAL SLIP RASMI KERTAS JAWAPAN & PENGESAHAN PS / PVS -->
     <div id="paper-modal" class="modal-backdrop hidden">
         <div class="modal-box">
-            <div class="no-print" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--gh-border);">
-                <h3 style="font-size: 15px; margin: 0;">Slip Rasmi Format ILKBS (Version 3.1)</h3>
-                <div style="display: flex; gap: 8px;">
-                    <button id="btn-print-paper" class="btn btn-primary" type="button">Cetak / Simpan PDF Rasmi</button>
+            <div class="no-print" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--gh-border);">
+                <h3 style="font-size: 15px; margin: 0;">Dokumen Fail Kulit Keras Pelajar (Format Rasmi ILKBS)</h3>
+                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <button id="btn-download-full-pdf" class="btn btn-primary" type="button">
+                        Muat Turun PDF Penuh (Muka Depan + Soalan + PS/PVS)
+                    </button>
+                    <button id="btn-print-paper" class="btn btn-outline" type="button">Cetak Slip &amp; Jawapan</button>
                     <button id="btn-close-modal" class="btn btn-outline" type="button">Tutup</button>
                 </div>
             </div>
 
-            <!-- Bar Kemas Kini Pantas Nama Pengajar Subjek (PS) (Tidak dicetak) -->
             <div class="ps-profile-bar no-print">
                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1;">
-                    <strong>Nama Pengajar Subjek (PS) pada Slip:</strong>
-                    <input type="text" id="slip-ps-name-input" placeholder="Taip Nama Penuh Pengajar Subjek..." style="flex: 1; min-width: 220px; padding: 4px 8px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 12.5px;">
+                    <strong>Nama Pengajar Subjek (PS):</strong>
+                    <input type="text" id="slip-ps-name-input" placeholder="Kosongkan jika mahu guna cop nama penuh manual..." style="flex: 1; min-width: 220px; padding: 4px 8px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 12.5px;">
                     <button id="btn-save-ps-name-inline" class="btn btn-sm btn-outline" type="button">Simpan Nama PS</button>
                 </div>
             </div>
@@ -855,6 +883,6 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/lecturer.js?v=8"></script>
+    <script src="js/lecturer.js?v=9"></script>
 </body>
 </html>
