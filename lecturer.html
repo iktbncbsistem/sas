@@ -21,44 +21,33 @@
             --gh-accent: #0969da;
             --gh-tab-active: #fd8c73;
             --gh-danger: #cf222e;
-            --sidebar-width: 260px;
+            --sidebar-width: 270px;
         }
 
         body {
-            display: block;
-            padding: 0;
-            background: var(--gh-bg);
-            color: var(--gh-text);
+            display: block; padding: 0; background: var(--gh-bg); color: var(--gh-text);
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
-            font-size: 14px;
-            line-height: 1.5;
+            font-size: 14px; line-height: 1.5;
         }
 
         /* Header */
-        .gh-header {
-            background: var(--gh-bg-subtle);
-            border-bottom: 1px solid var(--gh-border);
-            padding: 12px 20px;
-        }
-
-        .gh-header-top {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
+        .gh-header { background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border); padding: 12px 20px; }
+        .gh-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
         .gh-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; }
         .gh-brand svg, .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
         .gh-brand .repo { font-weight: 600; color: var(--gh-text); }
 
         .gh-pill {
             font-size: 12px; font-weight: 500; color: var(--gh-muted);
-            border: 1px solid var(--gh-border); border-radius: 999px;
-            padding: 1px 8px; background: #fff;
+            border: 1px solid var(--gh-border); border-radius: 999px; padding: 1px 8px; background: #fff;
         }
         .gh-pill.admin-pill { color: #8250df; border-color: #d8b9ff; background: #fbefff; }
+        .sem-pill {
+            font-size: 11px; font-weight: 600; color: #0969da;
+            background: #ddf4ff; border: 1px solid rgba(9, 105, 218, 0.25);
+            border-radius: 999px; padding: 0 7px; white-space: nowrap;
+        }
+        .sem-pill.archived { color: #656d76; background: #eaeef2; border-color: #d0d7de; }
 
         .gh-user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--gh-muted); }
 
@@ -85,21 +74,33 @@
         .sidebar-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
         .sidebar-close-btn { background: transparent; border: none; cursor: pointer; color: var(--gh-muted); border-radius: 4px; padding: 2px 6px; }
         .sidebar-close-btn:hover { background: rgba(208, 215, 222, 0.4); color: var(--gh-text); }
-        .sidebar-body { flex: 1; overflow-y: auto; padding: 12px; }
-        .btn-new-group { width: 100% !important; margin-bottom: 12px; }
+        .sidebar-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; }
+        .btn-new-group { width: 100% !important; margin-bottom: 10px; }
+
+        .archive-toggle {
+            display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--gh-muted);
+            margin-bottom: 10px; cursor: pointer; user-select: none;
+        }
 
         .group-list { display: flex; flex-direction: column; gap: 4px; }
         .group-item {
-            display: flex; flex-direction: column; padding: 8px 12px; border-radius: 6px;
+            display: flex; flex-direction: column; padding: 8px 10px; border-radius: 6px;
             border: 1px solid transparent; cursor: pointer; font-size: 13px;
             text-align: left; background: transparent; width: 100%;
         }
         .group-item:hover { background: rgba(208, 215, 222, 0.3); }
         .group-item.active { background: #fff; border-color: var(--gh-border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
-        .group-code { font-weight: 600; color: var(--gh-text); }
+        .group-code { font-weight: 600; color: var(--gh-text); display: flex; align-items: center; justify-content: space-between; gap: 6px; }
         .group-name { font-size: 11px; color: var(--gh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
         .gh-main { flex: 1; min-width: 0; padding: 16px 20px 48px; background: #fff; }
+
+        /* Bar Kumpulan Aktif & Tindakan Semester */
+        .group-topbar {
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+            gap: 10px; margin-bottom: 12px; font-size: 13px; color: var(--gh-muted);
+        }
+        .group-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
         /* Tab Navigasi */
         .gh-nav { display: flex; gap: 8px; border-bottom: 1px solid var(--gh-border); margin-bottom: 20px; overflow-x: auto; }
@@ -135,14 +136,14 @@
         .btn-danger-outline:hover:not(:disabled) { background: var(--gh-danger); color: #fff; border-color: var(--gh-danger); }
 
         /* Bar Muat Naik Sebaris */
-        .upload-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 560px; margin-bottom: 16px; }
+        .upload-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 680px; margin-bottom: 16px; }
         .upload-bar input[type="file"] {
             flex: 1; min-width: 220px; padding: 4px 8px; font-size: 13px;
             border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-bg-subtle);
         }
 
         /* Form */
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
         .form-group { margin-bottom: 14px; }
         .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
         .form-group input, .form-group select { width: 100%; padding: 6px 12px; font-size: 14px; border: 1px solid var(--gh-border); border-radius: 6px; background: #fff; }
@@ -158,11 +159,17 @@
 
         .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--gh-border); border-radius: 6px; }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--gh-border-muted); }
+        th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--gh-border-muted); }
         th { background: var(--gh-bg-subtle); font-weight: 600; color: var(--gh-muted); font-size: 12px; }
-        .filter-row th { background: #fffef0; padding: 6px 8px; }
+        .filter-row th { background: #fffef0; padding: 6px 6px; }
         .filter-input, .filter-select { width: 100%; padding: 4px 6px; font-size: 12px; border: 1px solid var(--gh-border); border-radius: 4px; background: #fff; }
-        .cb-col { width: 36px; text-align: center !important; }
+        .cb-col { width: 34px; text-align: center !important; }
+
+        .status-select { padding: 3px 6px; font-size: 12px; border-radius: 6px; border: 1px solid var(--gh-border); font-weight: 600; cursor: pointer; }
+        .status-select.st-aktif { color: #1a7f37; background: #dafbe1; border-color: rgba(26,127,55,0.3); }
+        .status-select.st-berhenti { color: #cf222e; background: #ffebe9; border-color: rgba(207,34,46,0.3); }
+        .status-select.st-tangguh { color: #9a6700; background: #fff8c5; border-color: rgba(154,103,0,0.3); }
+        .status-select.st-tamat { color: #656d76; background: #eaeef2; border-color: #d0d7de; }
 
         .status-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; }
         .status-active { background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.2); }
@@ -175,7 +182,7 @@
         /* Modal */
         .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 35, 40, 0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
         .modal-box { background: #fff; width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto; border: 1px solid var(--gh-border); border-radius: 8px; padding: 20px; }
-        .modal-box.modal-sm { max-width: 460px; }
+        .modal-box.modal-sm { max-width: 480px; }
         .ans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 14px; }
         .ans-card { padding: 6px 10px; border-radius: 6px; font-size: 13px; border: 1px solid var(--gh-border); }
         .ans-correct { background: #dafbe1; border-color: #82e596; }
@@ -239,6 +246,10 @@
                     <button id="btn-create-group" class="btn btn-outline btn-new-group" type="button">
                         + Kumpulan Baru
                     </button>
+                    <label class="archive-toggle">
+                        <input type="checkbox" id="cb-show-archived">
+                        Papar kumpulan arkib / tamat
+                    </label>
                     <div id="group-list" class="group-list">
                         <div style="color: var(--gh-muted); font-size: 12px; padding: 8px;">Memuatkan kumpulan...</div>
                     </div>
@@ -249,9 +260,18 @@
             <main class="gh-main">
                 <div id="global-alert" class="alert hidden"></div>
 
-                <div style="font-size: 13px; margin-bottom: 12px; color: var(--gh-muted);">
-                    Kumpulan: <strong id="active-group-crumb" style="color: var(--gh-text);">-</strong>
-                    <span id="active-group-desc" style="margin-left: 8px;"></span>
+                <!-- BAR KUMPULAN AKTIF & TINDAKAN SEMESTER -->
+                <div class="group-topbar">
+                    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                        <span>Kumpulan:</span>
+                        <strong id="active-group-crumb" style="color: var(--gh-text);">-</strong>
+                        <span id="active-group-sem" class="sem-pill hidden">Sem 1</span>
+                        <span id="active-group-desc"></span>
+                    </div>
+                    <div id="group-actions-bar" class="group-actions hidden">
+                        <button id="btn-promote-sem" class="btn btn-outline" type="button">Naik Semester &uarr;</button>
+                        <button id="btn-archive-group" class="btn btn-outline" type="button">Arkib / Tamat</button>
+                    </div>
                 </div>
 
                 <!-- TAB NAVIGASI -->
@@ -266,7 +286,8 @@
                 <section id="tab-students" class="panel">
                     <div class="panel-header">
                         <h2>Senarai Induk Pelajar</h2>
-                        <div style="display: flex; gap: 8px;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                            <button id="btn-add-student" class="btn btn-outline" type="button">+ Tambah Pelajar</button>
                             <button id="btn-delete-selected" class="btn btn-danger-outline hidden" type="button">
                                 Padam Dipilih (<span id="selected-count">0</span>)
                             </button>
@@ -274,7 +295,7 @@
                         </div>
                     </div>
                     <div class="panel-body">
-                        <p class="desc">Muat naik fail Excel (<code>.xlsx</code> / <code>.csv</code>) terus untuk kumpulan aktif ini.</p>
+                        <p class="desc">Muat naik fail Excel (<code>.xlsx</code> / <code>.csv</code>) terus untuk kumpulan aktif ini, atau klik <strong>+ Tambah Pelajar</strong> untuk daftar lewat.</p>
 
                         <div class="upload-bar">
                             <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" title="Pilih Fail Excel / CSV">
@@ -303,26 +324,36 @@
                                 <thead>
                                     <tr>
                                         <th class="cb-col"><input type="checkbox" id="cb-select-all"></th>
-                                        <th>Sesi Pengambilan</th>
-                                        <th>Kod Kursus</th>
-                                        <th>Nama Kursus</th>
+                                        <th>Sesi</th>
+                                        <th>Kod</th>
+                                        <th>Sem</th>
                                         <th>No. Kad Pengenalan</th>
                                         <th>Nama Pelajar</th>
                                         <th>Jantina</th>
                                         <th>Bangsa</th>
-                                        <th>No. Matrik / Tarikh</th>
-                                        <th>Status Google</th>
+                                        <th>No. Matrik</th>
+                                        <th>Status Latihan</th>
+                                        <th>Google</th>
                                     </tr>
                                     <tr class="filter-row">
                                         <th class="cb-col"></th>
                                         <th><input type="text" id="f-session" class="filter-input" placeholder="Tapis..."></th>
                                         <th><input type="text" id="f-code" class="filter-input" placeholder="Tapis..."></th>
-                                        <th><input type="text" id="f-course" class="filter-input" placeholder="Tapis..."></th>
-                                        <th><input type="text" id="f-ic" class="filter-input" placeholder="Tapis..."></th>
-                                        <th><input type="text" id="f-name" class="filter-input" placeholder="Tapis..."></th>
+                                        <th><input type="text" id="f-sem" class="filter-input" placeholder="Sem..."></th>
+                                        <th><input type="text" id="f-ic" class="filter-input" placeholder="No. KP..."></th>
+                                        <th><input type="text" id="f-name" class="filter-input" placeholder="Nama..."></th>
                                         <th><select id="f-gender" class="filter-select"><option value="">Semua</option></select></th>
                                         <th><select id="f-race" class="filter-select"><option value="">Semua</option></select></th>
-                                        <th><input type="text" id="f-matric" class="filter-input" placeholder="Tapis..."></th>
+                                        <th><input type="text" id="f-matric" class="filter-input" placeholder="Matrik..."></th>
+                                        <th>
+                                            <select id="f-train-status" class="filter-select">
+                                                <option value="">Semua</option>
+                                                <option value="Aktif">Aktif</option>
+                                                <option value="Berhenti">Berhenti</option>
+                                                <option value="Tangguh">Tangguh</option>
+                                                <option value="Tamat">Tamat</option>
+                                            </select>
+                                        </th>
                                         <th>
                                             <select id="f-status" class="filter-select">
                                                 <option value="">Semua</option>
@@ -333,7 +364,7 @@
                                     </tr>
                                 </thead>
                                 <tbody id="students-tbody">
-                                    <tr><td colspan="10">Memuatkan senarai pelajar...</td></tr>
+                                    <tr><td colspan="11">Memuatkan senarai pelajar...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -346,7 +377,7 @@
                         <h2>Muat Naik Kertas Soalan (PDF) & Skema Jawapan</h2>
                     </div>
                     <div class="panel-body">
-                        <p class="desc">Fail PDF soalan akan diikat secara khusus ke dalam kumpulan yang sedang aktif.</p>
+                        <p class="desc">Fail PDF soalan akan diikat secara automatik ke <strong>Kumpulan</strong> & <strong>Semester</strong> yang sedang aktif.</p>
                         <form id="exam-form">
                             <div class="grid-2">
                                 <div class="form-group">
@@ -374,13 +405,14 @@
                                 <thead>
                                     <tr>
                                         <th>Tajuk Penilaian</th>
+                                        <th>Semester</th>
                                         <th>Bil. Soalan</th>
                                         <th>Status</th>
                                         <th>Tindakan</th>
                                     </tr>
                                 </thead>
                                 <tbody id="exams-tbody">
-                                    <tr><td colspan="4">Memuatkan senarai penilaian...</td></tr>
+                                    <tr><td colspan="5">Memuatkan senarai penilaian...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -416,10 +448,9 @@
                     </div>
                 </section>
 
-                <!-- TAB 4: TETAPAN ADMIN (DATA INDUK & PENGGUNA) -->
+                <!-- TAB 4: TETAPAN ADMIN -->
                 <section id="tab-admin" class="hidden">
                     <div class="admin-grid">
-                        <!-- Panel Sesi Pengambilan -->
                         <div class="panel">
                             <div class="panel-header"><h3>Sesi Pengambilan (Dropdown)</h3></div>
                             <div class="panel-body">
@@ -436,7 +467,6 @@
                             </div>
                         </div>
 
-                        <!-- Panel Senarai Kursus -->
                         <div class="panel">
                             <div class="panel-header"><h3>Senarai Kursus (Dropdown)</h3></div>
                             <div class="panel-body">
@@ -446,7 +476,7 @@
                                     <button class="btn btn-primary" type="submit">Tambah</button>
                                 </form>
                                 <div class="upload-bar" style="margin-bottom: 12px;">
-                                    <input type="file" id="admin-course-excel" accept=".xlsx,.xls,.csv" title="Muat naik Excel Kursus (lajur: Kod Kursus, Nama Kursus)">
+                                    <input type="file" id="admin-course-excel" accept=".xlsx,.xls,.csv">
                                     <button id="btn-upload-courses" class="btn btn-outline" type="button">Import Excel Kursus</button>
                                 </div>
                                 <div class="table-wrap" style="max-height: 260px; overflow-y: auto;">
@@ -459,7 +489,6 @@
                         </div>
                     </div>
 
-                    <!-- Panel Urus Peranan Pengguna -->
                     <div class="panel">
                         <div class="panel-header"><h3>Urus Peranan Pengguna (Lantik Pengajar / Admin)</h3></div>
                         <div class="panel-body">
@@ -487,19 +516,60 @@
             <form id="create-group-form">
                 <div class="form-group">
                     <label for="group-session-select">Sesi Pengambilan</label>
-                    <select id="group-session-select" required>
-                        <option value="">-- Pilih Sesi --</option>
-                    </select>
+                    <select id="group-session-select" required><option value="">-- Pilih Sesi --</option></select>
                 </div>
                 <div class="form-group">
                     <label for="group-course-select">Kod & Nama Kursus</label>
-                    <select id="group-course-select" required>
-                        <option value="">-- Pilih Kursus --</option>
+                    <select id="group-course-select" required><option value="">-- Pilih Kursus --</option></select>
+                </div>
+                <div class="form-group">
+                    <label for="group-sem-select">Semester Permulaan</label>
+                    <select id="group-sem-select" required>
+                        <option value="Sem 1" selected>Sem 1</option>
+                        <option value="Sem 2">Sem 2</option>
+                        <option value="Sem 3">Sem 3</option>
+                        <option value="Sem 4">Sem 4</option>
                     </select>
                 </div>
-                <button id="btn-submit-group" class="btn btn-primary" style="width: 100%;" type="submit">
-                    Cipta Kumpulan
-                </button>
+                <button id="btn-submit-group" class="btn btn-primary" style="width: 100%;" type="submit">Cipta Kumpulan</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL TAMBAH PELAJAR MANUAL -->
+    <div id="student-modal" class="modal-backdrop hidden">
+        <div class="modal-box modal-sm">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="font-size: 15px; margin: 0;">Tambah Pelajar Baru</h3>
+                <button id="btn-close-student-modal" class="btn btn-outline" type="button">Tutup</button>
+            </div>
+            <form id="add-student-form">
+                <div class="form-group">
+                    <label for="st-ic">No. Kad Pengenalan (12 digit tanpa sengkang)</label>
+                    <input type="text" id="st-ic" placeholder="cth: 081231010159" maxlength="14" required>
+                </div>
+                <div class="form-group">
+                    <label for="st-name">Nama Penuh Pelajar</label>
+                    <input type="text" id="st-name" placeholder="cth: AHMAD BIN ALI" required>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label for="st-gender">Jantina</label>
+                        <select id="st-gender">
+                            <option value="Lelaki">Lelaki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="st-race">Bangsa</label>
+                        <input type="text" id="st-race" value="Melayu">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="st-matric">No. Matrik (Pilihan)</label>
+                    <input type="text" id="st-matric" placeholder="cth: 440899">
+                </div>
+                <button class="btn btn-primary" style="width: 100%;" type="submit">Simpan Pelajar</button>
             </form>
         </div>
     </div>
@@ -520,6 +590,6 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/lecturer.js?v=3"></script>
+    <script src="js/lecturer.js?v=4"></script>
 </body>
 </html>
