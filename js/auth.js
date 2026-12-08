@@ -54,7 +54,7 @@ async function checkSessionAndRoute() {
     }
 
     // Jika Pengajar -> terus ke dashboard pengajar
-    if (profile.role === 'lecturer') {
+if (profile.role === 'lecturer' || profile.role === 'admin') {
         window.location.replace('lecturer.html');
         return;
     }
