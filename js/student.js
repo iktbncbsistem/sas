@@ -36,22 +36,22 @@ async function initStudent() {
         return;
     }
 
-    // Jika pengajar termasuk ke halaman ini, alihkan ke dashboard pengajar
+    // Jika pengajar atau admin termasuk ke halaman ini, alihkan ke dashboard pengajar
     const { data: profile } = await supabaseClient
         .from('profiles')
         .select('role')
         .eq('id', session.user.id)
         .single();
 
-    if (profile && profile.role === 'lecturer') {
+    if (profile && ['lecturer', 'admin'].includes(profile.role)) {
         window.location.replace('lecturer.html');
         return;
     }
 
-    // Sahkan rekod pelajar dalam students_master
+    // Sahkan rekod pelajar dalam students_master (termasuk status latihan)
     const { data: student, error } = await supabaseClient
         .from('students_master')
-        .select('full_name, course_name, semester, intake_session')
+        .select('full_name, course_name, semester, intake_session, status')
         .eq('user_id', session.user.id)
         .maybeSingle();
 
@@ -63,16 +63,29 @@ async function initStudent() {
     document.getElementById('student-name-top').textContent = student.full_name;
     document.getElementById('info-name').textContent = student.full_name;
     document.getElementById('info-course').textContent = student.course_name;
-    document.getElementById('info-semester').textContent = student.semester;
+    document.getElementById('info-semester').textContent = student.semester || 'Sem 1';
     document.getElementById('info-session').textContent = student.intake_session;
 
     authGuard.classList.add('hidden');
     studentApp.classList.remove('hidden');
 
+    // Sekat paparan soalan jika status latihan bukan 'Aktif'
+    const studentStatus = student.status || 'Aktif';
+    if (studentStatus !== 'Aktif') {
+        const container = document.getElementById('exam-list-container');
+        container.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'exam-row';
+        div.style.color = '#cf222e';
+        div.textContent = `Akses penilaian ditutup kerana status latihan anda direkodkan sebagai "${studentStatus}". Sila hubungi pengajar jika ini satu kesilapan.`;
+        container.appendChild(div);
+        return;
+    }
+
     await loadAvailableExams();
 }
 
-// 2. Muatkan senarai penilaian aktif dari VIEW selamat (tiada skema jawapan)
+// 2. Muatkan senarai penilaian aktif dari VIEW selamat (ikut group_id & semester)
 async function loadAvailableExams() {
     const container = document.getElementById('exam-list-container');
     const { data: exams, error } = await supabaseClient
@@ -94,7 +107,7 @@ async function loadAvailableExams() {
         const div = document.createElement('div');
         div.className = 'exam-row';
         div.style.color = '#656d76';
-        div.textContent = 'Tiada penilaian aktif buat masa ini bagi kursus anda.';
+        div.textContent = 'Tiada penilaian aktif buat masa ini bagi kumpulan dan semester anda.';
         container.appendChild(div);
         return;
     }
@@ -110,7 +123,8 @@ async function loadAvailableExams() {
 
         const meta = document.createElement('div');
         meta.className = 'exam-meta';
-        meta.textContent = `${ex.course_name} • ${ex.total_questions} Soalan Objektif`;
+        const semLabel = ex.semester || 'Sem 1';
+        meta.textContent = `${semLabel} • ${ex.course_name} • ${ex.total_questions} Soalan Objektif`;
 
         left.append(title, meta);
 
