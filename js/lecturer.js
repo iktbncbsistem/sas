@@ -11,12 +11,21 @@ const btnToggleClose = document.getElementById('btn-toggle-sidebar-close');
 const btnToggleOpen = document.getElementById('btn-toggle-sidebar-open');
 const groupListContainer = document.getElementById('group-list');
 const btnCreateGroup = document.getElementById('btn-create-group');
+const cbShowArchived = document.getElementById('cb-show-archived');
+
 const activeGroupCrumb = document.getElementById('active-group-crumb');
+const activeGroupSem = document.getElementById('active-group-sem');
 const activeGroupDesc = document.getElementById('active-group-desc');
+const groupActionsBar = document.getElementById('group-actions-bar');
+const btnPromoteSem = document.getElementById('btn-promote-sem');
+const btnArchiveGroup = document.getElementById('btn-archive-group');
 
 const groupModal = document.getElementById('group-modal');
 const groupSessionSelect = document.getElementById('group-session-select');
 const groupCourseSelect = document.getElementById('group-course-select');
+const studentModal = document.getElementById('student-modal');
+
+const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 let userRole = 'lecturer';
 let refSessions = [];
@@ -61,16 +70,10 @@ btnToggleOpen.addEventListener('click', () => {
 // Init & Auth Check
 async function initLecturer() {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    if (!session) {
-        window.location.replace('index.html');
-        return;
-    }
+    if (!session) { window.location.replace('index.html'); return; }
 
     const { data: profile, error } = await supabaseClient
-        .from('profiles')
-        .select('role, email')
-        .eq('id', session.user.id)
-        .single();
+        .from('profiles').select('role, email').eq('id', session.user.id).single();
 
     if (error || !profile || !['lecturer', 'admin'].includes(profile.role)) {
         window.location.replace('index.html');
@@ -79,7 +82,6 @@ async function initLecturer() {
 
     userRole = profile.role;
     lecturerEmailEl.textContent = profile.email;
-
     if (userRole === 'admin') {
         roleBadge.textContent = 'Admin';
         roleBadge.classList.add('admin-pill');
@@ -100,7 +102,6 @@ btnLogout.addEventListener('click', async () => {
     window.location.replace('index.html');
 });
 
-// Tab Switcher
 document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
@@ -113,7 +114,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 // ============================================================================
-// 1. DATA INDUK (REF SESSIONS & REF COURSES) + DROPDOWN MODAL
+// 1. DATA INDUK & MODAL CIPTA KUMPULAN
 // ============================================================================
 async function loadMasterData() {
     const [sessRes, courseRes] = await Promise.all([
@@ -124,20 +125,17 @@ async function loadMasterData() {
     refSessions = sessRes.data || [];
     refCourses = courseRes.data || [];
 
-    // Isi dropdown Modal Cipta Kumpulan
     groupSessionSelect.innerHTML = '<option value="">-- Pilih Sesi --</option>';
     refSessions.forEach((s) => {
         const opt = document.createElement('option');
-        opt.value = s.session_code;
-        opt.textContent = s.session_code;
+        opt.value = s.session_code; opt.textContent = s.session_code;
         groupSessionSelect.appendChild(opt);
     });
 
     groupCourseSelect.innerHTML = '<option value="">-- Pilih Kursus --</option>';
     refCourses.forEach((c) => {
         const opt = document.createElement('option');
-        opt.value = c.code;
-        opt.dataset.name = c.name;
+        opt.value = c.code; opt.dataset.name = c.name;
         opt.textContent = `${c.code} — ${c.name}`;
         groupCourseSelect.appendChild(opt);
     });
@@ -145,18 +143,14 @@ async function loadMasterData() {
     if (userRole === 'admin') renderAdminMasterTables();
 }
 
-// Buka & Tutup Modal Cipta Kumpulan
-btnCreateGroup.addEventListener('click', () => {
-    groupModal.classList.remove('hidden');
-});
-document.getElementById('btn-close-group-modal').addEventListener('click', () => {
-    groupModal.classList.add('hidden');
-});
+btnCreateGroup.addEventListener('click', () => groupModal.classList.remove('hidden'));
+document.getElementById('btn-close-group-modal').addEventListener('click', () => groupModal.classList.add('hidden'));
 
 document.getElementById('create-group-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const sessionVal = groupSessionSelect.value;
     const courseCode = groupCourseSelect.value;
+    const semVal = document.getElementById('group-sem-select').value || 'Sem 1';
     const selectedOpt = groupCourseSelect.options[groupCourseSelect.selectedIndex];
     const courseName = selectedOpt?.dataset?.name || '';
 
@@ -166,18 +160,12 @@ document.getElementById('create-group-form').addEventListener('submit', async (e
     const { data, error } = await supabaseClient
         .from('groups')
         .insert({
-            code: courseCode,
-            session: sessionVal,
-            course_name: courseName,
-            created_by: authSess.user.id
+            code: courseCode, session: sessionVal, course_name: courseName,
+            current_semester: semVal, status: 'active', created_by: authSess.user.id
         })
-        .select()
-        .single();
+        .select().single();
 
-    if (error) {
-        showAlert('Gagal mencipta kumpulan (mungkin sudah wujud): ' + error.message);
-        return;
-    }
+    if (error) { showAlert('Gagal mencipta kumpulan: ' + error.message); return; }
 
     groupModal.classList.add('hidden');
     document.getElementById('create-group-form').reset();
@@ -187,37 +175,45 @@ document.getElementById('create-group-form').addEventListener('submit', async (e
 });
 
 // ============================================================================
-// 2. PENGURUSAN KUMPULAN (GROUPS)
+// 2. PENGURUSAN KUMPULAN, NAIK SEMESTER & ARKIB
 // ============================================================================
-async function loadGroups() {
-    const { data } = await supabaseClient
-        .from('groups')
-        .select('*')
-        .order('session', { ascending: false });
+cbShowArchived.addEventListener('change', () => renderGroupList());
 
+async function loadGroups() {
+    const { data } = await supabaseClient.from('groups').select('*').order('session', { ascending: false });
     groups = data || [];
     renderGroupList();
 
-    if (groups.length > 0 && !activeGroupId) {
-        selectGroup(groups[0].id);
-    } else if (activeGroupId) {
+    const visibleGroups = getVisibleGroups();
+    if (activeGroupId && groups.some((g) => g.id === activeGroupId)) {
         selectGroup(activeGroupId);
+    } else if (visibleGroups.length > 0) {
+        selectGroup(visibleGroups[0].id);
     } else {
-        activeGroupCrumb.textContent = 'Tiada Kumpulan';
-        activeGroupDesc.textContent = '(Sila klik + Kumpulan Baru)';
+        activeGroupId = null;
+        activeGroupCrumb.textContent = 'Tiada Kumpulan Aktif';
+        activeGroupSem.classList.add('hidden');
+        activeGroupDesc.textContent = '';
+        groupActionsBar.classList.add('hidden');
         allStudents = [];
         applyStudentFilters(true);
     }
 }
 
+function getVisibleGroups() {
+    return cbShowArchived.checked ? groups : groups.filter((g) => (g.status || 'active') === 'active');
+}
+
 function renderGroupList() {
     groupListContainer.innerHTML = '';
-    if (!groups.length) {
+    const list = getVisibleGroups();
+    if (!list.length) {
         groupListContainer.innerHTML = '<div style="color: var(--gh-muted); font-size: 12px; padding: 8px;">Tiada kumpulan. Sila klik + Kumpulan Baru.</div>';
         return;
     }
 
-    groups.forEach((g) => {
+    list.forEach((g) => {
+        const isArch = g.status === 'archived';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `group-item ${g.id === activeGroupId ? 'active' : ''}`;
@@ -225,11 +221,19 @@ function renderGroupList() {
 
         const codeDiv = document.createElement('div');
         codeDiv.className = 'group-code';
-        codeDiv.textContent = `${g.code} • ${g.session}`;
+
+        const titleSpan = document.createElement('span');
+        titleSpan.textContent = `${g.code || '-'} • ${g.session || '-'}`;
+
+        const pill = document.createElement('span');
+        pill.className = `sem-pill ${isArch ? 'archived' : ''}`;
+        pill.textContent = isArch ? 'Arkib' : (g.current_semester || 'Sem 1');
+
+        codeDiv.append(titleSpan, pill);
 
         const nameDiv = document.createElement('div');
         nameDiv.className = 'group-name';
-        nameDiv.textContent = g.course_name;
+        nameDiv.textContent = g.course_name || '';
 
         btn.append(codeDiv, nameDiv);
         groupListContainer.appendChild(btn);
@@ -242,17 +246,123 @@ async function selectGroup(groupId) {
 
     const group = groups.find((g) => g.id === groupId);
     if (group) {
+        const isArch = group.status === 'archived';
+        const sem = group.current_semester || 'Sem 1';
         activeGroupCrumb.textContent = `${group.code} • ${group.session}`;
+        activeGroupSem.textContent = isArch ? `${sem} (Arkib)` : sem;
+        activeGroupSem.className = `sem-pill ${isArch ? 'archived' : ''}`;
         activeGroupDesc.textContent = `(${group.course_name})`;
+        groupActionsBar.classList.remove('hidden');
+
+        // Kemas kini label butang Naik Semester & Arkib
+        const nextIdx = SEMESTERS.indexOf(sem) + 1;
+        if (nextIdx > 0 && nextIdx < SEMESTERS.length && !isArch) {
+            btnPromoteSem.textContent = `Naik ke ${SEMESTERS[nextIdx]} ↑`;
+            btnPromoteSem.classList.remove('hidden');
+        } else {
+            btnPromoteSem.classList.add('hidden');
+        }
+        btnArchiveGroup.textContent = isArch ? 'Aktifkan Semula' : 'Arkib / Tamat';
     }
 
     await loadStudents();
     await loadExams();
 }
 
+// Butang Naik Semester (Kemas kini Kumpulan & Semua Pelajar Aktif)
+btnPromoteSem.addEventListener('click', async () => {
+    const group = groups.find((g) => g.id === activeGroupId);
+    if (!group) return;
+    const currSem = group.current_semester || 'Sem 1';
+    const nextIdx = SEMESTERS.indexOf(currSem) + 1;
+    if (nextIdx <= 0 || nextIdx >= SEMESTERS.length) return;
+    const nextSem = SEMESTERS[nextIdx];
+
+    if (!window.confirm(`Naikkan kumpulan ${group.code} (${group.session}) dan semua pelajar AKTIF ke ${nextSem}?`)) return;
+
+    const { error: gErr } = await supabaseClient
+        .from('groups').update({ current_semester: nextSem }).eq('id', activeGroupId);
+    if (gErr) { showAlert('Gagal naikkan semester kumpulan: ' + gErr.message); return; }
+
+    await supabaseClient
+        .from('students_master')
+        .update({ semester: nextSem })
+        .eq('group_id', activeGroupId)
+        .eq('status', 'Aktif');
+
+    showAlert(`Berjaya dinaikkan ke ${nextSem}!`, 'success');
+    await loadGroups();
+});
+
+// Butang Arkib / Tamat Latihan
+btnArchiveGroup.addEventListener('click', async () => {
+    const group = groups.find((g) => g.id === activeGroupId);
+    if (!group) return;
+    const isArch = group.status === 'archived';
+    const newStatus = isArch ? 'active' : 'archived';
+    const msg = isArch
+        ? `Aktifkan semula kumpulan ${group.code} (${group.session})?`
+        : `Tandakan kumpulan ${group.code} (${group.session}) sebagai Tamat / Arkib? Rekod markah akan tetap disimpan.`;
+
+    if (!window.confirm(msg)) return;
+
+    const { error } = await supabaseClient.from('groups').update({ status: newStatus }).eq('id', activeGroupId);
+    if (error) { showAlert('Gagal mengemas kini status kumpulan: ' + error.message); return; }
+
+    if (newStatus === 'archived') {
+        await supabaseClient
+            .from('students_master')
+            .update({ status: 'Tamat' })
+            .eq('group_id', activeGroupId)
+            .eq('status', 'Aktif');
+    }
+
+    showAlert(isArch ? 'Kumpulan diaktifkan semula.' : 'Kumpulan telah diarkibkan.', 'success');
+    await loadGroups();
+});
+
 // ============================================================================
-// 3. SENARAI PELAJAR (FILTER, PAGINATION & CHECKBOX)
+// 3. SENARAI PELAJAR (TAMBAH MANUAL, STATUS INDIVIDU, FILTER, PAGINATION)
 // ============================================================================
+document.getElementById('btn-add-student').addEventListener('click', () => {
+    if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
+    studentModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-student-modal').addEventListener('click', () => {
+    studentModal.classList.add('hidden');
+});
+
+document.getElementById('add-student-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const group = groups.find((g) => g.id === activeGroupId);
+    if (!group) return;
+
+    let ic = document.getElementById('st-ic').value.replace(/[^0-9]/g, '').trim();
+    if (ic.length !== 12) { showAlert('No. Kad Pengenalan mesti 12 digit.'); return; }
+
+    const payload = {
+        ic_number: ic,
+        full_name: document.getElementById('st-name').value.trim().toUpperCase(),
+        gender: document.getElementById('st-gender').value,
+        race: document.getElementById('st-race').value.trim() || '-',
+        source_updated_at: document.getElementById('st-matric').value.trim() || '-',
+        intake_session: group.session,
+        course_code: group.code,
+        course_name: group.course_name,
+        semester: group.current_semester || 'Sem 1',
+        status: 'Aktif',
+        group_id: activeGroupId
+    };
+
+    const { error } = await supabaseClient.from('students_master').upsert(payload, { onConflict: 'ic_number' });
+    if (error) { showAlert('Gagal menambah pelajar: ' + error.message); return; }
+
+    studentModal.classList.add('hidden');
+    document.getElementById('add-student-form').reset();
+    showAlert('Pelajar berjaya ditambah ke kumpulan ini.', 'success');
+    await loadStudents();
+});
+
 document.getElementById('btn-toggle-pii').addEventListener('click', () => {
     showFullPii = !showFullPii;
     document.getElementById('btn-toggle-pii').textContent = showFullPii ? 'Sembunyi No. KP' : 'Papar No. KP Penuh';
@@ -262,20 +372,14 @@ document.getElementById('btn-toggle-pii').addEventListener('click', () => {
 async function loadStudents() {
     const tbody = document.getElementById('students-tbody');
     if (!activeGroupId) {
-        tbody.innerHTML = '<tr><td colspan="10">Sila pilih atau cipta kumpulan terlebih dahulu.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11">Sila pilih atau cipta kumpulan terlebih dahulu.</td></tr>';
         return;
     }
 
     const { data, error } = await supabaseClient
-        .from('students_master')
-        .select('*')
-        .eq('group_id', activeGroupId)
-        .order('full_name', { ascending: true });
+        .from('students_master').select('*').eq('group_id', activeGroupId).order('full_name', { ascending: true });
 
-    if (error) {
-        tbody.innerHTML = '<tr><td colspan="10">Gagal memuatkan senarai pelajar.</td></tr>';
-        return;
-    }
+    if (error) { tbody.innerHTML = '<tr><td colspan="11">Gagal memuatkan senarai pelajar.</td></tr>'; return; }
 
     allStudents = data || [];
     selectedIcs.clear();
@@ -292,36 +396,32 @@ function populateFilterDropdowns() {
     gSel.innerHTML = '<option value="">Semua</option>';
     rSel.innerHTML = '<option value="">Semua</option>';
 
-    genders.forEach((g) => {
-        const opt = document.createElement('option');
-        opt.value = g; opt.textContent = g; gSel.appendChild(opt);
-    });
-    races.forEach((r) => {
-        const opt = document.createElement('option');
-        opt.value = r; opt.textContent = r; rSel.appendChild(opt);
-    });
+    genders.forEach((g) => { const opt = document.createElement('option'); opt.value = g; opt.textContent = g; gSel.appendChild(opt); });
+    races.forEach((r) => { const opt = document.createElement('option'); opt.value = r; opt.textContent = r; rSel.appendChild(opt); });
 }
 
 function applyStudentFilters(resetPage = true) {
     const fSession = document.getElementById('f-session').value.trim().toLowerCase();
     const fCode = document.getElementById('f-code').value.trim().toLowerCase();
-    const fCourse = document.getElementById('f-course').value.trim().toLowerCase();
+    const fSem = document.getElementById('f-sem').value.trim().toLowerCase();
     const fIc = document.getElementById('f-ic').value.trim().toLowerCase();
     const fName = document.getElementById('f-name').value.trim().toLowerCase();
     const fGender = document.getElementById('f-gender').value;
     const fRace = document.getElementById('f-race').value;
     const fMatric = document.getElementById('f-matric').value.trim().toLowerCase();
+    const fTrainStatus = document.getElementById('f-train-status').value;
     const fStatus = document.getElementById('f-status').value;
 
     filteredStudents = allStudents.filter((s) => {
         if (fSession && !(s.intake_session || '').toLowerCase().includes(fSession)) return false;
         if (fCode && !(s.course_code || '').toLowerCase().includes(fCode)) return false;
-        if (fCourse && !(s.course_name || '').toLowerCase().includes(fCourse)) return false;
+        if (fSem && !(s.semester || '').toLowerCase().includes(fSem)) return false;
         if (fIc && !(s.ic_number || '').toLowerCase().includes(fIc)) return false;
         if (fName && !(s.full_name || '').toLowerCase().includes(fName)) return false;
         if (fGender && s.gender !== fGender) return false;
         if (fRace && s.race !== fRace) return false;
         if (fMatric && !(s.source_updated_at || '').toLowerCase().includes(fMatric)) return false;
+        if (fTrainStatus && (s.status || 'Aktif') !== fTrainStatus) return false;
         if (fStatus === 'bound' && !s.user_id) return false;
         if (fStatus === 'unbound' && s.user_id) return false;
         return true;
@@ -354,7 +454,7 @@ function renderStudentsTable() {
     if (!pageData.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 10;
+        td.colSpan = 11;
         td.textContent = allStudents.length ? 'Tiada rekod sepadan dengan tapisan.' : 'Belum ada senarai pelajar dimuat naik.';
         tr.appendChild(td);
         tbody.appendChild(tr);
@@ -364,6 +464,8 @@ function renderStudentsTable() {
 
     pageData.forEach((s) => {
         const tr = document.createElement('tr');
+
+        // Checkbox
         const tdCb = document.createElement('td');
         tdCb.className = 'cb-col';
         const cb = document.createElement('input');
@@ -378,19 +480,44 @@ function renderStudentsTable() {
         tr.appendChild(tdCb);
 
         const cells = [
-            s.intake_session || '-', s.course_code || '-', s.course_name || '-',
+            s.intake_session || '-', s.course_code || '-', s.semester || 'Sem 1',
             maskIc(s.ic_number), s.full_name || '-', s.gender || '-',
-            s.race || '-', s.source_updated_at || '-', s.user_id ? 'Sudah Diikat' : 'Belum Daftar'
+            s.race || '-', s.source_updated_at || '-'
         ];
-        cells.forEach((val, idx) => {
+        cells.forEach((val) => {
             const td = document.createElement('td');
             td.textContent = val;
-            if (idx === 8) {
-                td.style.fontWeight = '600';
-                td.style.color = s.user_id ? '#1a7f37' : '#656d76';
-            }
             tr.appendChild(td);
         });
+
+        // Lajur Status Latihan (Dropdown Inline)
+        const tdTrain = document.createElement('td');
+        const stVal = s.status || 'Aktif';
+        const sel = document.createElement('select');
+        sel.className = `status-select st-${stVal.toLowerCase()}`;
+        ['Aktif', 'Berhenti', 'Tangguh', 'Tamat'].forEach((optVal) => {
+            const o = document.createElement('option');
+            o.value = optVal; o.textContent = optVal;
+            if (optVal === stVal) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.addEventListener('change', async () => {
+            const newSt = sel.value;
+            sel.className = `status-select st-${newSt.toLowerCase()}`;
+            const { error } = await supabaseClient.from('students_master').update({ status: newSt }).eq('ic_number', s.ic_number);
+            if (error) showAlert('Gagal kemas kini status: ' + error.message);
+            else s.status = newSt;
+        });
+        tdTrain.appendChild(sel);
+        tr.appendChild(tdTrain);
+
+        // Lajur Status Google
+        const tdGoogle = document.createElement('td');
+        tdGoogle.textContent = s.user_id ? 'Diikat' : 'Belum';
+        tdGoogle.style.fontWeight = '600';
+        tdGoogle.style.color = s.user_id ? '#1a7f37' : '#656d76';
+        tr.appendChild(tdGoogle);
+
         tbody.appendChild(tr);
     });
 
@@ -424,10 +551,10 @@ document.getElementById('btn-delete-selected').addEventListener('click', async (
     await loadStudents();
 });
 
-['f-session', 'f-code', 'f-course', 'f-ic', 'f-name', 'f-matric'].forEach((id) => {
+['f-session', 'f-code', 'f-sem', 'f-ic', 'f-name', 'f-matric'].forEach((id) => {
     document.getElementById(id).addEventListener('input', () => applyStudentFilters(true));
 });
-['f-gender', 'f-race', 'f-status'].forEach((id) => {
+['f-gender', 'f-race', 'f-train-status', 'f-status'].forEach((id) => {
     document.getElementById(id).addEventListener('change', () => applyStudentFilters(true));
 });
 
@@ -452,6 +579,7 @@ document.getElementById('select-page-size').addEventListener('change', (e) => {
 
 document.getElementById('btn-upload-students').addEventListener('click', async () => {
     if (!activeGroupId) { showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.'); return; }
+    const group = groups.find((g) => g.id === activeGroupId);
     const fileInput = document.getElementById('excel-file');
     const file = fileInput.files[0];
     if (!file) { showAlert('Sila pilih fail .xlsx atau .csv terlebih dahulu.'); return; }
@@ -475,18 +603,19 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
                 let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
                 if (ic.length === 11) ic = '0' + ic;
                 const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
-                const courseName = String(r['Nama Kursus'] || r.course_name || '').trim();
+                const courseName = String(r['Nama Kursus'] || r.course_name || group?.course_name || '').trim();
 
                 if (ic.length === 12 && fullName && courseName) {
                     uniqueMap.set(ic, {
                         ic_number: ic, full_name: fullName,
-                        intake_session: String(r['Sesi Pengambilan'] || r.intake_session || '-').trim(),
-                        course_code: String(r['Kod Kursus'] || r.course_code || '-').trim(),
+                        intake_session: String(r['Sesi Pengambilan'] || r.intake_session || group?.session || '-').trim(),
+                        course_code: String(r['Kod Kursus'] || r.course_code || group?.code || '-').trim(),
                         course_name: courseName,
                         gender: String(r['Jantina'] || r.gender || '-').trim(),
                         race: String(r['Bangsa'] || r.race || '-').trim(),
                         source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
-                        semester: String(r['Semester'] || r.semester || '-').trim(),
+                        semester: group?.current_semester || 'Sem 1',
+                        status: 'Aktif',
                         group_id: activeGroupId
                     });
                 }
@@ -562,7 +691,8 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
     const { error: insertErr } = await supabaseClient.from('exams').insert({
         title, course_name: activeGroup?.course_name || '', pdf_path: filePath,
         total_questions: totalQ, answer_key: answerKey, is_active: true,
-        created_by: session.user.id, group_id: activeGroupId
+        created_by: session.user.id, group_id: activeGroupId,
+        semester: activeGroup?.current_semester || 'Sem 1'
     });
 
     btnSave.disabled = false; btnSave.textContent = 'Simpan & Aktifkan Penilaian';
@@ -577,26 +707,30 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
 async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
-    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="4">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
+    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="5">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
 
     const { data, error } = await supabaseClient.from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
-    if (error) { tbody.innerHTML = '<tr><td colspan="4">Gagal memuatkan penilaian.</td></tr>'; return; }
+    if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan penilaian.</td></tr>'; return; }
 
     currentExams = data || [];
     tbody.innerHTML = '';
     selectRes.innerHTML = '<option value="">-- Pilih Penilaian --</option>';
 
     if (!currentExams.length) {
-        tbody.innerHTML = '<tr><td colspan="4">Belum ada penilaian untuk kumpulan ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5">Belum ada penilaian untuk kumpulan ini.</td></tr>';
         return;
     }
 
     currentExams.forEach((ex) => {
+        const semLabel = ex.semester || 'Sem 1';
         const opt = document.createElement('option');
-        opt.value = ex.id; opt.textContent = ex.title; selectRes.appendChild(opt);
+        opt.value = ex.id; opt.textContent = `[${semLabel}] ${ex.title}`; selectRes.appendChild(opt);
 
         const tr = document.createElement('tr');
         const tdTitle = document.createElement('td'); tdTitle.textContent = ex.title;
+        const tdSem = document.createElement('td');
+        const sPill = document.createElement('span'); sPill.className = 'sem-pill'; sPill.textContent = semLabel;
+        tdSem.appendChild(sPill);
         const tdCount = document.createElement('td'); tdCount.textContent = `${ex.total_questions} Soalan`;
         const tdStatus = document.createElement('td');
         const pill = document.createElement('span');
@@ -613,7 +747,7 @@ async function loadExams() {
             await loadExams();
         });
         tdAction.appendChild(btnToggle);
-        tr.append(tdTitle, tdCount, tdStatus, tdAction);
+        tr.append(tdTitle, tdSem, tdCount, tdStatus, tdAction);
         tbody.appendChild(tr);
     });
 }
@@ -627,10 +761,7 @@ document.getElementById('result-exam-select').addEventListener('change', async (
     if (!examId) { tbody.innerHTML = '<tr><td colspan="5">Pilih penilaian di atas untuk melihat keputusan.</td></tr>'; return; }
 
     const { data: subs, error } = await supabaseClient
-        .from('submissions')
-        .select('*, students_master(full_name)')
-        .eq('exam_id', examId)
-        .order('submitted_at', { ascending: false });
+        .from('submissions').select('*, students_master(full_name)').eq('exam_id', examId).order('submitted_at', { ascending: false });
 
     if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan markah pelajar.</td></tr>'; return; }
 
