@@ -72,24 +72,38 @@ async function importStudentsFromFile(file, group) {
             return { ok: false, message: 'Tajuk lajur "No. Kad Pengenalan" tidak ditemui dalam fail Excel.' };
         }
 
-        const rows = XLSX.utils.sheet_to_json(firstSheet, { range: headerRowIndex, defval: '' });
+        // Baca tajuk & baris data terus dari rawRows (kebal walaupun Baris 1 Excel kosong)
+        const headers = rawRows[headerRowIndex].map((h) => String(h || '').trim().toLowerCase());
+        const dataRows = rawRows.slice(headerRowIndex + 1);
+
+        const getVal = (row, keys) => {
+            for (const k of keys) {
+                const idx = headers.indexOf(k);
+                if (idx !== -1 && row[idx] !== undefined && row[idx] !== null && String(row[idx]).trim() !== '') {
+                    return String(row[idx]).trim();
+                }
+            }
+            return '';
+        };
+
         const uniqueMap = new Map();
-        rows.forEach((r) => {
-            let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
+        dataRows.forEach((row) => {
+            let ic = getVal(row, ['no. kad pengenalan', 'ic_number']).replace(/[^0-9]/g, '');
             if (ic.length === 11) ic = '0' + ic;
-            const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
-            const courseName = String(r['Nama Kursus'] || r.course_name || group.course_name || '').trim();
+
+            const fullName = getVal(row, ['nama pelajar', 'full_name']);
+            const courseName = getVal(row, ['nama kursus', 'course_name']) || group.course_name || '';
 
             if (ic.length === 12 && fullName && courseName) {
                 uniqueMap.set(ic, {
                     ic_number: ic,
                     full_name: fullName,
-                    intake_session: String(r['Sesi Pengambilan'] || r.intake_session || group.session || '-').trim(),
-                    course_code: String(r['Kod Kursus'] || r.course_code || group.code || '-').trim(),
+                    intake_session: getVal(row, ['sesi pengambilan', 'intake_session']) || group.session || '-',
+                    course_code: getVal(row, ['kod kursus', 'course_code']) || group.code || '-',
                     course_name: courseName,
-                    gender: String(r['Jantina'] || r.gender || '-').trim(),
-                    race: String(r['Bangsa'] || r.race || '-').trim(),
-                    source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
+                    gender: getVal(row, ['jantina', 'gender']) || '-',
+                    race: getVal(row, ['bangsa', 'race']) || '-',
+                    source_updated_at: getVal(row, ['no. matrik', 'tarikh dikemaskini', 'source_updated_at']) || '-',
                     semester: group.current_semester || 'Sem 1',
                     status: 'Aktif',
                     group_id: group.id
@@ -114,6 +128,7 @@ async function importStudentsFromFile(file, group) {
         return { ok: false, message: 'Gagal membaca fail Excel/CSV.' };
     }
 }
+
 
 // Sidebar Collapse
 btnToggleClose.addEventListener('click', () => {
