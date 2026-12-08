@@ -79,7 +79,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 // ============================================================================
 document.getElementById('btn-toggle-pii').addEventListener('click', async () => {
     showFullPii = !showFullPii;
-    document.getElementById('btn-toggle-pii').textContent = showFullPii ? 'Sembunyi PII' : 'Papar PII Penuh';
+    document.getElementById('btn-toggle-pii').textContent = showFullPii ? 'Sembunyi No. KP' : 'Papar No. KP Penuh';
     await loadStudents();
 });
 
@@ -88,10 +88,10 @@ async function loadStudents() {
     const { data, error } = await supabaseClient
         .from('students_master')
         .select('*')
-        .order('course_name', { ascending: true });
+        .order('intake_session', { ascending: false });
 
     if (error) {
-        tbody.innerHTML = '<tr><td colspan="7">Gagal memuatkan senarai pelajar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9">Gagal memuatkan senarai pelajar.</td></tr>';
         return;
     }
 
@@ -99,7 +99,7 @@ async function loadStudents() {
     if (!data || data.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 7;
+        td.colSpan = 9;
         td.textContent = 'Belum ada senarai pelajar dimuat naik.';
         tr.appendChild(td);
         tbody.appendChild(tr);
@@ -109,20 +109,22 @@ async function loadStudents() {
     data.forEach((s) => {
         const tr = document.createElement('tr');
         const cells = [
+            s.intake_session || '-',
+            s.course_code || '-',
+            s.course_name || '-',
             maskIc(s.ic_number),
-            s.full_name,
-            maskPhone(s.phone_number),
-            s.course_name,
-            s.semester,
-            s.intake_session,
+            s.full_name || '-',
+            s.gender || '-',
+            s.race || '-',
+            s.source_updated_at || '-',
             s.user_id ? 'Sudah Diikat' : 'Belum Daftar'
         ];
         cells.forEach((val, idx) => {
             const td = document.createElement('td');
             td.textContent = val;
-            if (idx === 6) {
+            if (idx === 8) {
                 td.style.fontWeight = '600';
-                td.style.color = s.user_id ? '#15803d' : '#64748b';
+                td.style.color = s.user_id ? '#1a7f37' : '#656d76';
             }
             tr.appendChild(td);
         });
@@ -151,19 +153,31 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
                 return;
             }
 
-            const formatted = rows
-                .map((r) => ({
-                    ic_number: String(r.ic_number || '').replace(/[^0-9]/g, '').trim(),
-                    full_name: String(r.full_name || '').trim(),
-                    phone_number: String(r.phone_number || '').trim(),
-                    semester: String(r.semester || '').trim(),
-                    intake_session: String(r.intake_session || '').trim(),
-                    course_name: String(r.course_name || '').trim()
-                }))
-                .filter((r) => r.ic_number.length === 12 && r.full_name && r.course_name);
+            // Guna Map untuk elak ralat jika No. KP sama berulang dalam fail Excel
+            const uniqueMap = new Map();
+            rows.forEach((r) => {
+                const ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
+                const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
+                const courseName = String(r['Nama Kursus'] || r.course_name || '').trim();
 
+                if (ic.length === 12 && fullName && courseName) {
+                    uniqueMap.set(ic, {
+                        ic_number: ic,
+                        full_name: fullName,
+                        intake_session: String(r['Sesi Pengambilan'] || r.intake_session || '-').trim(),
+                        course_code: String(r['Kod Kursus'] || r.course_code || '-').trim(),
+                        course_name: courseName,
+                        gender: String(r['Jantina'] || r.gender || '-').trim(),
+                        race: String(r['Bangsa'] || r.race || '-').trim(),
+                        source_updated_at: String(r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
+                        semester: String(r['Semester'] || r.semester || '-').trim()
+                    });
+                }
+            });
+
+            const formatted = Array.from(uniqueMap.values());
             if (!formatted.length) {
-                showAlert('Pastikan lajur ic_number (12 digit), full_name, dan course_name diisi dengan betul.');
+                showAlert('Tiada rekod sah ditemui. Pastikan lajur "No. Kad Pengenalan" (12 digit), "Nama Pelajar", dan "Nama Kursus" wujud.');
                 return;
             }
 
