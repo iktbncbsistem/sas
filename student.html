@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal Pelajar | Sistem Penilaian</title>
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        /* Tema GitHub Primer */
+        :root {
+            --gh-bg: #ffffff;
+            --gh-bg-subtle: #f6f8fa;
+            --gh-border: #d0d7de;
+            --gh-border-muted: #d8dee4;
+            --gh-text: #1f2328;
+            --gh-muted: #656d76;
+            --gh-green: #1f883d;
+            --gh-green-hover: #1a7f37;
+            --gh-accent: #0969da;
+            --gh-danger: #cf222e;
+        }
+
+        body {
+            display: block;
+            padding: 0;
+            background: var(--gh-bg);
+            color: var(--gh-text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Header Gaya GitHub */
+        .gh-header {
+            background: var(--gh-bg-subtle);
+            border-bottom: 1px solid var(--gh-border);
+            padding: 12px 24px;
+        }
+
+        .gh-header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .gh-brand {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+        }
+
+        .gh-brand svg { color: var(--gh-muted); }
+        .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
+        .gh-brand .repo { font-weight: 600; color: var(--gh-text); }
+
+        .gh-pill {
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--gh-muted);
+            border: 1px solid var(--gh-border);
+            border-radius: 999px;
+            padding: 1px 8px;
+            background: #fff;
+        }
+
+        .gh-user-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: var(--gh-muted);
+        }
+
+        /* Butang Gaya GitHub */
+        .btn {
+            width: auto;
+            padding: 5px 12px;
+            font-size: 13px;
+            font-weight: 500;
+            border-radius: 6px;
+            line-height: 20px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+        }
+
+        .btn-primary {
+            background: var(--gh-green);
+            color: #fff;
+            border: 1px solid rgba(31, 35, 40, 0.15);
+        }
+
+        .btn-primary:hover:not(:disabled) { background: var(--gh-green-hover); }
+
+        .btn-outline {
+            background: var(--gh-bg-subtle);
+            color: var(--gh-text);
+            border: 1px solid var(--gh-border);
+            margin-top: 0;
+        }
+
+        .btn-outline:hover:not(:disabled) {
+            background: #f3f4f6;
+            border-color: #afb8c1;
+        }
+
+        .btn-danger-outline {
+            background: var(--gh-bg-subtle);
+            color: var(--gh-danger);
+            border: 1px solid var(--gh-border);
+        }
+
+        .btn-danger-outline:hover:not(:disabled) {
+            background: var(--gh-danger);
+            color: #fff;
+            border-color: var(--gh-danger);
+        }
+
+        /* Container Senarai Penilaian */
+        .container {
+            max-width: 960px;
+            margin: 24px auto;
+            padding: 0 20px 48px;
+        }
+
+        .panel {
+            background: #fff;
+            border: 1px solid var(--gh-border);
+            border-radius: 6px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .panel-header {
+            background: var(--gh-bg-subtle);
+            border-bottom: 1px solid var(--gh-border);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .panel-header h2 {
+            font-size: 14px;
+            font-weight: 600;
+            margin: 0;
+        }
+
+        .info-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            padding: 14px 16px;
+            font-size: 13px;
+            color: var(--gh-muted);
+        }
+
+        .info-bar strong { color: var(--gh-text); }
+
+        .exam-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--gh-border-muted);
+        }
+
+        .exam-row:last-child { border-bottom: none; }
+        .exam-row:hover { background: var(--gh-bg-subtle); }
+
+        .exam-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--gh-text);
+        }
+
+        .exam-meta {
+            font-size: 12px;
+            color: var(--gh-muted);
+            margin-top: 2px;
+        }
+
+        .status-done {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 500;
+            background: #dafbe1;
+            color: #1a7f37;
+            border: 1px solid rgba(26, 127, 55, 0.2);
+        }
+
+        /* Paparan Split-Screen Menjawab Soalan */
+        .exam-workspace {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            height: calc(100vh - 57px);
+        }
+
+        .pdf-pane {
+            background: #525659;
+            border-right: 1px solid var(--gh-border);
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .pdf-toolbar {
+            background: var(--gh-bg-subtle);
+            border-bottom: 1px solid var(--gh-border);
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .pdf-frame {
+            width: 100%;
+            flex: 1;
+            border: none;
+        }
+
+        .omr-pane {
+            background: #fff;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .omr-header {
+            background: var(--gh-bg-subtle);
+            border-bottom: 1px solid var(--gh-border);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .omr-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px 16px;
+        }
+
+        .q-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--gh-border-muted);
+        }
+
+        .q-num {
+            font-weight: 600;
+            font-size: 13px;
+            width: 44px;
+            color: var(--gh-text);
+        }
+
+        .opt-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .opt-btn {
+            width: 36px;
+            height: 32px;
+            border-radius: 6px;
+            border: 1px solid var(--gh-border);
+            background: #fff;
+            color: var(--gh-text);
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.12s;
+        }
+
+        .opt-btn:hover {
+            background: var(--gh-bg-subtle);
+            border-color: var(--gh-accent);
+        }
+
+        .opt-btn.selected {
+            background: var(--gh-accent);
+            color: #fff;
+            border-color: var(--gh-accent);
+        }
+
+        .omr-footer {
+            padding: 14px 16px;
+            border-top: 1px solid var(--gh-border);
+            background: var(--gh-bg-subtle);
+        }
+
+        /* Skrin Terima Kasih */
+        .thankyou-box {
+            max-width: 460px;
+            margin: 80px auto;
+            padding: 36px 28px;
+            text-align: center;
+            border: 1px solid var(--gh-border);
+            border-radius: 8px;
+            background: #fff;
+        }
+
+        .thankyou-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 16px;
+            color: var(--gh-green);
+        }
+
+        .thankyou-box h2 {
+            font-size: 20px;
+            margin-bottom: 8px;
+        }
+
+        .thankyou-box p {
+            color: var(--gh-muted);
+            font-size: 14px;
+            margin-bottom: 24px;
+        }
+
+        /* Responsif untuk skrin kecil / tablet */
+        @media (max-width: 900px) {
+            .exam-workspace {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            .pdf-pane {
+                height: 60vh;
+                border-right: none;
+                border-bottom: 1px solid var(--gh-border);
+            }
+            .omr-pane {
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="auth-guard" style="padding: 3rem; text-align: center; color: #656d76;">
+        Menyemak akses pelajar...
+    </div>
+
+    <div id="student-app" class="hidden">
+        <!-- HEADER GAYA GITHUB -->
+        <header class="gh-header">
+            <div class="gh-header-inner">
+                <div class="gh-brand">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>
+                    </svg>
+                    <span class="org">iktbncbsistem</span>
+                    <span class="slash">/</span>
+                    <span class="repo">sas-penilaian</span>
+                    <span class="gh-pill">Pelajar</span>
+                </div>
+                <div class="gh-user-bar">
+                    <span id="student-name-top"></span>
+                    <button id="btn-logout" class="btn btn-danger-outline" type="button">Log Keluar</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- SKRIN 1: SENARAI PENILAIAN -->
+        <main id="view-list" class="container">
+            <div id="student-alert" class="alert hidden"></div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Maklumat Pelajar</h2>
+                </div>
+                <div class="info-bar">
+                    <div>Nama: <strong id="info-name">-</strong></div>
+                    <div>Kursus: <strong id="info-course">-</strong></div>
+                    <div>Semester: <strong id="info-semester">-</strong></div>
+                    <div>Sesi: <strong id="info-session">-</strong></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>Senarai Penilaian Aktif</h2>
+                </div>
+                <div id="exam-list-container">
+                    <div class="exam-row" style="color: var(--gh-muted);">Memuatkan senarai penilaian...</div>
+                </div>
+            </div>
+        </main>
+
+        <!-- SKRIN 2: SPLIT-SCREEN MENJAWAB SOALAN -->
+        <section id="view-exam" class="exam-workspace hidden">
+            <!-- Kiri: Kertas Soalan PDF Asal -->
+            <div class="pdf-pane">
+                <div class="pdf-toolbar">
+                    <strong id="active-exam-title">Kertas Penilaian</strong>
+                    <button id="btn-back-list" class="btn btn-outline" type="button">Kembali</button>
+                </div>
+                <iframe id="pdf-iframe" class="pdf-frame" title="Kertas Soalan PDF"></iframe>
+            </div>
+
+            <!-- Kanan: Borang Jawapan Objektif -->
+            <aside class="omr-pane">
+                <div class="omr-header">
+                    <strong>Borang Jawapan Objektif</strong>
+                    <span id="answer-progress" class="gh-pill">0 / 0</span>
+                </div>
+                <div id="omr-list" class="omr-list"></div>
+                <div class="omr-footer">
+                    <button id="btn-submit-exam" class="btn btn-primary" style="width: 100%;" type="button">
+                        Hantar Jawapan
+                    </button>
+                </div>
+            </aside>
+        </section>
+
+        <!-- SKRIN 3: TERIMA KASIH (TIADA MARKAH / SKEMA) -->
+        <section id="view-thankyou" class="hidden" style="padding: 0 20px;">
+            <div class="thankyou-box">
+                <svg class="thankyou-icon" viewBox="0 0 16 16" fill="currentColor">
+                    <path d="M8 16A8 8 0 1 1 8 0a8 8 0 0 1 0 16Zm3.78-9.72a.751.751 0 0 0-.018-1.042.751.751 0 0 0-1.042-.018L6.75 9.19 5.28 7.72a.751.751 0 0 0-1.042.018.751.751 0 0 0-.018 1.042l2 2a.75.75 0 0 0 1.06 0Z"/>
+                </svg>
+                <h2>Terima Kasih</h2>
+                <p>Jawapan anda telah berjaya direkodkan ke dalam sistem.</p>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button id="btn-ty-home" class="btn btn-outline" type="button">Kembali ke Senarai</button>
+                    <button id="btn-ty-logout" class="btn btn-primary" type="button">Log Keluar</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="js/supabase-config.js"></script>
+    <script src="js/student.js"></script>
+</body>
+</html>
