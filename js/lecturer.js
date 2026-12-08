@@ -1357,7 +1357,13 @@ document.getElementById('result-exam-select').addEventListener('change', (e) => 
 });
 
 // ============================================================================
-// JANA SLIP RASMI 100% MENGIKUT FORMAT KERTAS SOALAN ILKBS (MUKA 1 & MUKA 8)
+// URL LOGO RASMI KBS & ILKBS DARI SUPABASE STORAGE
+// ============================================================================
+const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
+const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
+
+// ============================================================================
+// JANA SLIP RASMI 100% FORMAT ILKBS + PENJANA PDF PENUH FAIL KULIT KERAS
 // ============================================================================
 function openOfficialSlipModal(sub, exam) {
     activeSlipContext = { sub, exam };
@@ -1381,19 +1387,14 @@ function openOfficialSlipModal(sub, exam) {
     const durationMins = exam?.duration_minutes || 30;
     const progCode = sub.students_master?.course_code || group?.code || '-';
 
-    // Format Sub Modul (baris demi baris seperti Muka Hadapan kertas soalan)
     const rawSubMods = String(exam?.sub_modules || '').trim();
     const subModulesHtml = rawSubMods
         ? rawSubMods.split(/\r?\n/).map((line) => `<div>${escapeHtml(line)}</div>`).join('')
         : '<span style="color:#555;">-</span>';
 
-    // Maklumat Pengajar Subjek (PS) yang sedang log masuk
-    const psDisplayName = lecturerProfile.full_name || lecturerProfile.email || '-';
-    const psEmailNote = lecturerProfile.full_name && lecturerProfile.email
-        ? `<div style="font-size:10.5px; color:#333; margin-top:2px;">E-mel: ${escapeHtml(lecturerProfile.email)}</div>`
-        : '';
+    // Nama PS (Jika ditaip, cetak kecil di penjuru bawah kiri kotak supaya ruang tengah/kanan kekal kosong untuk Cop Jawatan & Tandatangan)
+    const psNameClean = lecturerProfile.full_name || '';
 
-    // Bina HTML Lembaran Jawapan Calon mengikut Section
     const studentAns = sub.answers || {};
     let sectionsHtml = '';
 
@@ -1421,7 +1422,8 @@ function openOfficialSlipModal(sub, exam) {
 
             cardsHtml += `
                 <div class="ans-card ${isRight ? 'ans-correct' : 'ans-wrong'}">
-                    <strong>${escapeHtml(sec.id)}${i}:</strong> ${escapeHtml(rawStudent || '-')}<br>
+                    <strong>${escapeHtml(sec.id)}${i}:</strong> ${escapeHtml(rawStudent || '-')}
+                    <strong style="float:right; color:${isRight ? '#1a7f37' : '#cf222e'};">${isRight ? '✓' : '✗'}</strong><br>
                     <span style="font-size:10.5px;">Skema: <strong>${escapeHtml(rawKey)}</strong> (${isRight ? `+${sec.marks_per_question}m` : '0m'})</span>
                 </div>`;
         }
@@ -1429,7 +1431,7 @@ function openOfficialSlipModal(sub, exam) {
         sectionsHtml += `
             <div class="ans-section-block">
                 <div class="ans-section-title">
-                    ${escapeHtml(sec.title)} — Markah: ${secScore} / ${secMax}
+                    ${escapeHtml(sec.title)} — Markah Bahagian: ${secScore} / ${secMax}
                 </div>
                 <div class="ans-grid">${cardsHtml}</div>
             </div>`;
@@ -1438,12 +1440,12 @@ function openOfficialSlipModal(sub, exam) {
     const isUlangNilai = !passed;
     const isMinLulus = passed && att > 1;
 
-    const renderCodeBar = (pageNo, totalPages) => `
+    const renderCodeBar = (pageLabel) => `
         <table class="ilkbs-codebar">
             <tr>
                 <td style="width:16%; text-align:center;">Code</td>
                 <td style="width:62%; text-align:center; font-weight:700;">${escapeHtml(paperCode)}</td>
-                <td style="width:22%; text-align:center;">Page : ${pageNo} of ${totalPages}</td>
+                <td style="width:22%; text-align:center;">${escapeHtml(pageLabel)}</td>
             </tr>
         </table>
     `;
@@ -1457,18 +1459,26 @@ function openOfficialSlipModal(sub, exam) {
 
     const container = document.getElementById('official-print-content');
     container.innerHTML = `
-        <!-- ===============================================================
-             HALAMAN 1: 100% MUKA HADAPAN KERTAS SOALAN ILKBS (PAGE 1)
-             =============================================================== -->
+        <!-- HALAMAN 1: MUKA HADAPAN RASMI BERLOGO KBS & ILKBS -->
         <div class="ilkbs-page">
-            ${renderCodeBar(1, 2)}
+            ${renderCodeBar('Muka Hadapan')}
 
-            <div class="ilkbs-inst-header">
-                <div class="kbs-tag">KEMENTERIAN BELIA DAN SUKAN</div>
-                <div class="inst-name">INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN</div>
-                <div class="exam-main-title">${escapeHtml(examTitleBM)}</div>
-                <div class="exam-sub-title">(${escapeHtml(examTitleEN)})</div>
-            </div>
+            <table class="ilkbs-logo-header">
+                <tr>
+                    <td style="width:20%; text-align:left;">
+                        <img src="${KBS_LOGO_URL}" alt="Logo KBS" class="ilkbs-logo-img" crossorigin="anonymous" onerror="this.style.display='none'">
+                    </td>
+                    <td style="width:60%; text-align:center;">
+                        <div style="font-size:11px; font-weight:700;">KEMENTERIAN BELIA DAN SUKAN</div>
+                        <div style="font-size:14px; font-weight:700; margin-top:2px;">INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN</div>
+                        <div style="font-size:16px; font-weight:700; margin-top:8px;">${escapeHtml(examTitleBM)}</div>
+                        <div style="font-size:12.5px; font-style:italic; font-weight:700;">(${escapeHtml(examTitleEN)})</div>
+                    </td>
+                    <td style="width:20%; text-align:right;">
+                        <img src="${ILKBS_LOGO_URL}" alt="Logo ILKBS" class="ilkbs-logo-img" crossorigin="anonymous" onerror="this.style.display='none'">
+                    </td>
+                </tr>
+            </table>
 
             <table class="ilkbs-box-table">
                 <tr>
@@ -1476,105 +1486,69 @@ function openOfficialSlipModal(sub, exam) {
                         <span class="lbl-bm">KOD DAN NAMA SUBJEK /</span>
                         <span class="lbl-en">SUBJECT'S CODE AND NAME</span>
                     </td>
-                    <td style="width:16%; text-align:center;" class="val-strong">
-                        ${escapeHtml(exam?.subject_code || '-')}
-                    </td>
-                    <td style="width:34%;" class="val-strong">
-                        ${escapeHtml(exam?.subject_name || exam?.course_name || '-')}
-                    </td>
-                    <td style="width:14%; text-align:center;">
-                        <span class="lbl-bm">TAHAP / LEVEL</span>
-                    </td>
-                    <td style="width:8%; text-align:center;" class="val-strong">
-                        ${escapeHtml(exam?.level || '1')}
-                    </td>
+                    <td style="width:16%; text-align:center;" class="val-strong">${escapeHtml(exam?.subject_code || '-')}</td>
+                    <td style="width:34%;" class="val-strong">${escapeHtml(exam?.subject_name || exam?.course_name || '-')}</td>
+                    <td style="width:14%; text-align:center;"><span class="lbl-bm">TAHAP / LEVEL</span></td>
+                    <td style="width:8%; text-align:center;" class="val-strong">${escapeHtml(exam?.level || '1')}</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">NOMBOR DAN TAJUK MODUL /</span>
                         <span class="lbl-en">MODULE TITLE AND NUMBER</span>
                     </td>
-                    <td colspan="2" class="val-strong">
-                        ${escapeHtml(exam?.module_title || '-')}
-                    </td>
-                    <td style="text-align:center;">
-                        <span class="lbl-bm">SEMESTER</span>
-                    </td>
-                    <td style="text-align:center;" class="val-strong">
-                        ${escapeHtml(semNum)}
-                    </td>
+                    <td colspan="2" class="val-strong">${escapeHtml(exam?.module_title || '-')}</td>
+                    <td style="text-align:center;"><span class="lbl-bm">SEMESTER</span></td>
+                    <td style="text-align:center;" class="val-strong">${escapeHtml(semNum)}</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">NOMBOR DAN NAMA SUB MODUL /</span>
                         <span class="lbl-en">SUB MODULE NUMBER AND NAME</span>
                     </td>
-                    <td colspan="4" class="val-strong" style="line-height:1.5;">
-                        ${subModulesHtml}
-                    </td>
+                    <td colspan="4" class="val-strong" style="line-height:1.5;">${subModulesHtml}</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">NAMA CALON /</span>
                         <span class="lbl-en">CANDIDATE'S NAME</span>
                     </td>
-                    <td colspan="4" class="val-strong">
-                        ${escapeHtml(sub.students_master?.full_name || '-')}
-                    </td>
+                    <td colspan="4" class="val-strong">${escapeHtml(sub.students_master?.full_name || '-')}</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">NO. KAD PENGENALAN /</span>
                         <span class="lbl-en">IC NUMBER</span>
                     </td>
-                    <td colspan="2" class="val-strong">
-                        ${escapeHtml(sub.student_ic)}
-                    </td>
+                    <td colspan="2" class="val-strong">${escapeHtml(sub.student_ic)}</td>
                     <td style="text-align:center;">
                         <span class="lbl-bm">TEMPOH /</span>
                         <span class="lbl-en">DURATION:</span>
                     </td>
-                    <td style="text-align:center;" class="val-strong">
-                        ${escapeHtml(durationMins)} MINIT
-                    </td>
+                    <td style="text-align:center;" class="val-strong">${escapeHtml(durationMins)} MINIT</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">KOD PROGRAM /</span>
                         <span class="lbl-en">PROGRAMME CODE</span>
                     </td>
-                    <td colspan="2" class="val-strong">
-                        ${escapeHtml(progCode)}
-                    </td>
+                    <td colspan="2" class="val-strong">${escapeHtml(progCode)}</td>
                     <td style="text-align:center;">
                         <span class="lbl-bm">MARKAH /</span>
                         <span class="lbl-en">SCORE:</span>
                     </td>
-                    <td style="text-align:center; font-size:14px;" class="val-strong">
-                        ${pct} %
-                    </td>
+                    <td style="text-align:center; font-size:14px;" class="val-strong">${pct} %</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">* PENILAIAN /</span>
                         <span class="lbl-en">ASSESSMENT</span>
                     </td>
                     <td style="text-align:center;">
-                        <span class="opt-circle ${att === 1 ? 'is-circled' : ''}">
-                            KALI<br>PERTAMA
-                        </span>
+                        <span class="opt-circle ${att === 1 ? 'is-circled' : ''}">KALI<br>PERTAMA</span>
                     </td>
                     <td colspan="3">
                         <div style="display:flex; align-items:center; justify-content:space-around; flex-wrap:wrap; gap:6px;">
-                            <div>
-                                <span class="lbl-bm">ULANGAN / REPEAT</span>
-                            </div>
+                            <div><span class="lbl-bm">ULANGAN / REPEAT</span></div>
                             <div>
                                 <span class="num-circle ${att === 2 ? 'is-circled' : ''}">1</span>
                                 <span class="num-circle ${att === 3 ? 'is-circled' : ''}">2</span>
@@ -1583,31 +1557,23 @@ function openOfficialSlipModal(sub, exam) {
                         </div>
                     </td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">TARIKH PENILAIAN /</span>
                         <span class="lbl-en">ASSESSMENT DATE</span>
                     </td>
-                    <td colspan="4" class="val-strong">
-                        ${escapeHtml(assessmentDateStr)}
-                    </td>
+                    <td colspan="4" class="val-strong">${escapeHtml(assessmentDateStr)}</td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">* KEPUTUSAN /</span>
                         <span class="lbl-en">RESULT</span>
                     </td>
                     <td colspan="2" style="text-align:center;">
-                        <span class="opt-circle ${passed ? 'is-circled' : ''}">
-                            LULUS / PASSED
-                        </span>
+                        <span class="opt-circle ${passed ? 'is-circled' : ''}">LULUS / PASSED</span>
                     </td>
                     <td colspan="2" style="text-align:center;">
-                        <span class="opt-circle ${!passed ? 'is-circled' : ''}">
-                            GAGAL / FAILED
-                        </span>
+                        <span class="opt-circle ${!passed ? 'is-circled' : ''}">GAGAL / FAILED</span>
                     </td>
                 </tr>
             </table>
@@ -1616,20 +1582,18 @@ function openOfficialSlipModal(sub, exam) {
             ${renderFooter()}
         </div>
 
-        <!-- ===============================================================
-             HALAMAN 2: REKOD JAWAPAN CALON & 100% JADUAL PS / PVS (PAGE 8)
-             =============================================================== -->
+        <!-- HALAMAN 2: LEMBARAN JAWAPAN CALON & RUANG STAMPING PS / PVS -->
         <div class="ilkbs-page">
-            ${renderCodeBar(2, 2)}
+            ${renderCodeBar('Pengesahan PS & PVS')}
 
-            <div style="font-weight:700; font-size:12.5px; margin-bottom:6px; text-transform:uppercase;">
-                REKOD JAWAPAN DIGITAL CALON (${escapeHtml(sub.students_master?.full_name || sub.student_ic)} — Markah Mentah: ${sub.score} / ${maxM})
+            <div style="font-weight:700; font-size:12px; margin-bottom:6px; text-transform:uppercase;">
+                LEMBARAN JAWAPAN BERSEMAK CALON (${escapeHtml(sub.students_master?.full_name || sub.student_ic)} — Markah Mentah: ${sub.score} / ${maxM})
             </div>
 
             ${sectionsHtml}
 
-            <!-- JADUAL RASMI PENGESAHAN PS & PVS (MUKA SURAT AKHIR SOALAN ILKBS) -->
-            <table class="ilkbs-box-table" style="margin-top:12px;">
+            <!-- JADUAL RASMI PENGESAHAN PS & PVS (RUANG LUAS UNTUK COP JAWATAN & TANDATANGAN HIDUP) -->
+            <table class="ilkbs-box-table" style="margin-top:10px;">
                 <tr>
                     <td style="width:36%;">
                         <span class="lbl-bm">MARKAH KESELURUHAN /</span>
@@ -1639,11 +1603,8 @@ function openOfficialSlipModal(sub, exam) {
                         <span style="display:inline-block; min-width:120px; border-bottom:1.5px solid #000; padding-bottom:2px;">${pct}</span> %
                     </td>
                 </tr>
-
                 <tr>
-                    <td>
-                        <span class="lbl-bm">* KEPUTUSAN / RESULT</span>
-                    </td>
+                    <td><span class="lbl-bm">* KEPUTUSAN / RESULT</span></td>
                     <td style="width:32%; text-align:center;">
                         <span class="opt-circle ${passed ? 'is-circled' : ''}">LULUS</span>
                     </td>
@@ -1651,72 +1612,49 @@ function openOfficialSlipModal(sub, exam) {
                         <span class="opt-circle ${!passed ? 'is-circled' : ''}">GAGAL</span>
                     </td>
                 </tr>
-
                 <tr>
-                    <td style="height:82px; vertical-align:top;">
-                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:10px;">PENGAJAR SUBJEK (PS) :</span>
+                    <td style="vertical-align:top; padding-top:10px !important;">
+                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:12px;">PENGAJAR SUBJEK (PS) :</span>
                         <span class="lbl-bm">NAMA DAN TANDATANGAN /</span>
                         <span class="lbl-en">NAME AND SIGNATURE</span>
                     </td>
-                    <td colspan="2" style="vertical-align:bottom;">
-                        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px;">
-                            <div>
-                                <div class="val-strong">${escapeHtml(psDisplayName)}</div>
-                                ${psEmailNote}
-                            </div>
-                            <div style="text-align:center; min-width:170px;">
-                                <div style="border-bottom:1px dotted #000; height:28px;"></div>
-                                <span style="font-size:10px;">Tandatangan &amp; Cop PS</span>
-                            </div>
-                        </div>
+                    <td colspan="2" class="stamp-box-cell">
+                        <!-- Ruang kosong luas 125px khusus untuk Cop Rasmi Jawatan PS & Tandatangan Hidup -->
+                        ${psNameClean ? `<div style="font-size:10.5px; color:#222;">Disemak oleh: <strong>${escapeHtml(psNameClean)}</strong></div>` : '&nbsp;'}
                     </td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">TARIKH SEMAKAN /</span>
                         <span class="lbl-en">MARKING DATE</span>
                     </td>
-                    <td colspan="2" class="val-strong">
-                        ${escapeHtml(markingDateStr)}
-                    </td>
+                    <td colspan="2" class="val-strong">${escapeHtml(markingDateStr)}</td>
                 </tr>
-
                 <tr>
-                    <td>
-                        <span class="lbl-bm">* ULASAN PS / PS's COMMENT</span>
-                    </td>
+                    <td><span class="lbl-bm">* ULASAN PS / PS's COMMENT</span></td>
                     <td colspan="2" style="text-align:center;">
                         <span class="opt-circle ${isUlangNilai ? 'is-circled' : ''}">ULANG NILAI</span>
                         <span style="font-weight:700; margin:0 6px;">/</span>
                         <span class="opt-circle ${isMinLulus ? 'is-circled' : ''}">MINIMUM LULUS</span>
                     </td>
                 </tr>
-
                 <tr>
-                    <td style="height:86px; vertical-align:top;">
-                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:10px;">PEGAWAI VERIFIKASI SUBJEK (PVS) :</span>
+                    <td style="vertical-align:top; padding-top:10px !important;">
+                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:12px;">PEGAWAI VERIFIKASI SUBJEK (PVS) :</span>
                         <span class="lbl-bm">NAMA DAN TANDATANGAN /</span>
                         <span class="lbl-en">NAME AND SIGNATURE</span>
                     </td>
-                    <td colspan="2" style="vertical-align:bottom;">
-                        <div style="display:flex; justify-content:flex-end;">
-                            <div style="text-align:center; min-width:190px;">
-                                <div style="border-bottom:1px dotted #000; height:32px;"></div>
-                                <span style="font-size:10px;">Nama, Tandatangan &amp; Cop PVS</span>
-                            </div>
-                        </div>
+                    <td colspan="2" class="stamp-box-cell">
+                        <!-- Ruang kosong luas 125px khusus untuk Cop Rasmi Jawatan PVS & Tandatangan Hidup -->
+                        &nbsp;
                     </td>
                 </tr>
-
                 <tr>
                     <td>
                         <span class="lbl-bm">TARIKH PENGESAHAN /</span>
                         <span class="lbl-en">VALIDATION DATE</span>
                     </td>
-                    <td colspan="2">
-                        &nbsp;
-                    </td>
+                    <td colspan="2">&nbsp;</td>
                 </tr>
             </table>
 
@@ -1728,6 +1666,206 @@ function openOfficialSlipModal(sub, exam) {
     document.getElementById('paper-modal').classList.remove('hidden');
 }
 
+// ============================================================================
+// JANA PDF PENUH FAIL KULIT KERAS (KERTAS SOALAN ASAL 8 M/S + LEMBARAN JAWAPAN + MUKA DEPAN & PS/PVS)
+// ============================================================================
+async function downloadFullPortfolioPdf() {
+    if (!activeSlipContext || typeof PDFLib === 'undefined') {
+        showAlert('Pustaka PDF belum sedia. Sila refresh halaman.');
+        return;
+    }
+
+    const { sub, exam } = activeSlipContext;
+    const btn = document.getElementById('btn-download-full-pdf');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Menjana PDF Penuh...';
+
+    try {
+        // 1. Muat turun PDF kertas soalan asal dari Supabase Storage
+        const { data: sUrl, error: sErr } = await supabaseClient.storage
+            .from('exam-papers')
+            .createSignedUrl(exam.pdf_path, 600);
+        if (sErr || !sUrl?.signedUrl) throw new Error('Gagal mendapatkan fail PDF kertas soalan asal.');
+
+        const pdfBytes = await fetch(sUrl.signedUrl).then((r) => r.arrayBuffer());
+        const { PDFDocument, StandardFonts, rgb } = PDFLib;
+
+        const srcDoc = await PDFDocument.load(pdfBytes);
+        const outDoc = await PDFDocument.create();
+        const fontBold = await outDoc.embedFont(StandardFonts.HelveticaBold);
+        const fontReg = await outDoc.embedFont(StandardFonts.Helvetica);
+
+        // Cuba muat turun kedua-dua logo untuk dipaparkan pada halaman Lembaran Jawapan
+        let kbsImg = null;
+        let ilkbsImg = null;
+        try {
+            const kbsBuf = await fetch(KBS_LOGO_URL).then((r) => (r.ok ? r.arrayBuffer() : null));
+            if (kbsBuf) kbsImg = await outDoc.embedPng(kbsBuf);
+        } catch (_) {}
+        try {
+            const ilkbsBuf = await fetch(ILKBS_LOGO_URL).then((r) => (r.ok ? r.arrayBuffer() : null));
+            if (ilkbsBuf) ilkbsImg = await outDoc.embedPng(ilkbsBuf);
+        } catch (_) {}
+
+        const group = groups.find((g) => g.id === activeGroupId);
+        const maxM = sub.max_marks || exam?.total_marks || sub.total_questions || 1;
+        const pct = sub.percentage !== null && sub.percentage !== undefined
+            ? Number(sub.percentage)
+            : Number(((sub.score / maxM) * 100).toFixed(2));
+        const passed = pct >= (exam?.pass_mark || 50);
+        const att = Number(sub.attempt_number) || 1;
+        const candidateName = (sub.students_master?.full_name || '-').toUpperCase();
+        const progCode = (sub.students_master?.course_code || group?.code || '-').toUpperCase();
+        const assessmentDateStr = formatDateMY(sub.submitted_at);
+        const markingDateStr = formatDateMY(new Date());
+
+        const totalSrcPages = srcDoc.getPageCount();
+        const copiedPages = await outDoc.copyPages(srcDoc, srcDoc.getPageIndices());
+
+        // 2. Masukkan Halaman 1 hingga Halaman Kedua Terakhir (Kertas Soalan Asal)
+        //    Pada Halaman 1 (Muka Hadapan Asal PDF), kita tulis Nama Calon, No KP, Kod Program, Markah %, Tarikh & Keputusan!
+        for (let idx = 0; idx < totalSrcPages - 1; idx++) {
+            const p = copiedPages[idx];
+            outDoc.addPage(p);
+
+            if (idx === 0) {
+                const { width, height } = p.getSize();
+                // Koordinat standard Muka Hadapan Borang Ujian Teori ILKBS v3.1 (A4: 595 x 842 pt)
+                const sx = width / 595.28;
+                const sy = height / 841.89;
+                const blueInk = rgb(0.04, 0.22, 0.62);
+                const redPen = rgb(0.8, 0.08, 0.08);
+
+                p.drawText(candidateName, { x: 195 * sx, y: 378 * sy, size: 10.5, font: fontBold, color: blueInk });
+                p.drawText(String(sub.student_ic), { x: 195 * sx, y: 335 * sy, size: 11, font: fontBold, color: blueInk });
+                p.drawText(progCode, { x: 195 * sx, y: 292 * sy, size: 11, font: fontBold, color: blueInk });
+                p.drawText(`${pct}%`, { x: 488 * sx, y: 292 * sy, size: 12, font: fontBold, color: redPen });
+                p.drawText(assessmentDateStr, { x: 195 * sx, y: 198 * sy, size: 10.5, font: fontBold, color: blueInk });
+
+                // Bulatkan KALI PERTAMA / ULANGAN & LULUS / GAGAL pada Muka Hadapan
+                const attX = att === 1 ? 235 : (att === 2 ? 452 : (att === 3 ? 488 : 522));
+                p.drawEllipse({ x: attX * sx, y: 245 * sy, xScale: (att === 1 ? 38 : 13) * sx, yScale: 16 * sy, borderColor: redPen, borderWidth: 1.8 });
+
+                const resX = passed ? 265 : 460;
+                p.drawEllipse({ x: resX * sx, y: 152 * sy, xScale: 52 * sx, yScale: 16 * sy, borderColor: redPen, borderWidth: 2 });
+            }
+        }
+
+        // 3. Selitkan Halaman Khas: LEMBARAN JAWAPAN DIGITAL CALON BERSEMAK (sebelum Muka Surat Pengesahan PS/PVS)
+        const ansPage = outDoc.addPage([595.28, 841.89]);
+        let curY = 790;
+
+        if (kbsImg) ansPage.drawImage(kbsImg, { x: 42, y: curY - 24, width: 42, height: 42 });
+        if (ilkbsImg) ansPage.drawImage(ilkbsImg, { x: 510, y: curY - 24, width: 42, height: 42 });
+
+        ansPage.drawText('LAMPIRAN REKOD JAWAPAN DIGITAL CALON (SEMAKAN SISTEM)', { x: 105, y: curY, size: 11.5, font: fontBold });
+        curY -= 16;
+        ansPage.drawText(`Kod Kertas: ${exam?.paper_code || '-'}   |   Tarikh Penilaian: ${assessmentDateStr}`, { x: 145, y: curY, size: 9.5, font: fontReg });
+        curY -= 26;
+
+        ansPage.drawRectangle({ x: 40, y: curY - 34, width: 515, height: 42, borderColor: rgb(0, 0, 0), borderWidth: 1 });
+        ansPage.drawText(`NAMA CALON: ${candidateName}`, { x: 48, y: curY - 10, size: 9.5, font: fontBold });
+        ansPage.drawText(`NO. KP: ${sub.student_ic}   |   PROGRAM: ${progCode}   |   MARKAH: ${sub.score}/${maxM} (${pct}%) — ${passed ? 'LULUS' : 'GAGAL'}`, {
+            x: 48, y: curY - 25, size: 9.5, font: fontBold, color: passed ? rgb(0.08, 0.48, 0.18) : rgb(0.8, 0.08, 0.08)
+        });
+        curY -= 54;
+
+        const sectionsList = (Array.isArray(exam?.sections) && exam.sections.length > 0)
+            ? exam.sections
+            : [{ id: 'A', title: 'Section A - Multiple Choice', question_count: exam?.total_questions || 0, marks_per_question: 1, answers: exam?.answer_key || {} }];
+
+        const studentAns = sub.answers || {};
+        sectionsList.forEach((sec) => {
+            if (curY < 110) return;
+            let secEarned = 0;
+            const secMax = (Number(sec.question_count) || 0) * (Number(sec.marks_per_question) || 1);
+            for (let i = 1; i <= sec.question_count; i++) {
+                const sA = String(studentAns[`${sec.id}_${i}`] ?? (sec.id === 'A' ? studentAns[String(i)] : '') ?? '').trim().toUpperCase();
+                const kA = String((sec.answers && sec.answers[String(i)]) || '').trim().toUpperCase();
+                if (sA && sA === kA) secEarned += Number(sec.marks_per_question) || 1;
+            }
+
+            ansPage.drawRectangle({ x: 40, y: curY - 14, width: 515, height: 18, color: rgb(0.94, 0.95, 0.97), borderColor: rgb(0, 0, 0), borderWidth: 0.8 });
+            ansPage.drawText(`${sec.title}  (Markah: ${secEarned} / ${secMax})`, { x: 46, y: curY - 9, size: 9.5, font: fontBold });
+            curY -= 30;
+
+            const cols = 3;
+            const colW = 171;
+            for (let i = 1; i <= sec.question_count; i++) {
+                const colIdx = (i - 1) % cols;
+                const xPos = 42 + colIdx * colW;
+                const rawS = String(studentAns[`${sec.id}_${i}`] ?? (sec.id === 'A' ? studentAns[String(i)] : '-') ?? '-');
+                const rawK = String((sec.answers && sec.answers[String(i)]) || '-');
+                const right = rawS.trim().toUpperCase() === rawK.trim().toUpperCase() && rawS.trim() !== '-';
+
+                const lineTxt = `${sec.id}${i}: ${rawS.slice(0, 14)} [Skema: ${rawK.slice(0, 10)}] ${right ? '(BETUL)' : '(SALAH)'}`;
+                ansPage.drawText(lineTxt, {
+                    x: xPos,
+                    y: curY,
+                    size: 8,
+                    font: right ? fontBold : fontReg,
+                    color: right ? rgb(0.08, 0.48, 0.18) : rgb(0.78, 0.1, 0.1)
+                });
+
+                if (colIdx === cols - 1 || i === sec.question_count) {
+                    curY -= 14;
+                }
+            }
+            curY -= 10;
+        });
+
+        // 4. Masukkan Halaman Terakhir Asal (Muka Surat 8: Jadual Pengesahan PS & PVS)
+        if (totalSrcPages >= 2) {
+            const lastP = copiedPages[totalSrcPages - 1];
+            outDoc.addPage(lastP);
+
+            const { width, height } = lastP.getSize();
+            const sx = width / 595.28;
+            const sy = height / 841.89;
+            const redPen = rgb(0.8, 0.08, 0.08);
+            const blueInk = rgb(0.04, 0.22, 0.62);
+
+            // Tulis Markah Keseluruhan %, Bulatkan LULUS/GAGAL & Tarikh Semakan pada Muka Surat Akhir
+            // Ruang Kotak PS & PVS dibiarkan BERSIH untuk Stamping Cop Jawatan & Tandatangan Hidup!
+            lastP.drawText(`${pct}`, { x: 355 * sx, y: 702 * sy, size: 15, font: fontBold, color: redPen });
+
+            const resLastX = passed ? 312 : 478;
+            lastP.drawEllipse({ x: resLastX * sx, y: 646 * sy, xScale: 42 * sx, yScale: 14 * sy, borderColor: redPen, borderWidth: 2 });
+
+            if (lecturerProfile.full_name) {
+                lastP.drawText(lecturerProfile.full_name, { x: 240 * sx, y: 512 * sy, size: 8.5, font: fontReg, color: blueInk });
+            }
+            lastP.drawText(markingDateStr, { x: 240 * sx, y: 472 * sy, size: 10.5, font: fontBold, color: blueInk });
+
+            if (!passed) {
+                lastP.drawEllipse({ x: 332 * sx, y: 432 * sy, xScale: 48 * sx, yScale: 13 * sy, borderColor: redPen, borderWidth: 1.8 });
+            } else if (att > 1) {
+                lastP.drawEllipse({ x: 448 * sx, y: 432 * sy, xScale: 56 * sx, yScale: 13 * sy, borderColor: redPen, borderWidth: 1.8 });
+            }
+        }
+
+        // 5. Muat turun fail PDF siap gabung untuk dicetak & difailkan dalam Fail Kulit Keras Pelajar
+        const finalBytes = await outDoc.save();
+        const blob = new Blob([finalBytes], { type: 'application/pdf' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const cleanCode = (exam?.subject_code || 'SUBJEK').replace(/[^A-Z0-9]/gi, '');
+        a.href = url;
+        a.download = `Bukti_Penilaian_${cleanCode}_${sub.student_ic}_${candidateName.replace(/\s+/g, '_')}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (err) {
+        showAlert('Gagal menjana PDF penuh: ' + (err.message || err));
+    } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+    }
+}
+
+document.getElementById('btn-download-full-pdf').addEventListener('click', downloadFullPortfolioPdf);
 document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('paper-modal').classList.add('hidden'));
 document.getElementById('btn-print-paper').addEventListener('click', () => window.print());
 
