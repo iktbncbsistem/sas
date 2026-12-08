@@ -2,10 +2,10 @@
 const authGuard = document.getElementById('auth-guard');
 const lecturerApp = document.getElementById('lecturer-app');
 const lecturerEmailEl = document.getElementById('lecturer-email');
+const roleBadge = document.getElementById('role-badge');
 const globalAlert = document.getElementById('global-alert');
 const btnLogout = document.getElementById('btn-logout');
 
-// Elemen Sidebar & Sembunyi Sidebar
 const sidebarGroups = document.getElementById('sidebar-groups');
 const btnToggleClose = document.getElementById('btn-toggle-sidebar-close');
 const btnToggleOpen = document.getElementById('btn-toggle-sidebar-open');
@@ -14,8 +14,16 @@ const btnCreateGroup = document.getElementById('btn-create-group');
 const activeGroupCrumb = document.getElementById('active-group-crumb');
 const activeGroupDesc = document.getElementById('active-group-desc');
 
+const groupModal = document.getElementById('group-modal');
+const groupSessionSelect = document.getElementById('group-session-select');
+const groupCourseSelect = document.getElementById('group-course-select');
+
+let userRole = 'lecturer';
+let refSessions = [];
+let refCourses = [];
 let groups = [];
-let activeGroupId = null; // null bermaksud paparan 'Semua Kumpulan' jika tiada kumpulan dipilih
+let activeGroupId = null;
+
 let allStudents = [];
 let filteredStudents = [];
 let currentPage = 1;
@@ -40,18 +48,17 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
-// 1. Kawalan Sembunyi / Collapse Sidebar
+// Sidebar Collapse
 btnToggleClose.addEventListener('click', () => {
     sidebarGroups.classList.add('collapsed');
     btnToggleOpen.style.display = 'block';
 });
-
 btnToggleOpen.addEventListener('click', () => {
     sidebarGroups.classList.remove('collapsed');
     btnToggleOpen.style.display = 'none';
 });
 
-// Semak sesi & pastikan role === 'lecturer'
+// Init & Auth Check
 async function initLecturer() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) {
@@ -65,17 +72,27 @@ async function initLecturer() {
         .eq('id', session.user.id)
         .single();
 
-    if (error || !profile || profile.role !== 'lecturer') {
+    if (error || !profile || !['lecturer', 'admin'].includes(profile.role)) {
         window.location.replace('index.html');
         return;
     }
 
+    userRole = profile.role;
     lecturerEmailEl.textContent = profile.email;
+
+    if (userRole === 'admin') {
+        roleBadge.textContent = 'Admin';
+        roleBadge.classList.add('admin-pill');
+        document.getElementById('tab-btn-admin').classList.remove('hidden');
+    }
+
     authGuard.classList.add('hidden');
     lecturerApp.classList.remove('hidden');
 
     renderAnswerSchemeGrid(parseInt(document.getElementById('exam-total-q').value, 10) || 10);
+    await loadMasterData();
     await loadGroups();
+    if (userRole === 'admin') await loadAdminUsers();
 }
 
 btnLogout.addEventListener('click', async () => {
@@ -83,36 +100,111 @@ btnLogout.addEventListener('click', async () => {
     window.location.replace('index.html');
 });
 
-// Tukar Tab
+// Tab Switcher
 document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-        document.querySelectorAll('.panel').forEach((p) => p.classList.add('hidden'));
+        ['tab-students', 'tab-exams', 'tab-results', 'tab-admin'].forEach((id) => {
+            document.getElementById(id).classList.add('hidden');
+        });
         btn.classList.add('active');
         document.getElementById(btn.dataset.tab).classList.remove('hidden');
     });
 });
 
 // ============================================================================
+// 1. DATA INDUK (REF SESSIONS & REF COURSES) + DROPDOWN MODAL
+// ============================================================================
+async function loadMasterData() {
+    const [sessRes, courseRes] = await Promise.all([
+        supabaseClient.from('ref_sessions').select('*').order('session_code', { ascending: false }),
+        supabaseClient.from('ref_courses').select('*').order('code', { ascending: true })
+    ]);
+
+    refSessions = sessRes.data || [];
+    refCourses = courseRes.data || [];
+
+    // Isi dropdown Modal Cipta Kumpulan
+    groupSessionSelect.innerHTML = '<option value="">-- Pilih Sesi --</option>';
+    refSessions.forEach((s) => {
+        const opt = document.createElement('option');
+        opt.value = s.session_code;
+        opt.textContent = s.session_code;
+        groupSessionSelect.appendChild(opt);
+    });
+
+    groupCourseSelect.innerHTML = '<option value="">-- Pilih Kursus --</option>';
+    refCourses.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.code;
+        opt.dataset.name = c.name;
+        opt.textContent = `${c.code} — ${c.name}`;
+        groupCourseSelect.appendChild(opt);
+    });
+
+    if (userRole === 'admin') renderAdminMasterTables();
+}
+
+// Buka & Tutup Modal Cipta Kumpulan
+btnCreateGroup.addEventListener('click', () => {
+    groupModal.classList.remove('hidden');
+});
+document.getElementById('btn-close-group-modal').addEventListener('click', () => {
+    groupModal.classList.add('hidden');
+});
+
+document.getElementById('create-group-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const sessionVal = groupSessionSelect.value;
+    const courseCode = groupCourseSelect.value;
+    const selectedOpt = groupCourseSelect.options[groupCourseSelect.selectedIndex];
+    const courseName = selectedOpt?.dataset?.name || '';
+
+    if (!sessionVal || !courseCode) return;
+
+    const { data: { session: authSess } } = await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient
+        .from('groups')
+        .insert({
+            code: courseCode,
+            session: sessionVal,
+            course_name: courseName,
+            created_by: authSess.user.id
+        })
+        .select()
+        .single();
+
+    if (error) {
+        showAlert('Gagal mencipta kumpulan (mungkin sudah wujud): ' + error.message);
+        return;
+    }
+
+    groupModal.classList.add('hidden');
+    document.getElementById('create-group-form').reset();
+    showAlert('Kumpulan berjaya dicipta!', 'success');
+    activeGroupId = data.id;
+    await loadGroups();
+});
+
+// ============================================================================
 // 2. PENGURUSAN KUMPULAN (GROUPS)
 // ============================================================================
 async function loadGroups() {
-    const { data, error } = await supabaseClient
+    const { data } = await supabaseClient
         .from('groups')
         .select('*')
-        .order('code', { ascending: true });
+        .order('session', { ascending: false });
 
     groups = data || [];
     renderGroupList();
 
-    // Jika ada kumpulan, pilih yang pertama, jika tiada, kosongkan
     if (groups.length > 0 && !activeGroupId) {
         selectGroup(groups[0].id);
     } else if (activeGroupId) {
         selectGroup(activeGroupId);
     } else {
-        activeGroupCrumb.textContent = "Sila Cipta Kumpulan Baru";
-        activeGroupDesc.textContent = "";
+        activeGroupCrumb.textContent = 'Tiada Kumpulan';
+        activeGroupDesc.textContent = '(Sila klik + Kumpulan Baru)';
         allStudents = [];
         applyStudentFilters(true);
     }
@@ -158,36 +250,6 @@ async function selectGroup(groupId) {
     await loadExams();
 }
 
-btnCreateGroup.addEventListener('click', async () => {
-    const code = window.prompt("Masukkan Kod Kursus (cth: SAE 03):");
-    if (!code) return;
-    const session = window.prompt("Masukkan Sesi Pengambilan (cth: 202607):");
-    if (!session) return;
-    const courseName = window.prompt("Masukkan Nama Penuh Kursus (cth: SIJIL LANJUTAN TEKNOLOGI AUTOMOTIF):");
-    if (!courseName) return;
-
-    const { data: { session: authSess } } = await supabaseClient.auth.getSession();
-    const { data, error } = await supabaseClient
-        .from('groups')
-        .insert({
-            code: code.trim().toUpperCase(),
-            session: session.trim(),
-            course_name: courseName.trim().toUpperCase(),
-            created_by: authSess.user.id
-        })
-        .select()
-        .single();
-
-    if (error) {
-        showAlert('Gagal mencipta kumpulan: ' + error.message);
-        return;
-    }
-
-    showAlert('Kumpulan berjaya dicipta!', 'success');
-    activeGroupId = data.id;
-    await loadGroups();
-});
-
 // ============================================================================
 // 3. SENARAI PELAJAR (FILTER, PAGINATION & CHECKBOX)
 // ============================================================================
@@ -232,16 +294,11 @@ function populateFilterDropdowns() {
 
     genders.forEach((g) => {
         const opt = document.createElement('option');
-        opt.value = g;
-        opt.textContent = g;
-        gSel.appendChild(opt);
+        opt.value = g; opt.textContent = g; gSel.appendChild(opt);
     });
-
     races.forEach((r) => {
         const opt = document.createElement('option');
-        opt.value = r;
-        opt.textContent = r;
-        rSel.appendChild(opt);
+        opt.value = r; opt.textContent = r; rSel.appendChild(opt);
     });
 }
 
@@ -307,8 +364,6 @@ function renderStudentsTable() {
 
     pageData.forEach((s) => {
         const tr = document.createElement('tr');
-
-        // Checkbox
         const tdCb = document.createElement('td');
         tdCb.className = 'cb-col';
         const cb = document.createElement('input');
@@ -323,15 +378,9 @@ function renderStudentsTable() {
         tr.appendChild(tdCb);
 
         const cells = [
-            s.intake_session || '-',
-            s.course_code || '-',
-            s.course_name || '-',
-            maskIc(s.ic_number),
-            s.full_name || '-',
-            s.gender || '-',
-            s.race || '-',
-            s.source_updated_at || '-',
-            s.user_id ? 'Sudah Diikat' : 'Belum Daftar'
+            s.intake_session || '-', s.course_code || '-', s.course_name || '-',
+            maskIc(s.ic_number), s.full_name || '-', s.gender || '-',
+            s.race || '-', s.source_updated_at || '-', s.user_id ? 'Sudah Diikat' : 'Belum Daftar'
         ];
         cells.forEach((val, idx) => {
             const td = document.createElement('td');
@@ -351,9 +400,7 @@ function renderStudentsTable() {
 function updateSelectionUI(pageData) {
     const btnDel = document.getElementById('btn-delete-selected');
     document.getElementById('selected-count').textContent = selectedIcs.size;
-    if (selectedIcs.size > 0) btnDel.classList.remove('hidden');
-    else btnDel.classList.add('hidden');
-
+    btnDel.classList.toggle('hidden', selectedIcs.size === 0);
     const cbAll = document.getElementById('cb-select-all');
     cbAll.checked = pageData.length > 0 && pageData.every((s) => selectedIcs.has(s.ic_number));
 }
@@ -370,23 +417,13 @@ document.getElementById('cb-select-all').addEventListener('change', (e) => {
 
 document.getElementById('btn-delete-selected').addEventListener('click', async () => {
     if (!selectedIcs.size) return;
-    if (!window.confirm(`Padam ${selectedIcs.size} rekod pelajar yang dipilih daripada kumpulan ini?`)) return;
-
-    const { error } = await supabaseClient
-        .from('students_master')
-        .delete()
-        .in('ic_number', Array.from(selectedIcs));
-
-    if (error) {
-        showAlert('Gagal memadam rekod: ' + error.message);
-        return;
-    }
-
+    if (!window.confirm(`Padam ${selectedIcs.size} rekod pelajar yang dipilih?`)) return;
+    const { error } = await supabaseClient.from('students_master').delete().in('ic_number', Array.from(selectedIcs));
+    if (error) { showAlert('Gagal memadam rekod: ' + error.message); return; }
     showAlert(`Berjaya memadam ${selectedIcs.size} rekod pelajar.`, 'success');
     await loadStudents();
 });
 
-// Penapis Lajur
 ['f-session', 'f-code', 'f-course', 'f-ic', 'f-name', 'f-matric'].forEach((id) => {
     document.getElementById(id).addEventListener('input', () => applyStudentFilters(true));
 });
@@ -394,7 +431,6 @@ document.getElementById('btn-delete-selected').addEventListener('click', async (
     document.getElementById(id).addEventListener('change', () => applyStudentFilters(true));
 });
 
-// Pagination
 document.getElementById('btn-first-page').addEventListener('click', () => { currentPage = 1; renderStudentsTable(); });
 document.getElementById('btn-prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderStudentsTable(); } });
 document.getElementById('btn-next-page').addEventListener('click', () => { currentPage++; renderStudentsTable(); });
@@ -414,19 +450,11 @@ document.getElementById('select-page-size').addEventListener('change', (e) => {
     renderStudentsTable();
 });
 
-// Muat Naik Excel ke Kumpulan Aktif
 document.getElementById('btn-upload-students').addEventListener('click', async () => {
-    if (!activeGroupId) {
-        showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.');
-        return;
-    }
-
+    if (!activeGroupId) { showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.'); return; }
     const fileInput = document.getElementById('excel-file');
     const file = fileInput.files[0];
-    if (!file) {
-        showAlert('Sila pilih fail .xlsx atau .csv terlebih dahulu.');
-        return;
-    }
+    if (!file) { showAlert('Sila pilih fail .xlsx atau .csv terlebih dahulu.'); return; }
 
     const reader = new FileReader();
     reader.onload = async (e) => {
@@ -434,37 +462,24 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-
             const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
             const headerRowIndex = rawRows.findIndex((row) =>
-                row.some((cell) => {
-                    const txt = String(cell).trim().toLowerCase();
-                    return txt === 'no. kad pengenalan' || txt === 'ic_number';
-                })
+                row.some((cell) => ['no. kad pengenalan', 'ic_number'].includes(String(cell).trim().toLowerCase()))
             );
+            if (headerRowIndex === -1) { showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui.'); return; }
 
-            if (headerRowIndex === -1) {
-                showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui.');
-                return;
-            }
-
-            const rows = XLSX.utils.sheet_to_json(firstSheet, {
-                range: headerRowIndex,
-                defval: ''
-            });
-
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { range: headerRowIndex, defval: '' });
             const uniqueMap = new Map();
             rows.forEach((r) => {
                 let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
                 if (ic.length === 11) ic = '0' + ic;
-
                 const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
                 const courseName = String(r['Nama Kursus'] || r.course_name || '').trim();
 
                 if (ic.length === 12 && fullName && courseName) {
                     uniqueMap.set(ic, {
-                        ic_number: ic,
-                        full_name: fullName,
+                        ic_number: ic, full_name: fullName,
                         intake_session: String(r['Sesi Pengambilan'] || r.intake_session || '-').trim(),
                         course_code: String(r['Kod Kursus'] || r.course_code || '-').trim(),
                         course_name: courseName,
@@ -472,25 +487,16 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
                         race: String(r['Bangsa'] || r.race || '-').trim(),
                         source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
                         semester: String(r['Semester'] || r.semester || '-').trim(),
-                        group_id: activeGroupId // Ikat ke kumpulan aktif
+                        group_id: activeGroupId
                     });
                 }
             });
 
             const formatted = Array.from(uniqueMap.values());
-            if (!formatted.length) {
-                showAlert('Tiada rekod sah ditemui.');
-                return;
-            }
+            if (!formatted.length) { showAlert('Tiada rekod sah ditemui.'); return; }
 
-            const { error } = await supabaseClient
-                .from('students_master')
-                .upsert(formatted, { onConflict: 'ic_number' });
-
-            if (error) {
-                showAlert('Ralat menyimpan senarai pelajar: ' + error.message);
-                return;
-            }
+            const { error } = await supabaseClient.from('students_master').upsert(formatted, { onConflict: 'ic_number' });
+            if (error) { showAlert('Ralat menyimpan senarai pelajar: ' + error.message); return; }
 
             fileInput.value = '';
             showAlert(`Berjaya memuat naik ${formatted.length} rekod pelajar ke kumpulan ini.`, 'success');
@@ -509,26 +515,18 @@ function renderAnswerSchemeGrid(count) {
     const grid = document.getElementById('answer-scheme-grid');
     grid.innerHTML = '';
     const safeCount = Math.max(1, Math.min(200, count));
-
     for (let i = 1; i <= safeCount; i++) {
         const item = document.createElement('div');
         item.className = 'scheme-item';
-
         const label = document.createElement('span');
-        label.textContent = `S${i}:`;
-        label.style.fontWeight = '600';
-
+        label.textContent = `S${i}:`; label.style.fontWeight = '600';
         const select = document.createElement('select');
         select.dataset.q = String(i);
         ['A', 'B', 'C', 'D'].forEach((opt) => {
             const o = document.createElement('option');
-            o.value = opt;
-            o.textContent = opt;
-            select.appendChild(o);
+            o.value = opt; o.textContent = opt; select.appendChild(o);
         });
-
-        item.appendChild(label);
-        item.appendChild(select);
+        item.append(label, select);
         grid.appendChild(item);
     }
 }
@@ -539,62 +537,36 @@ document.getElementById('exam-total-q').addEventListener('change', (e) => {
 
 document.getElementById('exam-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    if (!activeGroupId) {
-        showAlert('Sila pilih kumpulan terlebih dahulu.');
-        return;
-    }
-
+    if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
     const title = document.getElementById('exam-title').value.trim();
     const pdfFile = document.getElementById('exam-pdf').files[0];
     const totalQ = parseInt(document.getElementById('exam-total-q').value, 10);
-
-    if (!pdfFile || pdfFile.type !== 'application/pdf') {
-        showAlert('Sila pilih fail berformat PDF sahaja.');
-        return;
-    }
+    if (!pdfFile || pdfFile.type !== 'application/pdf') { showAlert('Sila pilih fail berformat PDF sahaja.'); return; }
 
     const answerKey = {};
-    document.querySelectorAll('#answer-scheme-grid select').forEach((sel) => {
-        answerKey[sel.dataset.q] = sel.value;
-    });
+    document.querySelectorAll('#answer-scheme-grid select').forEach((sel) => { answerKey[sel.dataset.q] = sel.value; });
 
     const btnSave = document.getElementById('btn-save-exam');
-    btnSave.disabled = true;
-    btnSave.textContent = 'Memuat naik PDF...';
+    btnSave.disabled = true; btnSave.textContent = 'Memuat naik PDF...';
 
     const filePath = `${Date.now()}_${pdfFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const { error: uploadErr } = await supabaseClient.storage
-        .from('exam-papers')
-        .upload(filePath, pdfFile, { contentType: 'application/pdf' });
-
+    const { error: uploadErr } = await supabaseClient.storage.from('exam-papers').upload(filePath, pdfFile, { contentType: 'application/pdf' });
     if (uploadErr) {
         showAlert('Gagal memuat naik PDF: ' + uploadErr.message);
-        btnSave.disabled = false;
-        btnSave.textContent = 'Simpan & Aktifkan Penilaian';
+        btnSave.disabled = false; btnSave.textContent = 'Simpan & Aktifkan Penilaian';
         return;
     }
 
-    const activeGroup = groups.find(g => g.id === activeGroupId);
+    const activeGroup = groups.find((g) => g.id === activeGroupId);
     const { data: { session } } = await supabaseClient.auth.getSession();
-
     const { error: insertErr } = await supabaseClient.from('exams').insert({
-        title,
-        course_name: activeGroup?.course_name || '',
-        pdf_path: filePath,
-        total_questions: totalQ,
-        answer_key: answerKey,
-        is_active: true,
-        created_by: session.user.id,
-        group_id: activeGroupId // Ikat ke kumpulan
+        title, course_name: activeGroup?.course_name || '', pdf_path: filePath,
+        total_questions: totalQ, answer_key: answerKey, is_active: true,
+        created_by: session.user.id, group_id: activeGroupId
     });
 
-    btnSave.disabled = false;
-    btnSave.textContent = 'Simpan & Aktifkan Penilaian';
-
-    if (insertErr) {
-        showAlert('Gagal menyimpan penilaian: ' + insertErr.message);
-        return;
-    }
+    btnSave.disabled = false; btnSave.textContent = 'Simpan & Aktifkan Penilaian';
+    if (insertErr) { showAlert('Gagal menyimpan penilaian: ' + insertErr.message); return; }
 
     document.getElementById('exam-form').reset();
     renderAnswerSchemeGrid(10);
@@ -605,51 +577,27 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
 async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
+    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="4">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
 
-    if (!activeGroupId) {
-        tbody.innerHTML = '<tr><td colspan="4">Pilih kumpulan terlebih dahulu.</td></tr>';
-        return;
-    }
-
-    const { data, error } = await supabaseClient
-        .from('exams')
-        .select('*')
-        .eq('group_id', activeGroupId)
-        .order('created_at', { ascending: false });
-
-    if (error) {
-        tbody.innerHTML = '<tr><td colspan="4">Gagal memuatkan penilaian.</td></tr>';
-        return;
-    }
+    const { data, error } = await supabaseClient.from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
+    if (error) { tbody.innerHTML = '<tr><td colspan="4">Gagal memuatkan penilaian.</td></tr>'; return; }
 
     currentExams = data || [];
     tbody.innerHTML = '';
     selectRes.innerHTML = '<option value="">-- Pilih Penilaian --</option>';
 
     if (!currentExams.length) {
-        const tr = document.createElement('tr');
-        const td = document.createElement('td');
-        td.colSpan = 4;
-        td.textContent = 'Belum ada penilaian untuk kumpulan ini.';
-        tr.appendChild(td);
-        tbody.appendChild(tr);
+        tbody.innerHTML = '<tr><td colspan="4">Belum ada penilaian untuk kumpulan ini.</td></tr>';
         return;
     }
 
     currentExams.forEach((ex) => {
         const opt = document.createElement('option');
-        opt.value = ex.id;
-        opt.textContent = ex.title;
-        selectRes.appendChild(opt);
+        opt.value = ex.id; opt.textContent = ex.title; selectRes.appendChild(opt);
 
         const tr = document.createElement('tr');
-
-        const tdTitle = document.createElement('td');
-        tdTitle.textContent = ex.title;
-
-        const tdCount = document.createElement('td');
-        tdCount.textContent = `${ex.total_questions} Soalan`;
-
+        const tdTitle = document.createElement('td'); tdTitle.textContent = ex.title;
+        const tdCount = document.createElement('td'); tdCount.textContent = `${ex.total_questions} Soalan`;
         const tdStatus = document.createElement('td');
         const pill = document.createElement('span');
         pill.className = `status-pill ${ex.is_active ? 'status-active' : 'status-inactive'}`;
@@ -658,33 +606,25 @@ async function loadExams() {
 
         const tdAction = document.createElement('td');
         const btnToggle = document.createElement('button');
-        btnToggle.className = 'btn btn-sm btn-outline';
-        btnToggle.style.marginTop = '0';
+        btnToggle.className = 'btn btn-outline';
         btnToggle.textContent = ex.is_active ? 'Tutup' : 'Aktifkan';
         btnToggle.addEventListener('click', async () => {
-            await supabaseClient
-                .from('exams')
-                .update({ is_active: !ex.is_active })
-                .eq('id', ex.id);
+            await supabaseClient.from('exams').update({ is_active: !ex.is_active }).eq('id', ex.id);
             await loadExams();
         });
         tdAction.appendChild(btnToggle);
-
         tr.append(tdTitle, tdCount, tdStatus, tdAction);
         tbody.appendChild(tr);
     });
 }
 
 // ============================================================================
-// 5. SEMAKAN MARKAH & KERTAS JAWAPAN PELAJAR
+// 5. SEMAKAN MARKAH & KERTAS JAWAPAN
 // ============================================================================
 document.getElementById('result-exam-select').addEventListener('change', async (e) => {
     const examId = e.target.value;
     const tbody = document.getElementById('results-tbody');
-    if (!examId) {
-        tbody.innerHTML = '<tr><td colspan="5">Pilih penilaian di atas untuk melihat keputusan.</td></tr>';
-        return;
-    }
+    if (!examId) { tbody.innerHTML = '<tr><td colspan="5">Pilih penilaian di atas untuk melihat keputusan.</td></tr>'; return; }
 
     const { data: subs, error } = await supabaseClient
         .from('submissions')
@@ -692,47 +632,23 @@ document.getElementById('result-exam-select').addEventListener('change', async (
         .eq('exam_id', examId)
         .order('submitted_at', { ascending: false });
 
-    if (error) {
-        tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan markah pelajar.</td></tr>';
-        return;
-    }
+    if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan markah pelajar.</td></tr>'; return; }
 
     currentSubmissions = subs || [];
     tbody.innerHTML = '';
-
-    if (!currentSubmissions.length) {
-        const tr = document.createElement('tr');
-        const td = document.createElement('td');
-        td.colSpan = 5;
-        td.textContent = 'Belum ada pelajar menghantar jawapan.';
-        tr.appendChild(td);
-        tbody.appendChild(tr);
-        return;
-    }
+    if (!currentSubmissions.length) { tbody.innerHTML = '<tr><td colspan="5">Belum ada pelajar menghantar jawapan.</td></tr>'; return; }
 
     currentSubmissions.forEach((sub) => {
         const tr = document.createElement('tr');
-
-        const tdName = document.createElement('td');
-        tdName.textContent = sub.students_master?.full_name || '-';
-
-        const tdIc = document.createElement('td');
-        tdIc.textContent = maskIc(sub.student_ic);
-
-        const tdScore = document.createElement('td');
-        tdScore.textContent = `${sub.score} / ${sub.total_questions}`;
-        tdScore.style.fontWeight = '700';
-
-        const tdTime = document.createElement('td');
-        tdTime.textContent = new Date(sub.submitted_at).toLocaleString('ms-MY');
-
+        const tdName = document.createElement('td'); tdName.textContent = sub.students_master?.full_name || '-';
+        const tdIc = document.createElement('td'); tdIc.textContent = maskIc(sub.student_ic);
+        const tdScore = document.createElement('td'); tdScore.textContent = `${sub.score} / ${sub.total_questions}`; tdScore.style.fontWeight = '700';
+        const tdTime = document.createElement('td'); tdTime.textContent = new Date(sub.submitted_at).toLocaleString('ms-MY');
         const tdView = document.createElement('td');
         const btnView = document.createElement('button');
-        btnView.className = 'btn btn-sm btn-primary';
-        btnView.textContent = 'Lihat Kertas Jawapan';
+        btnView.className = 'btn btn-primary'; btnView.textContent = 'Lihat Kertas Jawapan';
         btnView.addEventListener('click', () => openPaperModal(sub, examId));
         tdView.appendChild(btnView);
-
         tr.append(tdName, tdIc, tdScore, tdTime, tdView);
         tbody.appendChild(tr);
     });
@@ -742,12 +658,8 @@ function openPaperModal(sub, examId) {
     const exam = currentExams.find((x) => x.id === examId);
     const modal = document.getElementById('paper-modal');
     const grid = document.getElementById('modal-answers-grid');
-
-    document.getElementById('modal-title').textContent =
-        `Kertas Jawapan: ${sub.students_master?.full_name || sub.student_ic}`;
-    document.getElementById('modal-summary').textContent =
-        `Penilaian: ${exam?.title || ''} | Markah: ${sub.score} / ${sub.total_questions}`;
-
+    document.getElementById('modal-title').textContent = `Kertas Jawapan: ${sub.students_master?.full_name || sub.student_ic}`;
+    document.getElementById('modal-summary').textContent = `Penilaian: ${exam?.title || ''} | Markah: ${sub.score} / ${sub.total_questions}`;
     grid.innerHTML = '';
     const totalQ = sub.total_questions || (exam ? exam.total_questions : 0);
     const key = (exam && exam.answer_key) || {};
@@ -758,22 +670,146 @@ function openPaperModal(sub, examId) {
         const ans = (studentAns[qKey] || '-').toUpperCase();
         const correct = (key[qKey] || '-').toUpperCase();
         const isRight = ans === correct && ans !== '-';
-
         const card = document.createElement('div');
         card.className = `ans-card ${isRight ? 'ans-correct' : 'ans-wrong'}`;
         card.textContent = `S${i}: Pelajar [${ans}] | Skema [${correct}] ${isRight ? '✅' : '❌'}`;
         grid.appendChild(card);
     }
-
     modal.classList.remove('hidden');
 }
 
-document.getElementById('btn-close-modal').addEventListener('click', () => {
-    document.getElementById('paper-modal').classList.add('hidden');
+document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('paper-modal').classList.add('hidden'));
+document.getElementById('btn-print-paper').addEventListener('click', () => window.print());
+
+// ============================================================================
+// 6. MOD ADMIN (URUS SESI, KURSUS & PENGGUNA)
+// ============================================================================
+function renderAdminMasterTables() {
+    const sTbody = document.getElementById('admin-sessions-tbody');
+    sTbody.innerHTML = '';
+    refSessions.forEach((s) => {
+        const tr = document.createElement('tr');
+        const tdCode = document.createElement('td'); tdCode.textContent = s.session_code;
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-danger-outline'; btn.textContent = 'Padam';
+        btn.addEventListener('click', async () => {
+            if (!window.confirm(`Padam sesi ${s.session_code}?`)) return;
+            await supabaseClient.from('ref_sessions').delete().eq('id', s.id);
+            await loadMasterData();
+        });
+        tdAct.appendChild(btn);
+        tr.append(tdCode, tdAct);
+        sTbody.appendChild(tr);
+    });
+
+    const cTbody = document.getElementById('admin-courses-tbody');
+    cTbody.innerHTML = '';
+    refCourses.forEach((c) => {
+        const tr = document.createElement('tr');
+        const tdCode = document.createElement('td'); tdCode.textContent = c.code; tdCode.style.fontWeight = '600';
+        const tdName = document.createElement('td'); tdName.textContent = c.name;
+        const tdAct = document.createElement('td');
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-danger-outline'; btn.textContent = 'Padam';
+        btn.addEventListener('click', async () => {
+            if (!window.confirm(`Padam kursus ${c.code}?`)) return;
+            await supabaseClient.from('ref_courses').delete().eq('id', c.id);
+            await loadMasterData();
+        });
+        tdAct.appendChild(btn);
+        tr.append(tdCode, tdName, tdAct);
+        cTbody.appendChild(tr);
+    });
+}
+
+document.getElementById('admin-session-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = document.getElementById('admin-session-input').value.trim();
+    if (!val) return;
+    const { error } = await supabaseClient.from('ref_sessions').insert({ session_code: val });
+    if (error) { showAlert('Gagal tambah sesi: ' + error.message); return; }
+    document.getElementById('admin-session-input').value = '';
+    showAlert('Sesi berjaya ditambah.', 'success');
+    await loadMasterData();
 });
 
-document.getElementById('btn-print-paper').addEventListener('click', () => {
-    window.print();
+document.getElementById('admin-course-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('admin-course-code').value.trim().toUpperCase();
+    const name = document.getElementById('admin-course-name').value.trim().toUpperCase();
+    if (!code || !name) return;
+    const { error } = await supabaseClient.from('ref_courses').upsert({ code, name }, { onConflict: 'code' });
+    if (error) { showAlert('Gagal tambah kursus: ' + error.message); return; }
+    document.getElementById('admin-course-form').reset();
+    showAlert('Kursus berjaya disimpan.', 'success');
+    await loadMasterData();
 });
+
+document.getElementById('btn-upload-courses').addEventListener('click', () => {
+    const fileInput = document.getElementById('admin-course-excel');
+    const file = fileInput.files[0];
+    if (!file) { showAlert('Sila pilih fail Excel senarai kursus.'); return; }
+
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+        try {
+            const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const raw = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+            const hIdx = raw.findIndex((row) => row.some((c) => ['kod kursus', 'code'].includes(String(c).trim().toLowerCase())));
+            if (hIdx === -1) { showAlert('Tajuk lajur "Kod Kursus" tidak ditemui.'); return; }
+
+            const rows = XLSX.utils.sheet_to_json(sheet, { range: hIdx, defval: '' });
+            const map = new Map();
+            rows.forEach((r) => {
+                const code = String(r['Kod Kursus'] || r.code || '').trim().toUpperCase();
+                const name = String(r['Nama Kursus'] || r.name || '').trim().toUpperCase();
+                if (code && name) map.set(code, { code, name });
+            });
+
+            const list = Array.from(map.values());
+            if (!list.length) { showAlert('Tiada rekod kursus sah ditemui.'); return; }
+            const { error } = await supabaseClient.from('ref_courses').upsert(list, { onConflict: 'code' });
+            if (error) { showAlert('Ralat import kursus: ' + error.message); return; }
+
+            fileInput.value = '';
+            showAlert(`Berjaya import ${list.length} kursus.`, 'success');
+            await loadMasterData();
+        } catch (err) {
+            showAlert('Gagal membaca fail Excel kursus.');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+});
+
+async function loadAdminUsers() {
+    const tbody = document.getElementById('admin-users-tbody');
+    const { data, error } = await supabaseClient.from('profiles').select('id, email, role').order('email', { ascending: true });
+    if (error) { tbody.innerHTML = '<tr><td colspan="2">Gagal memuatkan senarai pengguna.</td></tr>'; return; }
+
+    tbody.innerHTML = '';
+    (data || []).forEach((u) => {
+        const tr = document.createElement('tr');
+        const tdEmail = document.createElement('td'); tdEmail.textContent = u.email;
+        const tdRole = document.createElement('td');
+        const sel = document.createElement('select');
+        sel.className = 'filter-select';
+        ['student', 'lecturer', 'admin'].forEach((r) => {
+            const opt = document.createElement('option');
+            opt.value = r; opt.textContent = r;
+            if (u.role === r) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        sel.addEventListener('change', async () => {
+            const { error: upErr } = await supabaseClient.from('profiles').update({ role: sel.value }).eq('id', u.id);
+            if (upErr) showAlert('Gagal tukar peranan: ' + upErr.message);
+            else showAlert(`Peranan ${u.email} ditukar kepada ${sel.value}.`, 'success');
+        });
+        tdRole.appendChild(sel);
+        tr.append(tdEmail, tdRole);
+        tbody.appendChild(tr);
+    });
+}
 
 document.addEventListener('DOMContentLoaded', initLecturer);
