@@ -5,7 +5,24 @@ const lecturerEmailEl = document.getElementById('lecturer-email');
 const globalAlert = document.getElementById('global-alert');
 const btnLogout = document.getElementById('btn-logout');
 
+// Elemen Sidebar & Sembunyi Sidebar
+const sidebarGroups = document.getElementById('sidebar-groups');
+const btnToggleClose = document.getElementById('btn-toggle-sidebar-close');
+const btnToggleOpen = document.getElementById('btn-toggle-sidebar-open');
+const groupListContainer = document.getElementById('group-list');
+const btnCreateGroup = document.getElementById('btn-create-group');
+const activeGroupCrumb = document.getElementById('active-group-crumb');
+const activeGroupDesc = document.getElementById('active-group-desc');
+
+let groups = [];
+let activeGroupId = null; // null bermaksud paparan 'Semua Kumpulan' jika tiada kumpulan dipilih
+let allStudents = [];
+let filteredStudents = [];
+let currentPage = 1;
+let pageSize = 50;
 let showFullPii = false;
+const selectedIcs = new Set();
+
 let currentExams = [];
 let currentSubmissions = [];
 
@@ -23,13 +40,16 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
-function maskPhone(phone) {
-    if (!phone) return '-';
-    if (showFullPii) return phone;
-    const str = String(phone).trim();
-    if (str.length <= 4) return '****';
-    return `${str.slice(0, 3)}***${str.slice(-2)}`;
-}
+// 1. Kawalan Sembunyi / Collapse Sidebar
+btnToggleClose.addEventListener('click', () => {
+    sidebarGroups.classList.add('collapsed');
+    btnToggleOpen.style.display = 'block';
+});
+
+btnToggleOpen.addEventListener('click', () => {
+    sidebarGroups.classList.remove('collapsed');
+    btnToggleOpen.style.display = 'none';
+});
 
 // Semak sesi & pastikan role === 'lecturer'
 async function initLecturer() {
@@ -55,8 +75,7 @@ async function initLecturer() {
     lecturerApp.classList.remove('hidden');
 
     renderAnswerSchemeGrid(parseInt(document.getElementById('exam-total-q').value, 10) || 10);
-    await loadStudents();
-    await loadExams();
+    await loadGroups();
 }
 
 btnLogout.addEventListener('click', async () => {
@@ -75,14 +94,103 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 // ============================================================================
-// 1. SENARAI PELAJAR (FILTER, PAGINATION & CHECKBOX)
+// 2. PENGURUSAN KUMPULAN (GROUPS)
 // ============================================================================
-let allStudents = [];
-let filteredStudents = [];
-let currentPage = 1;
-let pageSize = 50;
-const selectedIcs = new Set();
+async function loadGroups() {
+    const { data, error } = await supabaseClient
+        .from('groups')
+        .select('*')
+        .order('code', { ascending: true });
 
+    groups = data || [];
+    renderGroupList();
+
+    // Jika ada kumpulan, pilih yang pertama, jika tiada, kosongkan
+    if (groups.length > 0 && !activeGroupId) {
+        selectGroup(groups[0].id);
+    } else if (activeGroupId) {
+        selectGroup(activeGroupId);
+    } else {
+        activeGroupCrumb.textContent = "Sila Cipta Kumpulan Baru";
+        activeGroupDesc.textContent = "";
+        allStudents = [];
+        applyStudentFilters(true);
+    }
+}
+
+function renderGroupList() {
+    groupListContainer.innerHTML = '';
+    if (!groups.length) {
+        groupListContainer.innerHTML = '<div style="color: var(--gh-muted); font-size: 12px; padding: 8px;">Tiada kumpulan. Sila klik + Kumpulan Baru.</div>';
+        return;
+    }
+
+    groups.forEach((g) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `group-item ${g.id === activeGroupId ? 'active' : ''}`;
+        btn.addEventListener('click', () => selectGroup(g.id));
+
+        const codeDiv = document.createElement('div');
+        codeDiv.className = 'group-code';
+        codeDiv.textContent = `${g.code} • ${g.session}`;
+
+        const nameDiv = document.createElement('div');
+        nameDiv.className = 'group-name';
+        nameDiv.textContent = g.course_name;
+
+        btn.append(codeDiv, nameDiv);
+        groupListContainer.appendChild(btn);
+    });
+}
+
+async function selectGroup(groupId) {
+    activeGroupId = groupId;
+    renderGroupList();
+
+    const group = groups.find((g) => g.id === groupId);
+    if (group) {
+        activeGroupCrumb.textContent = `${group.code} • ${group.session}`;
+        activeGroupDesc.textContent = `(${group.course_name})`;
+    }
+
+    await loadStudents();
+    await loadExams();
+}
+
+btnCreateGroup.addEventListener('click', async () => {
+    const code = window.prompt("Masukkan Kod Kursus (cth: SAE 03):");
+    if (!code) return;
+    const session = window.prompt("Masukkan Sesi Pengambilan (cth: 202607):");
+    if (!session) return;
+    const courseName = window.prompt("Masukkan Nama Penuh Kursus (cth: SIJIL LANJUTAN TEKNOLOGI AUTOMOTIF):");
+    if (!courseName) return;
+
+    const { data: { session: authSess } } = await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient
+        .from('groups')
+        .insert({
+            code: code.trim().toUpperCase(),
+            session: session.trim(),
+            course_name: courseName.trim().toUpperCase(),
+            created_by: authSess.user.id
+        })
+        .select()
+        .single();
+
+    if (error) {
+        showAlert('Gagal mencipta kumpulan: ' + error.message);
+        return;
+    }
+
+    showAlert('Kumpulan berjaya dicipta!', 'success');
+    activeGroupId = data.id;
+    await loadGroups();
+});
+
+// ============================================================================
+// 3. SENARAI PELAJAR (FILTER, PAGINATION & CHECKBOX)
+// ============================================================================
 document.getElementById('btn-toggle-pii').addEventListener('click', () => {
     showFullPii = !showFullPii;
     document.getElementById('btn-toggle-pii').textContent = showFullPii ? 'Sembunyi No. KP' : 'Papar No. KP Penuh';
@@ -91,10 +199,16 @@ document.getElementById('btn-toggle-pii').addEventListener('click', () => {
 
 async function loadStudents() {
     const tbody = document.getElementById('students-tbody');
+    if (!activeGroupId) {
+        tbody.innerHTML = '<tr><td colspan="10">Sila pilih atau cipta kumpulan terlebih dahulu.</td></tr>';
+        return;
+    }
+
     const { data, error } = await supabaseClient
         .from('students_master')
         .select('*')
-        .order('intake_session', { ascending: false });
+        .eq('group_id', activeGroupId)
+        .order('full_name', { ascending: true });
 
     if (error) {
         tbody.innerHTML = '<tr><td colspan="10">Gagal memuatkan senarai pelajar.</td></tr>';
@@ -194,7 +308,7 @@ function renderStudentsTable() {
     pageData.forEach((s) => {
         const tr = document.createElement('tr');
 
-        // Lajur Checkbox
+        // Checkbox
         const tdCb = document.createElement('td');
         tdCb.className = 'cb-col';
         const cb = document.createElement('input');
@@ -244,7 +358,6 @@ function updateSelectionUI(pageData) {
     cbAll.checked = pageData.length > 0 && pageData.every((s) => selectedIcs.has(s.ic_number));
 }
 
-// Event Listener: Pilih Semua (halaman semasa)
 document.getElementById('cb-select-all').addEventListener('change', (e) => {
     const startIdx = (currentPage - 1) * pageSize;
     const pageData = filteredStudents.slice(startIdx, startIdx + pageSize);
@@ -255,10 +368,9 @@ document.getElementById('cb-select-all').addEventListener('change', (e) => {
     renderStudentsTable();
 });
 
-// Event Listener: Padam Rekod Dipilih
 document.getElementById('btn-delete-selected').addEventListener('click', async () => {
     if (!selectedIcs.size) return;
-    if (!window.confirm(`Padam ${selectedIcs.size} rekod pelajar yang dipilih daripada sistem?`)) return;
+    if (!window.confirm(`Padam ${selectedIcs.size} rekod pelajar yang dipilih daripada kumpulan ini?`)) return;
 
     const { error } = await supabaseClient
         .from('students_master')
@@ -274,7 +386,7 @@ document.getElementById('btn-delete-selected').addEventListener('click', async (
     await loadStudents();
 });
 
-// Event Listener: Penapis Lajur
+// Penapis Lajur
 ['f-session', 'f-code', 'f-course', 'f-ic', 'f-name', 'f-matric'].forEach((id) => {
     document.getElementById(id).addEventListener('input', () => applyStudentFilters(true));
 });
@@ -282,7 +394,7 @@ document.getElementById('btn-delete-selected').addEventListener('click', async (
     document.getElementById(id).addEventListener('change', () => applyStudentFilters(true));
 });
 
-// Event Listener: Pagination
+// Pagination
 document.getElementById('btn-first-page').addEventListener('click', () => { currentPage = 1; renderStudentsTable(); });
 document.getElementById('btn-prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderStudentsTable(); } });
 document.getElementById('btn-next-page').addEventListener('click', () => { currentPage++; renderStudentsTable(); });
@@ -301,7 +413,14 @@ document.getElementById('select-page-size').addEventListener('change', (e) => {
     currentPage = 1;
     renderStudentsTable();
 });
+
+// Muat Naik Excel ke Kumpulan Aktif
 document.getElementById('btn-upload-students').addEventListener('click', async () => {
+    if (!activeGroupId) {
+        showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.');
+        return;
+    }
+
     const fileInput = document.getElementById('excel-file');
     const file = fileInput.files[0];
     if (!file) {
@@ -316,7 +435,6 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
             const workbook = XLSX.read(data, { type: 'array' });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
 
-            // Baca sebagai jadual 2D dahulu untuk cari baris tajuk secara automatik
             const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
             const headerRowIndex = rawRows.findIndex((row) =>
                 row.some((cell) => {
@@ -326,21 +444,18 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
             );
 
             if (headerRowIndex === -1) {
-                showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui dalam fail Excel.');
+                showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui.');
                 return;
             }
 
-            // Tukar data bermula dari baris tajuk yang dijumpai
             const rows = XLSX.utils.sheet_to_json(firstSheet, {
                 range: headerRowIndex,
                 defval: ''
             });
 
-            // Guna Map untuk elak ralat jika No. KP sama berulang
             const uniqueMap = new Map();
             rows.forEach((r) => {
                 let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
-                // Jika Excel buang angka '0' di depan (11 digit), tambah balik '0'
                 if (ic.length === 11) ic = '0' + ic;
 
                 const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
@@ -356,14 +471,15 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
                         gender: String(r['Jantina'] || r.gender || '-').trim(),
                         race: String(r['Bangsa'] || r.race || '-').trim(),
                         source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
-                        semester: String(r['Semester'] || r.semester || '-').trim()
+                        semester: String(r['Semester'] || r.semester || '-').trim(),
+                        group_id: activeGroupId // Ikat ke kumpulan aktif
                     });
                 }
             });
 
             const formatted = Array.from(uniqueMap.values());
             if (!formatted.length) {
-                showAlert('Tiada rekod sah ditemui. Pastikan lajur "No. Kad Pengenalan" (12 digit), "Nama Pelajar", dan "Nama Kursus" diisi.');
+                showAlert('Tiada rekod sah ditemui.');
                 return;
             }
 
@@ -377,17 +493,17 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
             }
 
             fileInput.value = '';
-            showAlert(`Berjaya memuat naik ${formatted.length} rekod pelajar.`, 'success');
+            showAlert(`Berjaya memuat naik ${formatted.length} rekod pelajar ke kumpulan ini.`, 'success');
             await loadStudents();
         } catch (err) {
-            showAlert('Gagal membaca fail Excel/CSV.');
+            showAlert('Gagal membaca fail Excel.');
         }
     };
     reader.readAsArrayBuffer(file);
 });
 
 // ============================================================================
-// 2. KERTAS SOALAN PDF & SKEMA JAWAPAN
+// 4. KERTAS SOALAN PDF & SKEMA JAWAPAN
 // ============================================================================
 function renderAnswerSchemeGrid(count) {
     const grid = document.getElementById('answer-scheme-grid');
@@ -423,8 +539,12 @@ document.getElementById('exam-total-q').addEventListener('change', (e) => {
 
 document.getElementById('exam-form').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!activeGroupId) {
+        showAlert('Sila pilih kumpulan terlebih dahulu.');
+        return;
+    }
+
     const title = document.getElementById('exam-title').value.trim();
-    const courseName = document.getElementById('exam-course').value.trim();
     const pdfFile = document.getElementById('exam-pdf').files[0];
     const totalQ = parseInt(document.getElementById('exam-total-q').value, 10);
 
@@ -448,48 +568,57 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
         .upload(filePath, pdfFile, { contentType: 'application/pdf' });
 
     if (uploadErr) {
-        showAlert('Gagal memuat naik PDF ke storan: ' + uploadErr.message);
+        showAlert('Gagal memuat naik PDF: ' + uploadErr.message);
         btnSave.disabled = false;
         btnSave.textContent = 'Simpan & Aktifkan Penilaian';
         return;
     }
 
+    const activeGroup = groups.find(g => g.id === activeGroupId);
     const { data: { session } } = await supabaseClient.auth.getSession();
+
     const { error: insertErr } = await supabaseClient.from('exams').insert({
         title,
-        course_name: courseName,
+        course_name: activeGroup?.course_name || '',
         pdf_path: filePath,
         total_questions: totalQ,
         answer_key: answerKey,
         is_active: true,
-        created_by: session.user.id
+        created_by: session.user.id,
+        group_id: activeGroupId // Ikat ke kumpulan
     });
 
     btnSave.disabled = false;
     btnSave.textContent = 'Simpan & Aktifkan Penilaian';
 
     if (insertErr) {
-        showAlert('Gagal menyimpan maklumat penilaian: ' + insertErr.message);
+        showAlert('Gagal menyimpan penilaian: ' + insertErr.message);
         return;
     }
 
     document.getElementById('exam-form').reset();
     renderAnswerSchemeGrid(10);
-    showAlert('Kertas soalan & skema jawapan berjaya dimuat naik!', 'success');
+    showAlert('Penilaian berjaya diaktifkan bagi kumpulan ini!', 'success');
     await loadExams();
 });
 
 async function loadExams() {
-    const { data, error } = await supabaseClient
-        .from('exams')
-        .select('*')
-        .order('created_at', { ascending: false });
-
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
 
+    if (!activeGroupId) {
+        tbody.innerHTML = '<tr><td colspan="4">Pilih kumpulan terlebih dahulu.</td></tr>';
+        return;
+    }
+
+    const { data, error } = await supabaseClient
+        .from('exams')
+        .select('*')
+        .eq('group_id', activeGroupId)
+        .order('created_at', { ascending: false });
+
     if (error) {
-        tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan penilaian.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="4">Gagal memuatkan penilaian.</td></tr>';
         return;
     }
 
@@ -500,8 +629,8 @@ async function loadExams() {
     if (!currentExams.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 5;
-        td.textContent = 'Belum ada kertas soalan dimuat naik.';
+        td.colSpan = 4;
+        td.textContent = 'Belum ada penilaian untuk kumpulan ini.';
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -510,16 +639,13 @@ async function loadExams() {
     currentExams.forEach((ex) => {
         const opt = document.createElement('option');
         opt.value = ex.id;
-        opt.textContent = `${ex.title} (${ex.course_name})`;
+        opt.textContent = ex.title;
         selectRes.appendChild(opt);
 
         const tr = document.createElement('tr');
 
         const tdTitle = document.createElement('td');
         tdTitle.textContent = ex.title;
-
-        const tdCourse = document.createElement('td');
-        tdCourse.textContent = ex.course_name;
 
         const tdCount = document.createElement('td');
         tdCount.textContent = `${ex.total_questions} Soalan`;
@@ -544,30 +670,30 @@ async function loadExams() {
         });
         tdAction.appendChild(btnToggle);
 
-        tr.append(tdTitle, tdCourse, tdCount, tdStatus, tdAction);
+        tr.append(tdTitle, tdCount, tdStatus, tdAction);
         tbody.appendChild(tr);
     });
 }
 
 // ============================================================================
-// 3. SEMAKAN MARKAH & KERTAS JAWAPAN PELAJAR
+// 5. SEMAKAN MARKAH & KERTAS JAWAPAN PELAJAR
 // ============================================================================
 document.getElementById('result-exam-select').addEventListener('change', async (e) => {
     const examId = e.target.value;
     const tbody = document.getElementById('results-tbody');
     if (!examId) {
-        tbody.innerHTML = '<tr><td colspan="6">Pilih penilaian di atas untuk melihat keputusan.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5">Pilih penilaian di atas untuk melihat keputusan.</td></tr>';
         return;
     }
 
     const { data: subs, error } = await supabaseClient
         .from('submissions')
-        .select('*, students_master(full_name, course_name)')
+        .select('*, students_master(full_name)')
         .eq('exam_id', examId)
         .order('submitted_at', { ascending: false });
 
     if (error) {
-        tbody.innerHTML = '<tr><td colspan="6">Gagal memuatkan markah pelajar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan markah pelajar.</td></tr>';
         return;
     }
 
@@ -577,8 +703,8 @@ document.getElementById('result-exam-select').addEventListener('change', async (
     if (!currentSubmissions.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 6;
-        td.textContent = 'Belum ada pelajar menghantar jawapan bagi penilaian ini.';
+        td.colSpan = 5;
+        td.textContent = 'Belum ada pelajar menghantar jawapan.';
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -592,9 +718,6 @@ document.getElementById('result-exam-select').addEventListener('change', async (
 
         const tdIc = document.createElement('td');
         tdIc.textContent = maskIc(sub.student_ic);
-
-        const tdCourse = document.createElement('td');
-        tdCourse.textContent = sub.students_master?.course_name || '-';
 
         const tdScore = document.createElement('td');
         tdScore.textContent = `${sub.score} / ${sub.total_questions}`;
@@ -610,7 +733,7 @@ document.getElementById('result-exam-select').addEventListener('change', async (
         btnView.addEventListener('click', () => openPaperModal(sub, examId));
         tdView.appendChild(btnView);
 
-        tr.append(tdName, tdIc, tdCourse, tdScore, tdTime, tdView);
+        tr.append(tdName, tdIc, tdScore, tdTime, tdView);
         tbody.appendChild(tr);
     });
 });
