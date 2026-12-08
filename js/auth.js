@@ -28,7 +28,6 @@ function showView(view) {
     view.classList.remove('hidden');
 }
 
-// Semak sesi semasa halaman dibuka & asingkan mengikut peranan
 async function checkSessionAndRoute() {
     clearAlert();
     const { data: { session }, error } = await supabaseClient.auth.getSession();
@@ -40,18 +39,17 @@ async function checkSessionAndRoute() {
 
     const user = session.user;
 
-    // 1. Semak peranan (role) dalam jadual profiles
     let { data: profile, error: profileErr } = await supabaseClient
         .from('profiles')
         .select('role')
         .eq('id', user.id)
         .maybeSingle();
 
-    // Jika akaun Google baru pertama kali masuk & belum ada baris profil, cipta lalai 'student'
     if (!profile && !profileErr) {
+        const metaName = (user.user_metadata?.full_name || user.user_metadata?.name || '').toUpperCase();
         const { data: newProfile, error: insertErr } = await supabaseClient
             .from('profiles')
-            .insert({ id: user.id, email: user.email, role: 'student' })
+            .insert({ id: user.id, email: user.email, full_name: metaName, role: 'student' })
             .select('role')
             .single();
 
@@ -64,13 +62,13 @@ async function checkSessionAndRoute() {
         return;
     }
 
-    // 2. Jika Pengajar atau Admin -> terus ke dashboard pengajar
-    if (profile.role === 'lecturer' || profile.role === 'admin') {
+    // Jika Pengajar Subjek (lecturer), Pegawai Verifikasi (pvs), atau Admin -> ke dashboard pegawai
+    if (['lecturer', 'pvs', 'admin'].includes(profile.role)) {
         window.location.replace('lecturer.html');
         return;
     }
 
-    // 3. Jika Pelajar -> semak sama ada akaun Google sudah diikat dalam students_master
+    // Jika Pelajar -> semak sama ada akaun Google sudah diikat dalam students_master
     const { data: studentRecord } = await supabaseClient
         .from('students_master')
         .select('ic_number')
@@ -82,12 +80,10 @@ async function checkSessionAndRoute() {
         return;
     }
 
-    // Belum disahkan -> minta No. Kad Pengenalan untuk diikat dengan Google
     loggedEmailEl.textContent = `Log masuk sebagai: ${user.email}`;
     showView(icSection);
 }
 
-// Klik Log Masuk Google
 btnGoogleLogin.addEventListener('click', async () => {
     clearAlert();
     btnGoogleLogin.disabled = true;
@@ -105,7 +101,6 @@ btnGoogleLogin.addEventListener('click', async () => {
     }
 });
 
-// Hantar No. Kad Pengenalan melalui fungsi pelayan (RPC)
 icForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     clearAlert();
@@ -145,11 +140,9 @@ icForm.addEventListener('submit', async (e) => {
     }, 900);
 });
 
-// Log Keluar / Tukar Akaun
 btnLogout.addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
     showView(loginSection);
 });
 
-// Jalankan semakan sebaik sahaja halaman dimuatkan
 document.addEventListener('DOMContentLoaded', checkSessionAndRoute);
