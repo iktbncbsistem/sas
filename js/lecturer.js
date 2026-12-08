@@ -146,17 +146,34 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
             const data = new Uint8Array(e.target.result);
             const workbook = XLSX.read(data, { type: 'array' });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '' });
 
-            if (!rows.length) {
-                showAlert('Fail kosong atau tiada baris data.');
+            // Baca sebagai jadual 2D dahulu untuk cari baris tajuk secara automatik
+            const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+            const headerRowIndex = rawRows.findIndex((row) =>
+                row.some((cell) => {
+                    const txt = String(cell).trim().toLowerCase();
+                    return txt === 'no. kad pengenalan' || txt === 'ic_number';
+                })
+            );
+
+            if (headerRowIndex === -1) {
+                showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui dalam fail Excel.');
                 return;
             }
 
-            // Guna Map untuk elak ralat jika No. KP sama berulang dalam fail Excel
+            // Tukar data bermula dari baris tajuk yang dijumpai
+            const rows = XLSX.utils.sheet_to_json(firstSheet, {
+                range: headerRowIndex,
+                defval: ''
+            });
+
+            // Guna Map untuk elak ralat jika No. KP sama berulang
             const uniqueMap = new Map();
             rows.forEach((r) => {
-                const ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
+                let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
+                // Jika Excel buang angka '0' di depan (11 digit), tambah balik '0'
+                if (ic.length === 11) ic = '0' + ic;
+
                 const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
                 const courseName = String(r['Nama Kursus'] || r.course_name || '').trim();
 
@@ -169,7 +186,7 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
                         course_name: courseName,
                         gender: String(r['Jantina'] || r.gender || '-').trim(),
                         race: String(r['Bangsa'] || r.race || '-').trim(),
-                        source_updated_at: String(r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
+                        source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
                         semester: String(r['Semester'] || r.semester || '-').trim()
                     });
                 }
@@ -177,7 +194,7 @@ document.getElementById('btn-upload-students').addEventListener('click', async (
 
             const formatted = Array.from(uniqueMap.values());
             if (!formatted.length) {
-                showAlert('Tiada rekod sah ditemui. Pastikan lajur "No. Kad Pengenalan" (12 digit), "Nama Pelajar", dan "Nama Kursus" wujud.');
+                showAlert('Tiada rekod sah ditemui. Pastikan lajur "No. Kad Pengenalan" (12 digit), "Nama Pelajar", dan "Nama Kursus" diisi.');
                 return;
             }
 
