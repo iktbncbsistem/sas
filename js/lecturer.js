@@ -1,7 +1,8 @@
-// js/lecturer.js (v7 - Multi-Section ILKBS + Slip Rasmi PS/PVS)
+// js/lecturer.js (v8 - Slip Rasmi 100% Format ILKBS v3.1 + Auto Maklumat PS Log Masuk)
 const authGuard = document.getElementById('auth-guard');
 const lecturerApp = document.getElementById('lecturer-app');
 const lecturerEmailEl = document.getElementById('lecturer-email');
+const lecturerDisplayNameEl = document.getElementById('lecturer-display-name');
 const roleBadge = document.getElementById('role-badge');
 const globalAlert = document.getElementById('global-alert');
 const btnLogout = document.getElementById('btn-logout');
@@ -29,7 +30,18 @@ const examModal = document.getElementById('exam-modal');
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 const SECTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
+const EXAM_TITLE_EN_MAP = {
+    'UJIAN TEORI 1': 'THEORY TEST 1',
+    'UJIAN TEORI 2': 'THEORY TEST 2',
+    'UJIAN TEORI 3': 'THEORY TEST 3',
+    'KUIZ TEORI': 'THEORY QUIZ',
+    'PEPERIKSAAN AKHIR TEORI': 'FINAL THEORY EXAMINATION'
+};
+
+let currentUserId = null;
 let userRole = 'lecturer';
+let lecturerProfile = { email: '', full_name: '' };
+
 let refSessions = [];
 let refCourses = [];
 let groups = [];
@@ -45,9 +57,9 @@ const selectedIcs = new Set();
 let currentExams = [];
 let currentSubmissions = [];
 
-// State Pembina Multi-Section
 let editingExamId = null;
 let builderSections = [];
+let activeSlipContext = null;
 
 function showAlert(msg, type = 'error') {
     globalAlert.textContent = msg;
@@ -71,7 +83,52 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
-// Baca & simpan fail Excel pelajar (kebal walaupun Baris 1 Excel kosong)
+function formatDateMY(dateInput) {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}/${mm}/${yyyy}`;
+}
+
+function updateHeaderLecturerInfo() {
+    lecturerEmailEl.textContent = `(${lecturerProfile.email})`;
+    lecturerDisplayNameEl.textContent = lecturerProfile.full_name || '';
+}
+
+async function saveLecturerFullName(newName) {
+    const cleanName = String(newName || '').trim().toUpperCase();
+    if (!currentUserId) return;
+    const { error } = await supabaseClient
+        .from('profiles')
+        .update({ full_name: cleanName })
+        .eq('id', currentUserId);
+    if (error) {
+        showAlert('Gagal menyimpan Nama PS: ' + error.message);
+        return false;
+    }
+    lecturerProfile.full_name = cleanName;
+    updateHeaderLecturerInfo();
+    return true;
+}
+
+// Butang tukar Nama PS di Header & di dalam Modal Slip
+document.getElementById('btn-edit-ps-name').addEventListener('click', async () => {
+    const input = window.prompt('Masukkan Nama Penuh Rasmi Pengajar Subjek (PS) untuk cetakan slip:', lecturerProfile.full_name || '');
+    if (input === null) return;
+    const ok = await saveLecturerFullName(input);
+    if (ok) showAlert('Nama Pengajar Subjek (PS) berjaya dikemas kini.', 'success');
+});
+
+document.getElementById('btn-save-ps-name-inline').addEventListener('click', async () => {
+    const val = document.getElementById('slip-ps-name-input').value;
+    const ok = await saveLecturerFullName(val);
+    if (ok && activeSlipContext) {
+        openOfficialSlipModal(activeSlipContext.sub, activeSlipContext.exam);
+    }
+});
+
+// Baca & simpan fail Excel pelajar
 async function importStudentsFromFile(file, group) {
     try {
         const buffer = await file.arrayBuffer();
@@ -155,8 +212,9 @@ async function initLecturer() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.replace('index.html'); return; }
 
+    currentUserId = session.user.id;
     const { data: profile, error } = await supabaseClient
-        .from('profiles').select('role, email').eq('id', session.user.id).single();
+        .from('profiles').select('role, email, full_name').eq('id', session.user.id).single();
 
     if (error || !profile || !['lecturer', 'admin'].includes(profile.role)) {
         window.location.replace('index.html');
@@ -164,7 +222,13 @@ async function initLecturer() {
     }
 
     userRole = profile.role;
-    lecturerEmailEl.textContent = profile.email;
+    const metaName = (session.user.user_metadata?.full_name || session.user.user_metadata?.name || '').toUpperCase();
+    lecturerProfile = {
+        email: profile.email || session.user.email || '',
+        full_name: (profile.full_name || metaName || '').toUpperCase()
+    };
+    updateHeaderLecturerInfo();
+
     if (userRole === 'admin') {
         roleBadge.textContent = 'Admin';
         roleBadge.classList.add('admin-pill');
@@ -735,7 +799,6 @@ function createDefaultSection(type, index) {
             answers: { '1': opts[0], '2': opts[1], '3': opts[2], '4': opts[3], '5': opts[4] }
         };
     }
-    // Default MCQ
     const ans = {};
     for (let i = 1; i <= 15; i++) ans[String(i)] = 'A';
     return {
@@ -768,7 +831,6 @@ function getSectionOptions(sec) {
         sec.options = arr;
         return arr;
     }
-    // fib_bank
     return (sec.options || []).filter((x) => String(x).trim() !== '');
 }
 
@@ -815,7 +877,6 @@ function renderSectionsBuilder() {
         const body = document.createElement('div');
         body.className = 'section-builder-body';
 
-        // Bar Bilangan Soalan & Markah Setiap Soalan
         const metaGrid = document.createElement('div');
         metaGrid.className = 'grid-3';
 
@@ -848,7 +909,6 @@ function renderSectionsBuilder() {
 
         metaGrid.append(fgCount, fgMarks);
 
-        // Tambahan kawalan ikut jenis soalan
         if (sec.type === 'matching') {
             const fgBoxes = document.createElement('div');
             fgBoxes.className = 'form-group';
@@ -893,7 +953,6 @@ function renderSectionsBuilder() {
             body.appendChild(fgBank);
         }
 
-        // Grid Skema Jawapan bagi Section ini
         const opts = getSectionOptions(sec);
         const grid = document.createElement('div');
         grid.className = 'scheme-grid';
@@ -930,17 +989,16 @@ function renderSectionsBuilder() {
     });
 }
 
-// Buka Modal Cipta Kertas Soalan Baru
 document.getElementById('btn-open-new-exam').addEventListener('click', () => {
     if (!activeGroupId) { showAlert('Sila pilih kumpulan di sidebar kiri terlebih dahulu.'); return; }
     editingExamId = null;
     document.getElementById('exam-modal-heading').textContent = 'Cipta Kertas Soalan Baru (Format ILKBS)';
     document.getElementById('exam-form').reset();
+    document.getElementById('exam-sub-modules').value = '';
     document.getElementById('exam-pdf').required = true;
     document.getElementById('exam-pdf-hint').textContent = '';
     document.getElementById('btn-save-exam').textContent = 'Simpan & Aktifkan Kertas Soalan';
 
-    // Lalai: Sediakan terus 3 Bahagian format Ujian Teori ILKBS (boleh dibuang jika hanya MCQ)
     builderSections = [
         createDefaultSection('mcq', 0),
         createDefaultSection('matching', 1),
@@ -950,7 +1008,6 @@ document.getElementById('btn-open-new-exam').addEventListener('click', () => {
     examModal.classList.remove('hidden');
 });
 
-// Buka Modal Edit Kertas Soalan & Skema Sedia Ada
 function openEditExamModal(exam) {
     editingExamId = exam.id;
     document.getElementById('exam-modal-heading').textContent = `Edit Kertas Soalan & Skema: ${exam.paper_code || exam.title}`;
@@ -960,6 +1017,7 @@ function openEditExamModal(exam) {
     document.getElementById('exam-subject-code').value = exam.subject_code || '';
     document.getElementById('exam-subject-name').value = exam.subject_name || '';
     document.getElementById('exam-module-title').value = exam.module_title || '';
+    document.getElementById('exam-sub-modules').value = exam.sub_modules || '';
     document.getElementById('exam-duration').value = exam.duration_minutes || 30;
     document.getElementById('exam-pass-mark').value = exam.pass_mark || 50;
 
@@ -971,7 +1029,6 @@ function openEditExamModal(exam) {
     if (Array.isArray(exam.sections) && exam.sections.length > 0) {
         builderSections = JSON.parse(JSON.stringify(exam.sections));
     } else {
-        // Tukar kertas lama (answer_key rata) kepada Section A MCQ
         builderSections = [{
             id: 'A',
             title: 'Section A - Multiple Choice Question (Objektif)',
@@ -1002,13 +1059,11 @@ document.getElementById('btn-add-sec-fib').addEventListener('click', () => {
     renderSectionsBuilder();
 });
 
-// Simpan Kertas Soalan (Baru / Kemas Kini)
 document.getElementById('exam-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
     if (!builderSections.length) { showAlert('Sila tambah sekurang-kurangnya satu bahagian soalan.'); return; }
 
-    // Sahkan Word Bank tidak kosong jika ada fib_bank
     for (const sec of builderSections) {
         if (sec.type === 'fib_bank' && (!sec.options || sec.options.length === 0)) {
             showAlert(`Sila masukkan pilihan perkataan (Word Bank) bagi Section ${sec.id}.`);
@@ -1022,6 +1077,7 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
     const subjectCode = document.getElementById('exam-subject-code').value.trim().toUpperCase();
     const subjectName = document.getElementById('exam-subject-name').value.trim().toUpperCase();
     const moduleTitle = document.getElementById('exam-module-title').value.trim().toUpperCase();
+    const subModules = document.getElementById('exam-sub-modules').value.trim().toUpperCase();
     const duration = parseInt(document.getElementById('exam-duration').value, 10) || 30;
     const passMark = parseFloat(document.getElementById('exam-pass-mark').value) || 50;
     const pdfFile = document.getElementById('exam-pdf').files[0];
@@ -1035,7 +1091,6 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
     let totalMarks = 0;
     const legacyAnswerKey = {};
 
-    // Bersihkan lebihan jawapan jika question_count dikurangkan
     builderSections.forEach((sec) => {
         const cleanedAns = {};
         for (let i = 1; i <= sec.question_count; i++) {
@@ -1072,6 +1127,7 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
             subject_code: subjectCode,
             subject_name: subjectName,
             module_title: moduleTitle,
+            sub_modules: subModules,
             duration_minutes: duration,
             pass_mark: passMark,
             total_questions: totalQuestions,
@@ -1110,6 +1166,7 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
 async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
+    const prevSelectedExam = selectRes.value;
     if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="7">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
 
     const { data, error } = await supabaseClient
@@ -1189,10 +1246,15 @@ async function loadExams() {
         tr.append(tdTitle, tdSubj, tdSem, tdStruct, tdDur, tdStatus, tdAction);
         tbody.appendChild(tr);
     });
+
+    if (prevSelectedExam && currentExams.some((x) => x.id === prevSelectedExam)) {
+        selectRes.value = prevSelectedExam;
+        await loadExamSubmissions(prevSelectedExam);
+    }
 }
 
 // ============================================================================
-// 5. SEMAKAN MARKAH, BENARKAN ULANGAN & SLIP RASMI PS / PVS
+// 5. SEMAKAN MARKAH, BENARKAN ULANGAN & SLIP RASMI 100% FORMAT ILKBS v3.1
 // ============================================================================
 async function loadExamSubmissions(examId) {
     const tbody = document.getElementById('results-tbody');
@@ -1265,7 +1327,6 @@ async function loadExamSubmissions(examId) {
         btnSlip.addEventListener('click', () => openOfficialSlipModal(sub, exam));
         btnWrap.appendChild(btnSlip);
 
-        // Jika pelajar GAGAL (atau pengajar mahu buka ulangan hingga Ulangan 3)
         if (!passed && !sub.allow_repeat && att <= 3) {
             const btnRep = document.createElement('button');
             btnRep.className = 'btn btn-sm btn-outline';
@@ -1295,19 +1356,44 @@ document.getElementById('result-exam-select').addEventListener('change', (e) => 
     loadExamSubmissions(e.target.value);
 });
 
-// Jana Borang Rasmi ILKBS (Muka Hadapan + Butiran Jawapan + Kotak Pengesahan PS & PVS)
+// ============================================================================
+// JANA SLIP RASMI 100% MENGIKUT FORMAT KERTAS SOALAN ILKBS (MUKA 1 & MUKA 8)
+// ============================================================================
 function openOfficialSlipModal(sub, exam) {
+    activeSlipContext = { sub, exam };
+    document.getElementById('slip-ps-name-input').value = lecturerProfile.full_name || '';
+
     const group = groups.find((g) => g.id === activeGroupId);
     const maxM = sub.max_marks || exam?.total_marks || sub.total_questions || 1;
     const pct = sub.percentage !== null && sub.percentage !== undefined
         ? Number(sub.percentage)
-        : Math.round((sub.score / maxM) * 100);
+        : Number(((sub.score / maxM) * 100).toFixed(2));
     const passed = pct >= (exam?.pass_mark || 50);
-    const att = sub.attempt_number || 1;
-    const semNum = String(sub.students_master?.semester || group?.current_semester || '1').replace(/[^0-9]/g, '') || '1';
-    const dateStr = new Date(sub.submitted_at).toLocaleDateString('ms-MY');
+    const att = Number(sub.attempt_number) || 1;
 
-    // Bina HTML pecahan jawapan mengikut Section
+    const semNum = String(sub.students_master?.semester || exam?.semester || group?.current_semester || '1').replace(/[^0-9]/g, '') || '1';
+    const assessmentDateStr = formatDateMY(sub.submitted_at);
+    const markingDateStr = formatDateMY(new Date());
+
+    const paperCode = exam?.paper_code || '-';
+    const examTitleBM = (exam?.title || 'UJIAN TEORI 1').toUpperCase();
+    const examTitleEN = EXAM_TITLE_EN_MAP[examTitleBM] || 'THEORY ASSESSMENT';
+    const durationMins = exam?.duration_minutes || 30;
+    const progCode = sub.students_master?.course_code || group?.code || '-';
+
+    // Format Sub Modul (baris demi baris seperti Muka Hadapan kertas soalan)
+    const rawSubMods = String(exam?.sub_modules || '').trim();
+    const subModulesHtml = rawSubMods
+        ? rawSubMods.split(/\r?\n/).map((line) => `<div>${escapeHtml(line)}</div>`).join('')
+        : '<span style="color:#555;">-</span>';
+
+    // Maklumat Pengajar Subjek (PS) yang sedang log masuk
+    const psDisplayName = lecturerProfile.full_name || lecturerProfile.email || '-';
+    const psEmailNote = lecturerProfile.full_name && lecturerProfile.email
+        ? `<div style="font-size:10.5px; color:#333; margin-top:2px;">E-mel: ${escapeHtml(lecturerProfile.email)}</div>`
+        : '';
+
+    // Bina HTML Lembaran Jawapan Calon mengikut Section
     const studentAns = sub.answers || {};
     let sectionsHtml = '';
 
@@ -1335,116 +1421,308 @@ function openOfficialSlipModal(sub, exam) {
 
             cardsHtml += `
                 <div class="ans-card ${isRight ? 'ans-correct' : 'ans-wrong'}">
-                    <strong>${escapeHtml(sec.id)}${i}:</strong> Calon [${escapeHtml(rawStudent || '-')}]<br>
-                    <span style="font-size:11px;">Skema: <strong>${escapeHtml(rawKey)}</strong> (${isRight ? `+${sec.marks_per_question}m` : '0m'})</span>
+                    <strong>${escapeHtml(sec.id)}${i}:</strong> ${escapeHtml(rawStudent || '-')}<br>
+                    <span style="font-size:10.5px;">Skema: <strong>${escapeHtml(rawKey)}</strong> (${isRight ? `+${sec.marks_per_question}m` : '0m'})</span>
                 </div>`;
         }
 
         sectionsHtml += `
             <div class="ans-section-block">
                 <div class="ans-section-title">
-                    ${escapeHtml(sec.title)} — Markah Bahagian: ${secScore} / ${secMax}
+                    ${escapeHtml(sec.title)} — Markah: ${secScore} / ${secMax}
                 </div>
                 <div class="ans-grid">${cardsHtml}</div>
             </div>`;
     });
 
-    // Ulasan PS automatik
-    const ulasanUlang = !passed;
-    const ulasanMinLulus = passed && att > 1;
+    const isUlangNilai = !passed;
+    const isMinLulus = passed && att > 1;
+
+    const renderCodeBar = (pageNo, totalPages) => `
+        <table class="ilkbs-codebar">
+            <tr>
+                <td style="width:16%; text-align:center;">Code</td>
+                <td style="width:62%; text-align:center; font-weight:700;">${escapeHtml(paperCode)}</td>
+                <td style="width:22%; text-align:center;">Page : ${pageNo} of ${totalPages}</td>
+            </tr>
+        </table>
+    `;
+
+    const renderFooter = () => `
+        <div class="ilkbs-doc-footer">
+            <div><strong>Cawangan Teknikal &amp; Kualiti Latihan</strong></div>
+            <div>Version 3.1 (2022)</div>
+        </div>
+    `;
 
     const container = document.getElementById('official-print-content');
     container.innerHTML = `
-        <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
-            <span><strong>INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN (ILKBS)</strong></span>
-            <span>Kod Kertas: <strong>${escapeHtml(exam?.paper_code || '-')}</strong></span>
+        <!-- ===============================================================
+             HALAMAN 1: 100% MUKA HADAPAN KERTAS SOALAN ILKBS (PAGE 1)
+             =============================================================== -->
+        <div class="ilkbs-page">
+            ${renderCodeBar(1, 2)}
+
+            <div class="ilkbs-inst-header">
+                <div class="kbs-tag">KEMENTERIAN BELIA DAN SUKAN</div>
+                <div class="inst-name">INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN</div>
+                <div class="exam-main-title">${escapeHtml(examTitleBM)}</div>
+                <div class="exam-sub-title">(${escapeHtml(examTitleEN)})</div>
+            </div>
+
+            <table class="ilkbs-box-table">
+                <tr>
+                    <td style="width:28%;">
+                        <span class="lbl-bm">KOD DAN NAMA SUBJEK /</span>
+                        <span class="lbl-en">SUBJECT'S CODE AND NAME</span>
+                    </td>
+                    <td style="width:16%; text-align:center;" class="val-strong">
+                        ${escapeHtml(exam?.subject_code || '-')}
+                    </td>
+                    <td style="width:34%;" class="val-strong">
+                        ${escapeHtml(exam?.subject_name || exam?.course_name || '-')}
+                    </td>
+                    <td style="width:14%; text-align:center;">
+                        <span class="lbl-bm">TAHAP / LEVEL</span>
+                    </td>
+                    <td style="width:8%; text-align:center;" class="val-strong">
+                        ${escapeHtml(exam?.level || '1')}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">NOMBOR DAN TAJUK MODUL /</span>
+                        <span class="lbl-en">MODULE TITLE AND NUMBER</span>
+                    </td>
+                    <td colspan="2" class="val-strong">
+                        ${escapeHtml(exam?.module_title || '-')}
+                    </td>
+                    <td style="text-align:center;">
+                        <span class="lbl-bm">SEMESTER</span>
+                    </td>
+                    <td style="text-align:center;" class="val-strong">
+                        ${escapeHtml(semNum)}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">NOMBOR DAN NAMA SUB MODUL /</span>
+                        <span class="lbl-en">SUB MODULE NUMBER AND NAME</span>
+                    </td>
+                    <td colspan="4" class="val-strong" style="line-height:1.5;">
+                        ${subModulesHtml}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">NAMA CALON /</span>
+                        <span class="lbl-en">CANDIDATE'S NAME</span>
+                    </td>
+                    <td colspan="4" class="val-strong">
+                        ${escapeHtml(sub.students_master?.full_name || '-')}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">NO. KAD PENGENALAN /</span>
+                        <span class="lbl-en">IC NUMBER</span>
+                    </td>
+                    <td colspan="2" class="val-strong">
+                        ${escapeHtml(sub.student_ic)}
+                    </td>
+                    <td style="text-align:center;">
+                        <span class="lbl-bm">TEMPOH /</span>
+                        <span class="lbl-en">DURATION:</span>
+                    </td>
+                    <td style="text-align:center;" class="val-strong">
+                        ${escapeHtml(durationMins)} MINIT
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">KOD PROGRAM /</span>
+                        <span class="lbl-en">PROGRAMME CODE</span>
+                    </td>
+                    <td colspan="2" class="val-strong">
+                        ${escapeHtml(progCode)}
+                    </td>
+                    <td style="text-align:center;">
+                        <span class="lbl-bm">MARKAH /</span>
+                        <span class="lbl-en">SCORE:</span>
+                    </td>
+                    <td style="text-align:center; font-size:14px;" class="val-strong">
+                        ${pct} %
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">* PENILAIAN /</span>
+                        <span class="lbl-en">ASSESSMENT</span>
+                    </td>
+                    <td style="text-align:center;">
+                        <span class="opt-circle ${att === 1 ? 'is-circled' : ''}">
+                            KALI<br>PERTAMA
+                        </span>
+                    </td>
+                    <td colspan="3">
+                        <div style="display:flex; align-items:center; justify-content:space-around; flex-wrap:wrap; gap:6px;">
+                            <div>
+                                <span class="lbl-bm">ULANGAN / REPEAT</span>
+                            </div>
+                            <div>
+                                <span class="num-circle ${att === 2 ? 'is-circled' : ''}">1</span>
+                                <span class="num-circle ${att === 3 ? 'is-circled' : ''}">2</span>
+                                <span class="num-circle ${att >= 4 ? 'is-circled' : ''}">3</span>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">TARIKH PENILAIAN /</span>
+                        <span class="lbl-en">ASSESSMENT DATE</span>
+                    </td>
+                    <td colspan="4" class="val-strong">
+                        ${escapeHtml(assessmentDateStr)}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">* KEPUTUSAN /</span>
+                        <span class="lbl-en">RESULT</span>
+                    </td>
+                    <td colspan="2" style="text-align:center;">
+                        <span class="opt-circle ${passed ? 'is-circled' : ''}">
+                            LULUS / PASSED
+                        </span>
+                    </td>
+                    <td colspan="2" style="text-align:center;">
+                        <span class="opt-circle ${!passed ? 'is-circled' : ''}">
+                            GAGAL / FAILED
+                        </span>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="ilkbs-footnote">Bulatkan pada yang bertanda (*)</div>
+            ${renderFooter()}
         </div>
 
-        <div class="ilkbs-title-box">
-            <h4>REKOD PENILAIAN & LEMBARAN JAWAPAN DIGITAL CALON</h4>
-            <h3>${escapeHtml(exam?.title || 'UJIAN TEORI')}</h3>
+        <!-- ===============================================================
+             HALAMAN 2: REKOD JAWAPAN CALON & 100% JADUAL PS / PVS (PAGE 8)
+             =============================================================== -->
+        <div class="ilkbs-page">
+            ${renderCodeBar(2, 2)}
+
+            <div style="font-weight:700; font-size:12.5px; margin-bottom:6px; text-transform:uppercase;">
+                REKOD JAWAPAN DIGITAL CALON (${escapeHtml(sub.students_master?.full_name || sub.student_ic)} — Markah Mentah: ${sub.score} / ${maxM})
+            </div>
+
+            ${sectionsHtml}
+
+            <!-- JADUAL RASMI PENGESAHAN PS & PVS (MUKA SURAT AKHIR SOALAN ILKBS) -->
+            <table class="ilkbs-box-table" style="margin-top:12px;">
+                <tr>
+                    <td style="width:36%;">
+                        <span class="lbl-bm">MARKAH KESELURUHAN /</span>
+                        <span class="lbl-en">TOTAL MARK</span>
+                    </td>
+                    <td colspan="2" style="text-align:center; font-size:16px; font-weight:700;">
+                        <span style="display:inline-block; min-width:120px; border-bottom:1.5px solid #000; padding-bottom:2px;">${pct}</span> %
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">* KEPUTUSAN / RESULT</span>
+                    </td>
+                    <td style="width:32%; text-align:center;">
+                        <span class="opt-circle ${passed ? 'is-circled' : ''}">LULUS</span>
+                    </td>
+                    <td style="width:32%; text-align:center;">
+                        <span class="opt-circle ${!passed ? 'is-circled' : ''}">GAGAL</span>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="height:82px; vertical-align:top;">
+                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:10px;">PENGAJAR SUBJEK (PS) :</span>
+                        <span class="lbl-bm">NAMA DAN TANDATANGAN /</span>
+                        <span class="lbl-en">NAME AND SIGNATURE</span>
+                    </td>
+                    <td colspan="2" style="vertical-align:bottom;">
+                        <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:12px;">
+                            <div>
+                                <div class="val-strong">${escapeHtml(psDisplayName)}</div>
+                                ${psEmailNote}
+                            </div>
+                            <div style="text-align:center; min-width:170px;">
+                                <div style="border-bottom:1px dotted #000; height:28px;"></div>
+                                <span style="font-size:10px;">Tandatangan &amp; Cop PS</span>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">TARIKH SEMAKAN /</span>
+                        <span class="lbl-en">MARKING DATE</span>
+                    </td>
+                    <td colspan="2" class="val-strong">
+                        ${escapeHtml(markingDateStr)}
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">* ULASAN PS / PS's COMMENT</span>
+                    </td>
+                    <td colspan="2" style="text-align:center;">
+                        <span class="opt-circle ${isUlangNilai ? 'is-circled' : ''}">ULANG NILAI</span>
+                        <span style="font-weight:700; margin:0 6px;">/</span>
+                        <span class="opt-circle ${isMinLulus ? 'is-circled' : ''}">MINIMUM LULUS</span>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td style="height:86px; vertical-align:top;">
+                        <span class="lbl-bm" style="text-decoration:underline; margin-bottom:10px;">PEGAWAI VERIFIKASI SUBJEK (PVS) :</span>
+                        <span class="lbl-bm">NAMA DAN TANDATANGAN /</span>
+                        <span class="lbl-en">NAME AND SIGNATURE</span>
+                    </td>
+                    <td colspan="2" style="vertical-align:bottom;">
+                        <div style="display:flex; justify-content:flex-end;">
+                            <div style="text-align:center; min-width:190px;">
+                                <div style="border-bottom:1px dotted #000; height:32px;"></div>
+                                <span style="font-size:10px;">Nama, Tandatangan &amp; Cop PVS</span>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td>
+                        <span class="lbl-bm">TARIKH PENGESAHAN /</span>
+                        <span class="lbl-en">VALIDATION DATE</span>
+                    </td>
+                    <td colspan="2">
+                        &nbsp;
+                    </td>
+                </tr>
+            </table>
+
+            <div class="ilkbs-footnote">Bulatkan pada yang bertanda (*)</div>
+            ${renderFooter()}
         </div>
-
-        <!-- JADUAL MUKA HADAPAN (MUKA SURAT 1 ILKBS) -->
-        <table class="ilkbs-table">
-            <tr>
-                <td class="ilkbs-label">KOD & NAMA SUBJEK</td>
-                <td><strong>${escapeHtml(exam?.subject_code || '-')}</strong> — ${escapeHtml(exam?.subject_name || exam?.course_name || '-')}</td>
-                <td class="ilkbs-label" style="width:18%;">TAHAP / LEVEL</td>
-                <td style="width:14%; text-align:center;"><strong>${escapeHtml(exam?.level || '1')}</strong></td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">NO. & TAJUK MODUL</td>
-                <td>${escapeHtml(exam?.module_title || '-')}</td>
-                <td class="ilkbs-label">SEMESTER</td>
-                <td style="text-align:center;"><strong>${escapeHtml(semNum)}</strong></td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">NAMA CALON</td>
-                <td colspan="3"><strong>${escapeHtml(sub.students_master?.full_name || '-')}</strong></td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">NO. KAD PENGENALAN</td>
-                <td><strong>${escapeHtml(sub.student_ic)}</strong></td>
-                <td class="ilkbs-label">KOD PROGRAM</td>
-                <td style="text-align:center;"><strong>${escapeHtml(sub.students_master?.course_code || group?.code || '-')}</strong></td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">PENILAIAN / ULANGAN</td>
-                <td>
-                    <span class="circle-choice ${att === 1 ? 'circled' : ''}">KALI PERTAMA</span>
-                    <span class="circle-choice ${att === 2 ? 'circled' : ''}">ULANGAN 1</span>
-                    <span class="circle-choice ${att === 3 ? 'circled' : ''}">ULANGAN 2</span>
-                    <span class="circle-choice ${att >= 4 ? 'circled' : ''}">ULANGAN 3</span>
-                </td>
-                <td class="ilkbs-label">TARIKH PENILAIAN</td>
-                <td style="text-align:center;">${escapeHtml(dateStr)}</td>
-            </tr>
-        </table>
-
-        <!-- PECAHAN JAWAPAN CALON MENGIKUT BAHAGIAN -->
-        ${sectionsHtml}
-
-        <!-- JADUAL PENGESAHAN PS & PVS (MUKA SURAT 8 ILKBS) -->
-        <table class="ilkbs-table" style="margin-top:14px;">
-            <tr>
-                <td class="ilkbs-label">MARKAH KESELURUHAN / TOTAL MARK</td>
-                <td style="font-size:15px; font-weight:700;">
-                    ${pct}% <span style="font-size:12px; font-weight:400;">(Markah Mentah: ${sub.score} / ${maxM})</span>
-                </td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">* KEPUTUSAN / RESULT</td>
-                <td>
-                    <span class="circle-choice ${passed ? 'circled' : ''}">LULUS / PASSED</span>
-                    <span class="circle-choice ${!passed ? 'circled' : ''}">GAGAL / FAILED</span>
-                </td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label" style="height:64px; vertical-align:top;">
-                    PENGAJAR SUBJEK (PS) :<br><br>NAMA DAN TANDATANGAN
-                </td>
-                <td style="vertical-align:bottom; color:#555;">
-                    Tarikh Semakan Sistem: ${escapeHtml(dateStr)}
-                </td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label">* ULASAN PS / PS's COMMENT</td>
-                <td>
-                    <span class="circle-choice ${ulasanUlang ? 'circled' : ''}">ULANG NILAI</span>
-                    <span class="circle-choice ${ulasanMinLulus ? 'circled' : ''}">MINIMUM LULUS</span>
-                    <span class="circle-choice ${passed && att === 1 ? 'circled' : ''}">LULUS PENILAIAN PERTAMA</span>
-                </td>
-            </tr>
-            <tr>
-                <td class="ilkbs-label" style="height:68px; vertical-align:top;">
-                    PEGAWAI VERIFIKASI SUBJEK (PVS) :<br><br>NAMA DAN TANDATANGAN
-                </td>
-                <td style="vertical-align:bottom;">
-                    Tarikh Pengesahan: _______________________
-                </td>
-            </tr>
-        </table>
     `;
 
     document.getElementById('paper-modal').classList.remove('hidden');
@@ -1560,13 +1838,14 @@ document.getElementById('btn-upload-courses').addEventListener('click', () => {
 
 async function loadAdminUsers() {
     const tbody = document.getElementById('admin-users-tbody');
-    const { data, error } = await supabaseClient.from('profiles').select('id, email, role').order('email', { ascending: true });
-    if (error) { tbody.innerHTML = '<tr><td colspan="2">Gagal memuatkan senarai pengguna.</td></tr>'; return; }
+    const { data, error } = await supabaseClient.from('profiles').select('id, email, full_name, role').order('email', { ascending: true });
+    if (error) { tbody.innerHTML = '<tr><td colspan="3">Gagal memuatkan senarai pengguna.</td></tr>'; return; }
 
     tbody.innerHTML = '';
     (data || []).forEach((u) => {
         const tr = document.createElement('tr');
         const tdEmail = document.createElement('td'); tdEmail.textContent = u.email;
+        const tdName = document.createElement('td'); tdName.textContent = u.full_name || '-';
         const tdRole = document.createElement('td');
         const sel = document.createElement('select');
         sel.className = 'filter-select';
@@ -1582,7 +1861,7 @@ async function loadAdminUsers() {
             else showAlert(`Peranan ${u.email} ditukar kepada ${sel.value}.`, 'success');
         });
         tdRole.appendChild(sel);
-        tr.append(tdEmail, tdRole);
+        tr.append(tdEmail, tdName, tdRole);
         tbody.appendChild(tr);
     });
 }
