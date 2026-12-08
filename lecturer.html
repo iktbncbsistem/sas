@@ -477,15 +477,16 @@
             <div id="global-alert" class="alert hidden"></div>
 
             <!-- TAB 1: SENARAI PELAJAR -->
+            <!-- TAB 1: SENARAI PELAJAR -->
             <section id="tab-students" class="panel">
                 <div class="panel-header">
                     <h2>Muat Naik Senarai Induk Pelajar</h2>
-                    <button id="btn-toggle-pii" class="btn btn-outline" type="button">Papar PII Penuh</button>
+                    <button id="btn-toggle-pii" class="btn btn-outline" type="button">Papar No. KP Penuh</button>
                 </div>
                 <div class="panel-body">
                     <p class="desc">
-                        Fail Excel (<code>.xlsx</code> / <code>.csv</code>) mesti mempunyai lajur:
-                        <code>ic_number</code>, <code>full_name</code>, <code>phone_number</code>, <code>semester</code>, <code>intake_session</code>, <code>course_name</code>.
+                        Muat naik terus fail Excel (<code>.xlsx</code> / <code>.csv</code>) daripada sistem pendaftaran. Sistem akan membaca lajur:
+                        <code>Sesi Pengambilan</code>, <code>Kod Kursus</code>, <code>Nama Kursus</code>, <code>No. Kad Pengenalan</code>, <code>Nama Pelajar</code>, <code>Jantina</code>, <code>Bangsa</code>, <code>Tarikh Dikemaskini</code>.
                     </p>
 
                     <div style="display: flex; flex-wrap: wrap; align-items: end; gap: 10px;">
@@ -502,17 +503,19 @@
                         <table>
                             <thead>
                                 <tr>
-                                    <th>No. KP</th>
-                                    <th>Nama Penuh</th>
-                                    <th>No. Telefon</th>
-                                    <th>Kursus</th>
-                                    <th>Semester</th>
-                                    <th>Sesi</th>
+                                    <th>Sesi Pengambilan</th>
+                                    <th>Kod Kursus</th>
+                                    <th>Nama Kursus</th>
+                                    <th>No. Kad Pengenalan</th>
+                                    <th>Nama Pelajar</th>
+                                    <th>Jantina</th>
+                                    <th>Bangsa</th>
+                                    <th>Tarikh Dikemaskini</th>
                                     <th>Status Google</th>
                                 </tr>
                             </thead>
                             <tbody id="students-tbody">
-                                <tr><td colspan="7">Memuatkan senarai pelajar...</td></tr>
+                                <tr><td colspan="9">Memuatkan senarai pelajar...</td></tr>
                             </tbody>
                         </table>
                     </div>
