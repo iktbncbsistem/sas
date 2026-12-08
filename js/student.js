@@ -1,4 +1,4 @@
-// js/student.js
+// js/student.js (v2 - Multi-Section ILKBS + Countdown Timer + Auto-Save Draf)
 const authGuard = document.getElementById('auth-guard');
 const studentApp = document.getElementById('student-app');
 const studentAlert = document.getElementById('student-alert');
@@ -10,10 +10,15 @@ const viewThankyou = document.getElementById('view-thankyou');
 const pdfIframe = document.getElementById('pdf-iframe');
 const omrList = document.getElementById('omr-list');
 const answerProgress = document.getElementById('answer-progress');
+const examTimerEl = document.getElementById('exam-timer');
 const btnSubmitExam = document.getElementById('btn-submit-exam');
 
 let activeExam = null;
+let activeSections = [];
+let totalExamQuestions = 0;
 let selectedAnswers = {};
+let timerInterval = null;
+let isSubmitting = false;
 
 function showAlert(msg, type = 'error') {
     studentAlert.textContent = msg;
@@ -21,11 +26,45 @@ function showAlert(msg, type = 'error') {
     studentAlert.classList.remove('hidden');
 }
 
+function stopExamTimer() {
+    if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+}
+
 function showSection(section) {
     viewList.classList.add('hidden');
     viewExam.classList.add('hidden');
     viewThankyou.classList.add('hidden');
     section.classList.remove('hidden');
+}
+
+// Simpan & baca draf jawapan sementara dalam sessionStorage (elak hilang bila ter-refresh)
+function getDraftKey(examId, attempt) {
+    return `sas_draft_${examId}_att_${attempt || 1}`;
+}
+
+function getEndTimeKey(examId, attempt) {
+    return `sas_endtime_${examId}_att_${attempt || 1}`;
+}
+
+function saveDraftAnswers() {
+    if (!activeExam) return;
+    try {
+        sessionStorage.setItem(
+            getDraftKey(activeExam.id, activeExam.next_attempt),
+            JSON.stringify(selectedAnswers)
+        );
+    } catch (_) { /* abaikan jika storan penuh */ }
+}
+
+function clearExamSessionStorage(exam) {
+    if (!exam) return;
+    try {
+        sessionStorage.removeItem(getDraftKey(exam.id, exam.next_attempt));
+        sessionStorage.removeItem(getEndTimeKey(exam.id, exam.next_attempt));
+    } catch (_) {}
 }
 
 // 1. Semak sesi & identiti pelajar
@@ -36,7 +75,6 @@ async function initStudent() {
         return;
     }
 
-    // Jika pengajar atau admin termasuk ke halaman ini, alihkan ke dashboard pengajar
     const { data: profile } = await supabaseClient
         .from('profiles')
         .select('role')
@@ -48,7 +86,6 @@ async function initStudent() {
         return;
     }
 
-    // Sahkan rekod pelajar dalam students_master (termasuk status latihan)
     const { data: student, error } = await supabaseClient
         .from('students_master')
         .select('full_name, course_name, semester, intake_session, status')
@@ -69,7 +106,6 @@ async function initStudent() {
     authGuard.classList.add('hidden');
     studentApp.classList.remove('hidden');
 
-    // Sekat paparan soalan jika status latihan bukan 'Aktif'
     const studentStatus = student.status || 'Aktif';
     if (studentStatus !== 'Aktif') {
         const container = document.getElementById('exam-list-container');
@@ -85,7 +121,7 @@ async function initStudent() {
     await loadAvailableExams();
 }
 
-// 2. Muatkan senarai penilaian aktif dari VIEW selamat (ikut group_id & semester)
+// 2. Muatkan senarai penilaian aktif dari VIEW selamat (tiada skema jawapan)
 async function loadAvailableExams() {
     const container = document.getElementById('exam-list-container');
     const { data: exams, error } = await supabaseClient
@@ -117,16 +153,33 @@ async function loadAvailableExams() {
         row.className = 'exam-row';
 
         const left = document.createElement('div');
-        const title = document.createElement('div');
-        title.className = 'exam-title';
-        title.textContent = ex.title;
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'exam-title';
+
+        const titleSpan = document.createElement('span');
+        const codePrefix = ex.paper_code ? `[${ex.paper_code}] ` : '';
+        titleSpan.textContent = `${codePrefix}${ex.title}`;
+        titleWrap.appendChild(titleSpan);
+
+        const nextAtt = Number(ex.next_attempt) || 1;
+        if (!ex.already_submitted && nextAtt > 1) {
+            const repBadge = document.createElement('span');
+            repBadge.className = 'repeat-badge';
+            repBadge.textContent = `Ulangan ${nextAtt - 1}`;
+            titleWrap.appendChild(repBadge);
+        }
 
         const meta = document.createElement('div');
         meta.className = 'exam-meta';
         const semLabel = ex.semester || 'Sem 1';
-        meta.textContent = `${semLabel} • ${ex.course_name} • ${ex.total_questions} Soalan Objektif`;
+        const subjLabel = ex.subject_code
+            ? `${ex.subject_code} ${ex.subject_name || ''}`.trim()
+            : ex.course_name;
+        const durLabel = `${ex.duration_minutes || 30} Minit`;
+        const marksLabel = ex.total_marks ? `${ex.total_marks} Markah` : `${ex.total_questions} Soalan`;
+        meta.textContent = `${semLabel} • ${subjLabel} • ${ex.total_questions} Soalan (${marksLabel}) • Tempoh: ${durLabel}`;
 
-        left.append(title, meta);
+        left.append(titleWrap, meta);
 
         const right = document.createElement('div');
         if (ex.already_submitted) {
@@ -138,7 +191,7 @@ async function loadAvailableExams() {
             const btnStart = document.createElement('button');
             btnStart.className = 'btn btn-primary';
             btnStart.type = 'button';
-            btnStart.textContent = 'Mula Menjawab';
+            btnStart.textContent = nextAtt > 1 ? `Jawab Ulangan ${nextAtt - 1}` : 'Mula Menjawab';
             btnStart.addEventListener('click', () => openExam(ex));
             right.appendChild(btnStart);
         }
@@ -148,14 +201,15 @@ async function loadAvailableExams() {
     });
 }
 
-// 3. Buka paparan Split-Screen (PDF Signed URL + Borang Objektif)
+// 3. Buka paparan Split-Screen (PDF Signed URL + Multi-Section + Timer)
 async function openExam(exam) {
     studentAlert.classList.add('hidden');
+    const durMins = Number(exam.duration_minutes) || 30;
+    const signedSeconds = Math.max(3600, (durMins + 30) * 60);
 
-    // Jana Signed URL sementara (sah 60 minit) dari private bucket
     const { data, error } = await supabaseClient.storage
         .from('exam-papers')
-        .createSignedUrl(exam.pdf_path, 3600);
+        .createSignedUrl(exam.pdf_path, signedSeconds);
 
     if (error || !data?.signedUrl) {
         showAlert('Gagal memuatkan fail kertas soalan PDF. Sila hubungi pengajar.');
@@ -165,74 +219,214 @@ async function openExam(exam) {
     activeExam = exam;
     selectedAnswers = {};
 
+    // Muatkan draf jawapan jika pelajar pernah mula menjawab dalam sesi ini
+    try {
+        const saved = sessionStorage.getItem(getDraftKey(exam.id, exam.next_attempt));
+        if (saved) selectedAnswers = JSON.parse(saved) || {};
+    } catch (_) {
+        selectedAnswers = {};
+    }
+
+    // Sediakan struktur bahagian (Multi-Section atau fallback kertas lama)
+    if (Array.isArray(exam.sections_public) && exam.sections_public.length > 0) {
+        activeSections = exam.sections_public;
+    } else {
+        activeSections = [{
+            id: 'A',
+            title: 'Section A - Multiple Choice Question (Objektif)',
+            type: 'mcq',
+            question_count: exam.total_questions || 10,
+            marks_per_question: 1,
+            options: ['A', 'B', 'C', 'D']
+        }];
+    }
+
+    totalExamQuestions = activeSections.reduce((acc, s) => acc + (Number(s.question_count) || 0), 0);
+
     document.getElementById('active-exam-title').textContent = exam.title;
+    document.getElementById('active-exam-sub').textContent = exam.paper_code ? `(${exam.paper_code})` : '';
     pdfIframe.src = `${data.signedUrl}#toolbar=0&navpanes=0`;
 
-    renderOmrSheet(exam.total_questions);
+    renderMultiSectionSheet();
+    startExamTimer(durMins);
     showSection(viewExam);
 }
 
-function renderOmrSheet(totalQ) {
-    omrList.innerHTML = '';
-    updateProgress();
+function startExamTimer(durationMinutes) {
+    stopExamTimer();
+    const endKey = getEndTimeKey(activeExam.id, activeExam.next_attempt);
+    let endTime = Number(sessionStorage.getItem(endKey));
 
-    for (let i = 1; i <= totalQ; i++) {
-        const qKey = String(i);
-        const row = document.createElement('div');
-        row.className = 'q-row';
-
-        const num = document.createElement('span');
-        num.className = 'q-num';
-        num.textContent = `${i}.`;
-
-        const group = document.createElement('div');
-        group.className = 'opt-group';
-
-        ['A', 'B', 'C', 'D'].forEach((opt) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'opt-btn';
-            btn.textContent = opt;
-            btn.addEventListener('click', () => {
-                selectedAnswers[qKey] = opt;
-                group.querySelectorAll('.opt-btn').forEach((b) => b.classList.remove('selected'));
-                btn.classList.add('selected');
-                updateProgress();
-            });
-            group.appendChild(btn);
-        });
-
-        row.append(num, group);
-        omrList.appendChild(row);
+    if (!endTime || isNaN(endTime)) {
+        endTime = Date.now() + durationMinutes * 60 * 1000;
+        try { sessionStorage.setItem(endKey, String(endTime)); } catch (_) {}
     }
+
+    const tick = () => {
+        const diffSec = Math.max(0, Math.floor((endTime - Date.now()) / 1000));
+        const mins = Math.floor(diffSec / 60);
+        const secs = diffSec % 60;
+        examTimerEl.textContent = `⏱ ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+        if (diffSec <= 300) {
+            examTimerEl.classList.add('warning');
+        } else {
+            examTimerEl.classList.remove('warning');
+        }
+
+        if (diffSec <= 0) {
+            stopExamTimer();
+            autoSubmitWhenTimeUp();
+        }
+    };
+
+    tick();
+    timerInterval = setInterval(tick, 1000);
+}
+
+function renderMultiSectionSheet() {
+    omrList.innerHTML = '';
+
+    activeSections.forEach((sec) => {
+        const block = document.createElement('div');
+        block.className = 'sec-block';
+
+        const header = document.createElement('div');
+        header.className = 'sec-header';
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'sec-title';
+        titleEl.textContent = sec.title || `Section ${sec.id}`;
+
+        const subEl = document.createElement('div');
+        subEl.className = 'sec-sub';
+        const qCount = Number(sec.question_count) || 0;
+        const mPerQ = Number(sec.marks_per_question) || 1;
+        let instruction = `${qCount} Soalan • ${mPerQ} markah setiap soalan`;
+        if (sec.type === 'matching') {
+            instruction += ' • Pilih kotak kanan (P1 = kotak paling atas)';
+        } else if (sec.type === 'fib_bank') {
+            instruction += ' • Pilih jawapan yang tepat';
+        }
+        subEl.textContent = instruction;
+
+        header.append(titleEl, subEl);
+        block.appendChild(header);
+
+        // Sediakan pilihan bagi dropdown (Section B / Section C)
+        let dropdownOpts = [];
+        if (sec.type === 'matching') {
+            dropdownOpts = (sec.options && sec.options.length)
+                ? sec.options
+                : Array.from({ length: qCount }, (_, idx) => `P${idx + 1}`);
+        } else if (sec.type === 'fib_bank') {
+            // Susun ikut abjad A-Z supaya urutan asal Word Bank pengajar tidak bocor
+            dropdownOpts = [...(sec.options || [])].sort((a, b) =>
+                String(a).localeCompare(String(b), 'ms', { sensitivity: 'base' })
+            );
+        }
+
+        for (let i = 1; i <= qCount; i++) {
+            const ansKey = `${sec.id}_${i}`;
+            const currentVal = selectedAnswers[ansKey] || '';
+
+            const row = document.createElement('div');
+            row.className = 'q-row';
+
+            const num = document.createElement('span');
+            num.className = 'q-num';
+            num.textContent = `${sec.id}${i}.`;
+
+            row.appendChild(num);
+
+            if (sec.type === 'mcq') {
+                const group = document.createElement('div');
+                group.className = 'opt-group';
+
+                ['A', 'B', 'C', 'D'].forEach((opt) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `opt-btn ${currentVal === opt ? 'selected' : ''}`;
+                    btn.textContent = opt;
+                    btn.addEventListener('click', () => {
+                        selectedAnswers[ansKey] = opt;
+                        saveDraftAnswers();
+                        group.querySelectorAll('.opt-btn').forEach((b) => b.classList.remove('selected'));
+                        btn.classList.add('selected');
+                        updateProgress();
+                    });
+                    group.appendChild(btn);
+                });
+
+                row.appendChild(group);
+            } else {
+                const sel = document.createElement('select');
+                sel.className = `ans-select ${currentVal ? 'answered' : ''}`;
+
+                const defOpt = document.createElement('option');
+                defOpt.value = '';
+                defOpt.textContent = sec.type === 'matching' ? '-- Pilih Kotak Padanan --' : '-- Pilih Jawapan --';
+                sel.appendChild(defOpt);
+
+                dropdownOpts.forEach((optVal) => {
+                    const o = document.createElement('option');
+                    o.value = optVal;
+                    if (sec.type === 'matching') {
+                        const boxNum = String(optVal).replace(/[^0-9]/g, '');
+                        o.textContent = `Kotak ke-${boxNum} (${optVal})`;
+                    } else {
+                        o.textContent = optVal;
+                    }
+                    if (currentVal === optVal) o.selected = true;
+                    sel.appendChild(o);
+                });
+
+                sel.addEventListener('change', () => {
+                    if (sel.value) {
+                        selectedAnswers[ansKey] = sel.value;
+                        sel.classList.add('answered');
+                    } else {
+                        delete selectedAnswers[ansKey];
+                        sel.classList.remove('answered');
+                    }
+                    saveDraftAnswers();
+                    updateProgress();
+                });
+
+                row.appendChild(sel);
+            }
+
+            block.appendChild(row);
+        }
+
+        omrList.appendChild(block);
+    });
+
+    updateProgress();
 }
 
 function updateProgress() {
     if (!activeExam) return;
-    const answered = Object.keys(selectedAnswers).length;
-    answerProgress.textContent = `${answered} / ${activeExam.total_questions} dijawab`;
+    const answered = Object.keys(selectedAnswers).filter((k) => selectedAnswers[k]).length;
+    answerProgress.textContent = `${answered} / ${totalExamQuestions} dijawab`;
 }
 
-// 4. Hantar jawapan ke pelayan (RPC submit_exam) -> Skrin Terima Kasih
-btnSubmitExam.addEventListener('click', async () => {
-    if (!activeExam) return;
-
-    const answeredCount = Object.keys(selectedAnswers).length;
-    const unanswered = activeExam.total_questions - answeredCount;
-    const confirmMsg = unanswered > 0
-        ? `Anda masih mempunyai ${unanswered} soalan yang belum dijawab. Teruskan hantar jawapan?`
-        : 'Adakah anda pasti mahu menghantar jawapan sekarang? Anda tidak boleh mengubah jawapan selepas dihantar.';
-
-    if (!window.confirm(confirmMsg)) return;
+// 4. Hantar jawapan ke pelayan (Manual atau Auto bila masa tamat)
+async function executeExamSubmission(isAutoTimeout = false) {
+    if (!activeExam || isSubmitting) return;
+    isSubmitting = true;
+    stopExamTimer();
 
     btnSubmitExam.disabled = true;
-    btnSubmitExam.textContent = 'Menghantar...';
+    btnSubmitExam.textContent = isAutoTimeout ? 'Masa Tamat — Menghantar...' : 'Menghantar...';
 
+    const examToClear = activeExam;
     const { data, error } = await supabaseClient.rpc('submit_exam', {
         p_exam_id: activeExam.id,
         p_answers: selectedAnswers
     });
 
+    isSubmitting = false;
     btnSubmitExam.disabled = false;
     btnSubmitExam.textContent = 'Hantar Jawapan';
 
@@ -241,16 +435,40 @@ btnSubmitExam.addEventListener('click', async () => {
         return;
     }
 
-    // Kosongkan PDF & jawapan daripada memori, terus papar Terima Kasih SAHAJA
+    clearExamSessionStorage(examToClear);
     pdfIframe.src = 'about:blank';
     activeExam = null;
+    activeSections = [];
     selectedAnswers = {};
+
+    document.getElementById('thankyou-msg').textContent = isAutoTimeout
+        ? 'Masa menjawab telah tamat dan semua jawapan anda telah dihantar secara automatik.'
+        : 'Jawapan anda telah berjaya direkodkan ke dalam sistem.';
+
     showSection(viewThankyou);
+}
+
+async function autoSubmitWhenTimeUp() {
+    await executeExamSubmission(true);
+}
+
+btnSubmitExam.addEventListener('click', async () => {
+    if (!activeExam || isSubmitting) return;
+
+    const answeredCount = Object.keys(selectedAnswers).filter((k) => selectedAnswers[k]).length;
+    const unanswered = totalExamQuestions - answeredCount;
+    const confirmMsg = unanswered > 0
+        ? `Anda masih mempunyai ${unanswered} soalan yang belum dijawab. Teruskan hantar jawapan?`
+        : 'Adakah anda pasti mahu menghantar jawapan sekarang? Anda tidak boleh mengubah jawapan selepas dihantar.';
+
+    if (!window.confirm(confirmMsg)) return;
+    await executeExamSubmission(false);
 });
 
 // Butang Navigasi & Log Keluar
 document.getElementById('btn-back-list').addEventListener('click', () => {
-    if (window.confirm('Keluar dari kertas soalan ini? Pilihan jawapan yang belum dihantar akan hilang.')) {
+    if (window.confirm('Keluar sementara ke senarai penilaian? Masa menjawab akan terus berjalan.')) {
+        stopExamTimer();
         pdfIframe.src = 'about:blank';
         activeExam = null;
         showSection(viewList);
@@ -263,6 +481,7 @@ document.getElementById('btn-ty-home').addEventListener('click', async () => {
 });
 
 async function handleLogout() {
+    stopExamTimer();
     await supabaseClient.auth.signOut();
     window.location.replace('index.html');
 }
