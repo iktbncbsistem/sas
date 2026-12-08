@@ -1,4 +1,4 @@
-// js/lecturer.js
+// js/lecturer.js (v7 - Multi-Section ILKBS + Slip Rasmi PS/PVS)
 const authGuard = document.getElementById('auth-guard');
 const lecturerApp = document.getElementById('lecturer-app');
 const lecturerEmailEl = document.getElementById('lecturer-email');
@@ -24,8 +24,10 @@ const groupModal = document.getElementById('group-modal');
 const groupSessionSelect = document.getElementById('group-session-select');
 const groupCourseSelect = document.getElementById('group-course-select');
 const studentModal = document.getElementById('student-modal');
+const examModal = document.getElementById('exam-modal');
 
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
+const SECTION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 let userRole = 'lecturer';
 let refSessions = [];
@@ -43,10 +45,22 @@ const selectedIcs = new Set();
 let currentExams = [];
 let currentSubmissions = [];
 
+// State Pembina Multi-Section
+let editingExamId = null;
+let builderSections = [];
+
 function showAlert(msg, type = 'error') {
     globalAlert.textContent = msg;
     globalAlert.className = `alert ${type === 'success' ? 'alert-success' : 'alert-error'}`;
     globalAlert.classList.remove('hidden');
+}
+
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
 
 function maskIc(ic) {
@@ -57,7 +71,7 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
-// Fungsi bersama untuk baca & simpan fail Excel pelajar ke kumpulan tertentu
+// Baca & simpan fail Excel pelajar (kebal walaupun Baris 1 Excel kosong)
 async function importStudentsFromFile(file, group) {
     try {
         const buffer = await file.arrayBuffer();
@@ -72,7 +86,6 @@ async function importStudentsFromFile(file, group) {
             return { ok: false, message: 'Tajuk lajur "No. Kad Pengenalan" tidak ditemui dalam fail Excel.' };
         }
 
-        // Baca tajuk & baris data terus dari rawRows (kebal walaupun Baris 1 Excel kosong)
         const headers = rawRows[headerRowIndex].map((h) => String(h || '').trim().toLowerCase());
         const dataRows = rawRows.slice(headerRowIndex + 1);
 
@@ -120,15 +133,12 @@ async function importStudentsFromFile(file, group) {
             .from('students_master')
             .upsert(formatted, { onConflict: 'ic_number' });
 
-        if (error) {
-            return { ok: false, message: error.message };
-        }
+        if (error) return { ok: false, message: error.message };
         return { ok: true, count: formatted.length };
     } catch (err) {
         return { ok: false, message: 'Gagal membaca fail Excel/CSV.' };
     }
 }
-
 
 // Sidebar Collapse
 btnToggleClose.addEventListener('click', () => {
@@ -164,7 +174,6 @@ async function initLecturer() {
     authGuard.classList.add('hidden');
     lecturerApp.classList.remove('hidden');
 
-    renderAnswerSchemeGrid(parseInt(document.getElementById('exam-total-q').value, 10) || 10);
     await loadMasterData();
     await loadGroups();
     if (userRole === 'admin') await loadAdminUsers();
@@ -187,7 +196,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 // ============================================================================
-// 1. DATA INDUK & MODAL CIPTA KUMPULAN (SEKALI JALAN DENGAN EXCEL)
+// 1. DATA INDUK & MODAL CIPTA KUMPULAN
 // ============================================================================
 async function loadMasterData() {
     const [sessRes, courseRes] = await Promise.all([
@@ -418,7 +427,7 @@ btnArchiveGroup.addEventListener('click', async () => {
 });
 
 // ============================================================================
-// 3. SENARAI PELAJAR (IMPORT EXCEL, TAMBAH MANUAL, STATUS, FILTER, PAGINATION)
+// 3. SENARAI PELAJAR
 // ============================================================================
 const btnImportTrigger = document.getElementById('btn-import-excel-trigger');
 const hiddenExcelInput = document.getElementById('excel-file');
@@ -443,10 +452,7 @@ hiddenExcelInput.addEventListener('change', async () => {
     btnImportTrigger.disabled = false;
     btnImportTrigger.textContent = 'Import Excel';
 
-    if (!res.ok) {
-        showAlert('Ralat import Excel: ' + res.message);
-        return;
-    }
+    if (!res.ok) { showAlert('Ralat import Excel: ' + res.message); return; }
 
     showAlert(`Berjaya memuat naik ${res.count} rekod pelajar ke kumpulan ${group.code} • ${group.session}.`, 'success');
     await loadStudents();
@@ -456,16 +462,14 @@ document.getElementById('btn-add-student').addEventListener('click', () => {
     if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
     studentModal.classList.remove('hidden');
 });
-document.getElementById('btn-close-student-modal').addEventListener('click', () => {
-    studentModal.classList.add('hidden');
-});
+document.getElementById('btn-close-student-modal').addEventListener('click', () => studentModal.classList.add('hidden'));
 
 document.getElementById('add-student-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const group = groups.find((g) => g.id === activeGroupId);
     if (!group) return;
 
-    let ic = document.getElementById('st-ic').value.replace(/[^0-9]/g, '').trim();
+    const ic = document.getElementById('st-ic').value.replace(/[^0-9]/g, '').trim();
     if (ic.length !== 12) { showAlert('No. Kad Pengenalan mesti 12 digit.'); return; }
 
     const payload = {
@@ -703,175 +707,747 @@ document.getElementById('select-page-size').addEventListener('change', (e) => {
 });
 
 // ============================================================================
-// 4. KERTAS SOALAN PDF & SKEMA JAWAPAN
+// 4. PEMBINA KERTAS SOALAN MULTI-SECTION (FORMAT RASMI ILKBS)
 // ============================================================================
-function renderAnswerSchemeGrid(count) {
-    const grid = document.getElementById('answer-scheme-grid');
-    grid.innerHTML = '';
-    const safeCount = Math.max(1, Math.min(200, count));
-    for (let i = 1; i <= safeCount; i++) {
-        const item = document.createElement('div');
-        item.className = 'scheme-item';
-        const label = document.createElement('span');
-        label.textContent = `S${i}:`; label.style.fontWeight = '600';
-        const select = document.createElement('select');
-        select.dataset.q = String(i);
-        ['A', 'B', 'C', 'D'].forEach((opt) => {
-            const o = document.createElement('option');
-            o.value = opt; o.textContent = opt; select.appendChild(o);
-        });
-        item.append(label, select);
-        grid.appendChild(item);
+function createDefaultSection(type, index) {
+    const letter = SECTION_LETTERS[index] || `S${index + 1}`;
+    if (type === 'matching') {
+        const opts = ['P1', 'P2', 'P3', 'P4', 'P5'];
+        return {
+            id: letter,
+            title: `Section ${letter} - Matching Question (Padanan)`,
+            type: 'matching',
+            question_count: 5,
+            marks_per_question: 5,
+            options: opts,
+            answers: { '1': 'P1', '2': 'P2', '3': 'P3', '4': 'P4', '5': 'P5' }
+        };
     }
+    if (type === 'fib_bank') {
+        const opts = ['Drop Cap', 'Workbook', 'Esc', 'Animations', 'F5'];
+        return {
+            id: letter,
+            title: `Section ${letter} - Fill In The Blank (Pilihan Jawapan)`,
+            type: 'fib_bank',
+            question_count: 5,
+            marks_per_question: 5,
+            options: opts,
+            answers: { '1': opts[0], '2': opts[1], '3': opts[2], '4': opts[3], '5': opts[4] }
+        };
+    }
+    // Default MCQ
+    const ans = {};
+    for (let i = 1; i <= 15; i++) ans[String(i)] = 'A';
+    return {
+        id: letter,
+        title: `Section ${letter} - Multiple Choice Question (Objektif)`,
+        type: 'mcq',
+        question_count: 15,
+        marks_per_question: 1,
+        options: ['A', 'B', 'C', 'D'],
+        answers: ans
+    };
 }
 
-document.getElementById('exam-total-q').addEventListener('change', (e) => {
-    renderAnswerSchemeGrid(parseInt(e.target.value, 10) || 1);
+function reindexSections() {
+    builderSections.forEach((sec, idx) => {
+        const newLetter = SECTION_LETTERS[idx] || `S${idx + 1}`;
+        sec.id = newLetter;
+        if (sec.type === 'mcq') sec.title = `Section ${newLetter} - Multiple Choice Question (Objektif)`;
+        else if (sec.type === 'matching') sec.title = `Section ${newLetter} - Matching Question (Padanan)`;
+        else if (sec.type === 'fib_bank') sec.title = `Section ${newLetter} - Fill In The Blank (Pilihan Jawapan)`;
+    });
+}
+
+function getSectionOptions(sec) {
+    if (sec.type === 'mcq') return ['A', 'B', 'C', 'D'];
+    if (sec.type === 'matching') {
+        const totalBoxes = Math.max(sec.question_count, (sec.options || []).length || sec.question_count);
+        const arr = [];
+        for (let i = 1; i <= totalBoxes; i++) arr.push(`P${i}`);
+        sec.options = arr;
+        return arr;
+    }
+    // fib_bank
+    return (sec.options || []).filter((x) => String(x).trim() !== '');
+}
+
+function updateLiveExamSummary() {
+    let totalQ = 0;
+    let totalM = 0;
+    builderSections.forEach((s) => {
+        totalQ += Number(s.question_count) || 0;
+        totalM += (Number(s.question_count) || 0) * (Number(s.marks_per_question) || 1);
+    });
+    document.getElementById('exam-live-summary').textContent =
+        `Struktur: ${builderSections.length} Bahagian | Jumlah: ${totalQ} Soalan | Markah Penuh: ${totalM} Markah (Ditukar automatik ke 100%)`;
+}
+
+function renderSectionsBuilder() {
+    const container = document.getElementById('sections-builder-container');
+    container.innerHTML = '';
+    reindexSections();
+    updateLiveExamSummary();
+
+    builderSections.forEach((sec, idx) => {
+        const card = document.createElement('div');
+        card.className = 'section-builder-card';
+
+        const head = document.createElement('div');
+        head.className = 'section-builder-head';
+
+        const titleEl = document.createElement('strong');
+        titleEl.style.fontSize = '13px';
+        titleEl.textContent = sec.title;
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn btn-sm btn-danger-outline';
+        delBtn.textContent = 'Buang Bahagian';
+        delBtn.disabled = builderSections.length <= 1;
+        delBtn.addEventListener('click', () => {
+            builderSections.splice(idx, 1);
+            renderSectionsBuilder();
+        });
+
+        head.append(titleEl, delBtn);
+
+        const body = document.createElement('div');
+        body.className = 'section-builder-body';
+
+        // Bar Bilangan Soalan & Markah Setiap Soalan
+        const metaGrid = document.createElement('div');
+        metaGrid.className = 'grid-3';
+
+        const fgCount = document.createElement('div');
+        fgCount.className = 'form-group';
+        fgCount.innerHTML = `<label>Bilangan Soalan (Section ${sec.id})</label>`;
+        const inpCount = document.createElement('input');
+        inpCount.type = 'number'; inpCount.min = '1'; inpCount.max = '150';
+        inpCount.value = sec.question_count;
+        inpCount.addEventListener('change', () => {
+            sec.question_count = Math.max(1, Math.min(150, parseInt(inpCount.value, 10) || 1));
+            if (sec.type === 'matching') {
+                sec.options = Array.from({ length: sec.question_count }, (_, i) => `P${i + 1}`);
+            }
+            renderSectionsBuilder();
+        });
+        fgCount.appendChild(inpCount);
+
+        const fgMarks = document.createElement('div');
+        fgMarks.className = 'form-group';
+        fgMarks.innerHTML = `<label>Markah Setiap Soalan</label>`;
+        const inpMarks = document.createElement('input');
+        inpMarks.type = 'number'; inpMarks.min = '1'; inpMarks.max = '50';
+        inpMarks.value = sec.marks_per_question;
+        inpMarks.addEventListener('change', () => {
+            sec.marks_per_question = Math.max(1, parseInt(inpMarks.value, 10) || 1);
+            updateLiveExamSummary();
+        });
+        fgMarks.appendChild(inpMarks);
+
+        metaGrid.append(fgCount, fgMarks);
+
+        // Tambahan kawalan ikut jenis soalan
+        if (sec.type === 'matching') {
+            const fgBoxes = document.createElement('div');
+            fgBoxes.className = 'form-group';
+            fgBoxes.innerHTML = `<label>Bil. Pilihan Kotak Kanan (P1..Pn)</label>`;
+            const inpBoxes = document.createElement('input');
+            inpBoxes.type = 'number';
+            inpBoxes.min = String(sec.question_count);
+            inpBoxes.max = '30';
+            inpBoxes.value = Math.max(sec.question_count, (sec.options || []).length);
+            inpBoxes.addEventListener('change', () => {
+                const n = Math.max(sec.question_count, parseInt(inpBoxes.value, 10) || sec.question_count);
+                sec.options = Array.from({ length: n }, (_, i) => `P${i + 1}`);
+                renderSectionsBuilder();
+            });
+            fgBoxes.appendChild(inpBoxes);
+            metaGrid.appendChild(fgBoxes);
+        }
+
+        body.appendChild(metaGrid);
+
+        if (sec.type === 'matching') {
+            const hint = document.createElement('p');
+            hint.className = 'desc';
+            hint.style.marginBottom = '8px';
+            hint.textContent = 'Panduan Padanan: P1 ialah kotak pernyataan paling atas di sebelah kanan PDF, diikuti P2, P3 dan seterusnya mengikut urutan atas ke bawah.';
+            body.appendChild(hint);
+        }
+
+        if (sec.type === 'fib_bank') {
+            const fgBank = document.createElement('div');
+            fgBank.className = 'form-group';
+            fgBank.innerHTML = `<label>Senarai Pilihan Jawapan / Word Bank (Pisahkan dengan tanda koma ",")</label>`;
+            const inpBank = document.createElement('input');
+            inpBank.type = 'text';
+            inpBank.placeholder = 'cth: Drop Cap, Workbook, Esc, Animations, F5';
+            inpBank.value = (sec.options || []).join(', ');
+            inpBank.addEventListener('change', () => {
+                sec.options = inpBank.value.split(',').map((w) => w.trim()).filter(Boolean);
+                renderSectionsBuilder();
+            });
+            fgBank.appendChild(inpBank);
+            body.appendChild(fgBank);
+        }
+
+        // Grid Skema Jawapan bagi Section ini
+        const opts = getSectionOptions(sec);
+        const grid = document.createElement('div');
+        grid.className = 'scheme-grid';
+
+        for (let q = 1; q <= sec.question_count; q++) {
+            const qKey = String(q);
+            if (!sec.answers[qKey] || !opts.includes(sec.answers[qKey])) {
+                sec.answers[qKey] = opts[0] || '';
+            }
+
+            const item = document.createElement('div');
+            item.className = 'scheme-item';
+            const lbl = document.createElement('span');
+            lbl.style.fontWeight = '600';
+            lbl.textContent = `${sec.id}${q}:`;
+
+            const sel = document.createElement('select');
+            opts.forEach((oVal) => {
+                const o = document.createElement('option');
+                o.value = oVal;
+                o.textContent = sec.type === 'matching' ? `${oVal} (Kotak ${oVal.slice(1)})` : oVal;
+                if (sec.answers[qKey] === oVal) o.selected = true;
+                sel.appendChild(o);
+            });
+            sel.addEventListener('change', () => { sec.answers[qKey] = sel.value; });
+
+            item.append(lbl, sel);
+            grid.appendChild(item);
+        }
+
+        body.appendChild(grid);
+        card.append(head, body);
+        container.appendChild(card);
+    });
+}
+
+// Buka Modal Cipta Kertas Soalan Baru
+document.getElementById('btn-open-new-exam').addEventListener('click', () => {
+    if (!activeGroupId) { showAlert('Sila pilih kumpulan di sidebar kiri terlebih dahulu.'); return; }
+    editingExamId = null;
+    document.getElementById('exam-modal-heading').textContent = 'Cipta Kertas Soalan Baru (Format ILKBS)';
+    document.getElementById('exam-form').reset();
+    document.getElementById('exam-pdf').required = true;
+    document.getElementById('exam-pdf-hint').textContent = '';
+    document.getElementById('btn-save-exam').textContent = 'Simpan & Aktifkan Kertas Soalan';
+
+    // Lalai: Sediakan terus 3 Bahagian format Ujian Teori ILKBS (boleh dibuang jika hanya MCQ)
+    builderSections = [
+        createDefaultSection('mcq', 0),
+        createDefaultSection('matching', 1),
+        createDefaultSection('fib_bank', 2)
+    ];
+    renderSectionsBuilder();
+    examModal.classList.remove('hidden');
 });
 
+// Buka Modal Edit Kertas Soalan & Skema Sedia Ada
+function openEditExamModal(exam) {
+    editingExamId = exam.id;
+    document.getElementById('exam-modal-heading').textContent = `Edit Kertas Soalan & Skema: ${exam.paper_code || exam.title}`;
+    document.getElementById('exam-type-select').value = exam.title || 'UJIAN TEORI 1';
+    document.getElementById('exam-paper-code').value = exam.paper_code || '';
+    document.getElementById('exam-level').value = exam.level || '1';
+    document.getElementById('exam-subject-code').value = exam.subject_code || '';
+    document.getElementById('exam-subject-name').value = exam.subject_name || '';
+    document.getElementById('exam-module-title').value = exam.module_title || '';
+    document.getElementById('exam-duration').value = exam.duration_minutes || 30;
+    document.getElementById('exam-pass-mark').value = exam.pass_mark || 50;
+
+    document.getElementById('exam-pdf').value = '';
+    document.getElementById('exam-pdf').required = false;
+    document.getElementById('exam-pdf-hint').textContent = '— Biarkan kosong jika tidak mahu menukar fail PDF sedia ada';
+    document.getElementById('btn-save-exam').textContent = 'Kemas Kini Kertas Soalan & Skema';
+
+    if (Array.isArray(exam.sections) && exam.sections.length > 0) {
+        builderSections = JSON.parse(JSON.stringify(exam.sections));
+    } else {
+        // Tukar kertas lama (answer_key rata) kepada Section A MCQ
+        builderSections = [{
+            id: 'A',
+            title: 'Section A - Multiple Choice Question (Objektif)',
+            type: 'mcq',
+            question_count: exam.total_questions || 10,
+            marks_per_question: 1,
+            options: ['A', 'B', 'C', 'D'],
+            answers: JSON.parse(JSON.stringify(exam.answer_key || {}))
+        }];
+    }
+
+    renderSectionsBuilder();
+    examModal.classList.remove('hidden');
+}
+
+document.getElementById('btn-close-exam-modal').addEventListener('click', () => examModal.classList.add('hidden'));
+
+document.getElementById('btn-add-sec-mcq').addEventListener('click', () => {
+    builderSections.push(createDefaultSection('mcq', builderSections.length));
+    renderSectionsBuilder();
+});
+document.getElementById('btn-add-sec-match').addEventListener('click', () => {
+    builderSections.push(createDefaultSection('matching', builderSections.length));
+    renderSectionsBuilder();
+});
+document.getElementById('btn-add-sec-fib').addEventListener('click', () => {
+    builderSections.push(createDefaultSection('fib_bank', builderSections.length));
+    renderSectionsBuilder();
+});
+
+// Simpan Kertas Soalan (Baru / Kemas Kini)
 document.getElementById('exam-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
-    const title = document.getElementById('exam-title').value.trim();
+    if (!builderSections.length) { showAlert('Sila tambah sekurang-kurangnya satu bahagian soalan.'); return; }
+
+    // Sahkan Word Bank tidak kosong jika ada fib_bank
+    for (const sec of builderSections) {
+        if (sec.type === 'fib_bank' && (!sec.options || sec.options.length === 0)) {
+            showAlert(`Sila masukkan pilihan perkataan (Word Bank) bagi Section ${sec.id}.`);
+            return;
+        }
+    }
+
+    const title = document.getElementById('exam-type-select').value;
+    const paperCode = document.getElementById('exam-paper-code').value.trim().toUpperCase();
+    const level = document.getElementById('exam-level').value;
+    const subjectCode = document.getElementById('exam-subject-code').value.trim().toUpperCase();
+    const subjectName = document.getElementById('exam-subject-name').value.trim().toUpperCase();
+    const moduleTitle = document.getElementById('exam-module-title').value.trim().toUpperCase();
+    const duration = parseInt(document.getElementById('exam-duration').value, 10) || 30;
+    const passMark = parseFloat(document.getElementById('exam-pass-mark').value) || 50;
     const pdfFile = document.getElementById('exam-pdf').files[0];
-    const totalQ = parseInt(document.getElementById('exam-total-q').value, 10);
-    if (!pdfFile || pdfFile.type !== 'application/pdf') { showAlert('Sila pilih fail berformat PDF sahaja.'); return; }
 
-    const answerKey = {};
-    document.querySelectorAll('#answer-scheme-grid select').forEach((sel) => { answerKey[sel.dataset.q] = sel.value; });
-
-    const btnSave = document.getElementById('btn-save-exam');
-    btnSave.disabled = true; btnSave.textContent = 'Memuat naik PDF...';
-
-    const filePath = `${Date.now()}_${pdfFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-    const { error: uploadErr } = await supabaseClient.storage.from('exam-papers').upload(filePath, pdfFile, { contentType: 'application/pdf' });
-    if (uploadErr) {
-        showAlert('Gagal memuat naik PDF: ' + uploadErr.message);
-        btnSave.disabled = false; btnSave.textContent = 'Simpan & Aktifkan Penilaian';
+    if (!editingExamId && (!pdfFile || pdfFile.type !== 'application/pdf')) {
+        showAlert('Sila muat naik fail kertas soalan berformat PDF.');
         return;
     }
 
-    const activeGroup = groups.find((g) => g.id === activeGroupId);
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    const { error: insertErr } = await supabaseClient.from('exams').insert({
-        title, course_name: activeGroup?.course_name || '', pdf_path: filePath,
-        total_questions: totalQ, answer_key: answerKey, is_active: true,
-        created_by: session.user.id, group_id: activeGroupId,
-        semester: activeGroup?.current_semester || 'Sem 1'
+    let totalQuestions = 0;
+    let totalMarks = 0;
+    const legacyAnswerKey = {};
+
+    // Bersihkan lebihan jawapan jika question_count dikurangkan
+    builderSections.forEach((sec) => {
+        const cleanedAns = {};
+        for (let i = 1; i <= sec.question_count; i++) {
+            cleanedAns[String(i)] = sec.answers[String(i)] || getSectionOptions(sec)[0] || '';
+            if (sec.id === 'A') legacyAnswerKey[String(i)] = cleanedAns[String(i)];
+        }
+        sec.answers = cleanedAns;
+        totalQuestions += Number(sec.question_count);
+        totalMarks += Number(sec.question_count) * Number(sec.marks_per_question);
     });
 
-    btnSave.disabled = false; btnSave.textContent = 'Simpan & Aktifkan Penilaian';
-    if (insertErr) { showAlert('Gagal menyimpan penilaian: ' + insertErr.message); return; }
+    const btnSave = document.getElementById('btn-save-exam');
+    btnSave.disabled = true;
+    btnSave.textContent = 'Menyimpan kertas soalan...';
 
-    document.getElementById('exam-form').reset();
-    renderAnswerSchemeGrid(10);
-    showAlert('Penilaian berjaya diaktifkan bagi kumpulan ini!', 'success');
-    await loadExams();
+    try {
+        let filePath = null;
+        if (pdfFile) {
+            filePath = `${Date.now()}_${pdfFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+            const { error: uploadErr } = await supabaseClient.storage
+                .from('exam-papers')
+                .upload(filePath, pdfFile, { contentType: 'application/pdf' });
+            if (uploadErr) {
+                showAlert('Gagal memuat naik PDF: ' + uploadErr.message);
+                return;
+            }
+        }
+
+        const activeGroup = groups.find((g) => g.id === activeGroupId);
+        const payload = {
+            title,
+            paper_code: paperCode,
+            level,
+            subject_code: subjectCode,
+            subject_name: subjectName,
+            module_title: moduleTitle,
+            duration_minutes: duration,
+            pass_mark: passMark,
+            total_questions: totalQuestions,
+            total_marks: totalMarks,
+            answer_key: legacyAnswerKey,
+            sections: builderSections
+        };
+
+        if (filePath) payload.pdf_path = filePath;
+
+        if (editingExamId) {
+            const { error: upErr } = await supabaseClient.from('exams').update(payload).eq('id', editingExamId);
+            if (upErr) { showAlert('Gagal mengemas kini penilaian: ' + upErr.message); return; }
+            showAlert('Kertas soalan & skema jawapan berjaya dikemas kini!', 'success');
+        } else {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            payload.course_name = activeGroup?.course_name || '';
+            payload.is_active = true;
+            payload.created_by = session.user.id;
+            payload.group_id = activeGroupId;
+            payload.semester = activeGroup?.current_semester || 'Sem 1';
+
+            const { error: insErr } = await supabaseClient.from('exams').insert(payload);
+            if (insErr) { showAlert('Gagal menyimpan penilaian: ' + insErr.message); return; }
+            showAlert('Kertas soalan Multi-Section berjaya disimpan & diaktifkan!', 'success');
+        }
+
+        examModal.classList.add('hidden');
+        await loadExams();
+    } finally {
+        btnSave.disabled = false;
+        btnSave.textContent = 'Simpan & Aktifkan Kertas Soalan';
+    }
 });
 
 async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
-    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="5">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
+    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="7">Pilih kumpulan terlebih dahulu.</td></tr>'; return; }
 
-    const { data, error } = await supabaseClient.from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
-    if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan penilaian.</td></tr>'; return; }
+    const { data, error } = await supabaseClient
+        .from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
+    if (error) { tbody.innerHTML = '<tr><td colspan="7">Gagal memuatkan penilaian.</td></tr>'; return; }
 
     currentExams = data || [];
     tbody.innerHTML = '';
     selectRes.innerHTML = '<option value="">-- Pilih Penilaian --</option>';
 
     if (!currentExams.length) {
-        tbody.innerHTML = '<tr><td colspan="5">Belum ada penilaian untuk kumpulan ini.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7">Belum ada kertas soalan untuk kumpulan ini. Klik "+ Kertas Soalan Baru".</td></tr>';
         return;
     }
 
     currentExams.forEach((ex) => {
         const semLabel = ex.semester || 'Sem 1';
+        const codeLabel = ex.paper_code ? `${ex.paper_code} — ` : '';
         const opt = document.createElement('option');
-        opt.value = ex.id; opt.textContent = `[${semLabel}] ${ex.title}`; selectRes.appendChild(opt);
+        opt.value = ex.id;
+        opt.textContent = `[${semLabel}] ${codeLabel}${ex.title} (${ex.subject_code || ex.course_name})`;
+        selectRes.appendChild(opt);
 
         const tr = document.createElement('tr');
-        const tdTitle = document.createElement('td'); tdTitle.textContent = ex.title;
+
+        const tdTitle = document.createElement('td');
+        tdTitle.innerHTML = `<strong>${escapeHtml(ex.title)}</strong><div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(ex.paper_code || '-')}</div>`;
+
+        const tdSubj = document.createElement('td');
+        tdSubj.innerHTML = `<strong>${escapeHtml(ex.subject_code || '-')}</strong> ${escapeHtml(ex.subject_name || '')}<div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(ex.module_title || '')}</div>`;
+
         const tdSem = document.createElement('td');
-        const sPill = document.createElement('span'); sPill.className = 'sem-pill'; sPill.textContent = semLabel;
-        tdSem.appendChild(sPill);
-        const tdCount = document.createElement('td'); tdCount.textContent = `${ex.total_questions} Soalan`;
+        tdSem.innerHTML = `<span class="sem-pill">${escapeHtml(semLabel)}</span>`;
+
+        const secCount = Array.isArray(ex.sections) && ex.sections.length ? ex.sections.length : 1;
+        const maxM = ex.total_marks || ex.total_questions || 0;
+        const tdStruct = document.createElement('td');
+        tdStruct.innerHTML = `${secCount} Bahagian (${ex.total_questions} Soalan)<div style="font-size:11.5px;color:var(--gh-muted);">Markah Penuh: <strong>${maxM}</strong></div>`;
+
+        const tdDur = document.createElement('td');
+        tdDur.innerHTML = `${ex.duration_minutes || 30} Minit<div style="font-size:11.5px;color:var(--gh-muted);">Lulus: &ge;${ex.pass_mark || 50}%</div>`;
+
         const tdStatus = document.createElement('td');
-        const pill = document.createElement('span');
-        pill.className = `status-pill ${ex.is_active ? 'status-active' : 'status-inactive'}`;
-        pill.textContent = ex.is_active ? 'Aktif' : 'Ditutup';
-        tdStatus.appendChild(pill);
+        tdStatus.innerHTML = `<span class="status-pill ${ex.is_active ? 'status-active' : 'status-inactive'}">${ex.is_active ? 'Aktif' : 'Ditutup'}</span>`;
 
         const tdAction = document.createElement('td');
+        const actWrap = document.createElement('div');
+        actWrap.style.display = 'flex';
+        actWrap.style.flexWrap = 'wrap';
+        actWrap.style.gap = '5px';
+
+        const btnPdf = document.createElement('button');
+        btnPdf.className = 'btn btn-sm btn-outline';
+        btnPdf.textContent = 'PDF';
+        btnPdf.addEventListener('click', async () => {
+            const { data: sUrl } = await supabaseClient.storage.from('exam-papers').createSignedUrl(ex.pdf_path, 3600);
+            if (sUrl?.signedUrl) window.open(sUrl.signedUrl, '_blank');
+            else showAlert('Gagal membuka fail PDF.');
+        });
+
+        const btnEdit = document.createElement('button');
+        btnEdit.className = 'btn btn-sm btn-outline';
+        btnEdit.textContent = 'Edit Skema';
+        btnEdit.addEventListener('click', () => openEditExamModal(ex));
+
         const btnToggle = document.createElement('button');
-        btnToggle.className = 'btn btn-outline';
+        btnToggle.className = 'btn btn-sm btn-outline';
         btnToggle.textContent = ex.is_active ? 'Tutup' : 'Aktifkan';
         btnToggle.addEventListener('click', async () => {
             await supabaseClient.from('exams').update({ is_active: !ex.is_active }).eq('id', ex.id);
             await loadExams();
         });
-        tdAction.appendChild(btnToggle);
-        tr.append(tdTitle, tdSem, tdCount, tdStatus, tdAction);
+
+        actWrap.append(btnPdf, btnEdit, btnToggle);
+        tdAction.appendChild(actWrap);
+
+        tr.append(tdTitle, tdSubj, tdSem, tdStruct, tdDur, tdStatus, tdAction);
         tbody.appendChild(tr);
     });
 }
 
 // ============================================================================
-// 5. SEMAKAN MARKAH & KERTAS JAWAPAN
+// 5. SEMAKAN MARKAH, BENARKAN ULANGAN & SLIP RASMI PS / PVS
 // ============================================================================
-document.getElementById('result-exam-select').addEventListener('change', async (e) => {
-    const examId = e.target.value;
+async function loadExamSubmissions(examId) {
     const tbody = document.getElementById('results-tbody');
-    if (!examId) { tbody.innerHTML = '<tr><td colspan="5">Pilih penilaian di atas untuk melihat keputusan.</td></tr>'; return; }
+    if (!examId) {
+        tbody.innerHTML = '<tr><td colspan="8">Pilih penilaian di atas untuk melihat keputusan.</td></tr>';
+        return;
+    }
 
+    const exam = currentExams.find((x) => x.id === examId);
     const { data: subs, error } = await supabaseClient
-        .from('submissions').select('*, students_master(full_name)').eq('exam_id', examId).order('submitted_at', { ascending: false });
+        .from('submissions')
+        .select('*, students_master(full_name, course_code, course_name, semester)')
+        .eq('exam_id', examId)
+        .order('submitted_at', { ascending: false });
 
-    if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan markah pelajar.</td></tr>'; return; }
+    if (error) { tbody.innerHTML = '<tr><td colspan="8">Gagal memuatkan markah pelajar.</td></tr>'; return; }
 
     currentSubmissions = subs || [];
     tbody.innerHTML = '';
-    if (!currentSubmissions.length) { tbody.innerHTML = '<tr><td colspan="5">Belum ada pelajar menghantar jawapan.</td></tr>'; return; }
+    if (!currentSubmissions.length) {
+        tbody.innerHTML = '<tr><td colspan="8">Belum ada pelajar menghantar jawapan.</td></tr>';
+        return;
+    }
 
     currentSubmissions.forEach((sub) => {
+        const maxM = sub.max_marks || exam?.total_marks || sub.total_questions || 1;
+        const pct = sub.percentage !== null && sub.percentage !== undefined
+            ? Number(sub.percentage)
+            : Math.round((sub.score / maxM) * 100);
+        const passed = pct >= (exam?.pass_mark || 50);
+        const att = sub.attempt_number || 1;
+
         const tr = document.createElement('tr');
-        const tdName = document.createElement('td'); tdName.textContent = sub.students_master?.full_name || '-';
-        const tdIc = document.createElement('td'); tdIc.textContent = maskIc(sub.student_ic);
-        const tdScore = document.createElement('td'); tdScore.textContent = `${sub.score} / ${sub.total_questions}`; tdScore.style.fontWeight = '700';
-        const tdTime = document.createElement('td'); tdTime.textContent = new Date(sub.submitted_at).toLocaleString('ms-MY');
-        const tdView = document.createElement('td');
-        const btnView = document.createElement('button');
-        btnView.className = 'btn btn-primary'; btnView.textContent = 'Lihat Kertas Jawapan';
-        btnView.addEventListener('click', () => openPaperModal(sub, examId));
-        tdView.appendChild(btnView);
-        tr.append(tdName, tdIc, tdScore, tdTime, tdView);
+
+        const tdName = document.createElement('td');
+        tdName.innerHTML = `<strong>${escapeHtml(sub.students_master?.full_name || '-')}</strong>`;
+
+        const tdIc = document.createElement('td');
+        tdIc.textContent = maskIc(sub.student_ic);
+
+        const tdAtt = document.createElement('td');
+        if (sub.allow_repeat) {
+            tdAtt.innerHTML = `<span class="status-pill status-warn">Menunggu Ulangan ${att}</span>`;
+        } else {
+            tdAtt.textContent = att === 1 ? 'Pertama' : `Ulangan ${att - 1}`;
+        }
+
+        const tdScore = document.createElement('td');
+        tdScore.textContent = `${sub.score} / ${maxM}`;
+
+        const tdPct = document.createElement('td');
+        tdPct.style.fontWeight = '700';
+        tdPct.textContent = `${pct}%`;
+
+        const tdRes = document.createElement('td');
+        tdRes.innerHTML = `<span class="status-pill ${passed ? 'status-active' : 'status-fail'}">${passed ? 'LULUS' : 'GAGAL'}</span>`;
+
+        const tdTime = document.createElement('td');
+        tdTime.textContent = new Date(sub.submitted_at).toLocaleString('ms-MY');
+
+        const tdAct = document.createElement('td');
+        const btnWrap = document.createElement('div');
+        btnWrap.style.display = 'flex';
+        btnWrap.style.flexWrap = 'wrap';
+        btnWrap.style.gap = '6px';
+
+        const btnSlip = document.createElement('button');
+        btnSlip.className = 'btn btn-sm btn-primary';
+        btnSlip.textContent = 'Slip Rasmi PS/PVS';
+        btnSlip.addEventListener('click', () => openOfficialSlipModal(sub, exam));
+        btnWrap.appendChild(btnSlip);
+
+        // Jika pelajar GAGAL (atau pengajar mahu buka ulangan hingga Ulangan 3)
+        if (!passed && !sub.allow_repeat && att <= 3) {
+            const btnRep = document.createElement('button');
+            btnRep.className = 'btn btn-sm btn-outline';
+            btnRep.textContent = `Benarkan Ulangan ${att}`;
+            btnRep.addEventListener('click', async () => {
+                if (!window.confirm(`Benarkan ${sub.students_master?.full_name} menduduki Ulangan ${att}? (Markah lulus ulangan akan dihadkan kepada Minimum Lulus ${exam?.pass_mark || 50}%).`)) return;
+                const { error: repErr } = await supabaseClient
+                    .from('submissions')
+                    .update({ allow_repeat: true })
+                    .eq('id', sub.id);
+                if (repErr) showAlert('Gagal mengaktifkan ulangan: ' + repErr.message);
+                else {
+                    showAlert('Kebenaran Ulangan diaktifkan. Pelajar kini boleh menjawab semula di portal pelajar.', 'success');
+                    await loadExamSubmissions(examId);
+                }
+            });
+            btnWrap.appendChild(btnRep);
+        }
+
+        tdAct.appendChild(btnWrap);
+        tr.append(tdName, tdIc, tdAtt, tdScore, tdPct, tdRes, tdTime, tdAct);
         tbody.appendChild(tr);
     });
+}
+
+document.getElementById('result-exam-select').addEventListener('change', (e) => {
+    loadExamSubmissions(e.target.value);
 });
 
-function openPaperModal(sub, examId) {
-    const exam = currentExams.find((x) => x.id === examId);
-    const modal = document.getElementById('paper-modal');
-    const grid = document.getElementById('modal-answers-grid');
-    document.getElementById('modal-title').textContent = `Kertas Jawapan: ${sub.students_master?.full_name || sub.student_ic}`;
-    document.getElementById('modal-summary').textContent = `Penilaian: ${exam?.title || ''} | Markah: ${sub.score} / ${sub.total_questions}`;
-    grid.innerHTML = '';
-    const totalQ = sub.total_questions || (exam ? exam.total_questions : 0);
-    const key = (exam && exam.answer_key) || {};
-    const studentAns = sub.answers || {};
+// Jana Borang Rasmi ILKBS (Muka Hadapan + Butiran Jawapan + Kotak Pengesahan PS & PVS)
+function openOfficialSlipModal(sub, exam) {
+    const group = groups.find((g) => g.id === activeGroupId);
+    const maxM = sub.max_marks || exam?.total_marks || sub.total_questions || 1;
+    const pct = sub.percentage !== null && sub.percentage !== undefined
+        ? Number(sub.percentage)
+        : Math.round((sub.score / maxM) * 100);
+    const passed = pct >= (exam?.pass_mark || 50);
+    const att = sub.attempt_number || 1;
+    const semNum = String(sub.students_master?.semester || group?.current_semester || '1').replace(/[^0-9]/g, '') || '1';
+    const dateStr = new Date(sub.submitted_at).toLocaleDateString('ms-MY');
 
-    for (let i = 1; i <= totalQ; i++) {
-        const qKey = String(i);
-        const ans = (studentAns[qKey] || '-').toUpperCase();
-        const correct = (key[qKey] || '-').toUpperCase();
-        const isRight = ans === correct && ans !== '-';
-        const card = document.createElement('div');
-        card.className = `ans-card ${isRight ? 'ans-correct' : 'ans-wrong'}`;
-        card.textContent = `S${i}: Pelajar [${ans}] | Skema [${correct}] ${isRight ? '✅' : '❌'}`;
-        grid.appendChild(card);
-    }
-    modal.classList.remove('hidden');
+    // Bina HTML pecahan jawapan mengikut Section
+    const studentAns = sub.answers || {};
+    let sectionsHtml = '';
+
+    const sectionsList = (Array.isArray(exam?.sections) && exam.sections.length > 0)
+        ? exam.sections
+        : [{
+            id: 'A',
+            title: 'Section A - Multiple Choice Question',
+            type: 'mcq',
+            question_count: exam?.total_questions || sub.total_questions || 0,
+            marks_per_question: 1,
+            answers: exam?.answer_key || {}
+        }];
+
+    sectionsList.forEach((sec) => {
+        let secScore = 0;
+        const secMax = (Number(sec.question_count) || 0) * (Number(sec.marks_per_question) || 1);
+        let cardsHtml = '';
+
+        for (let i = 1; i <= sec.question_count; i++) {
+            const rawStudent = studentAns[`${sec.id}_${i}`] ?? (sec.id === 'A' ? studentAns[String(i)] : '') ?? '-';
+            const rawKey = (sec.answers && sec.answers[String(i)]) || '-';
+            const isRight = String(rawStudent).trim().toUpperCase() === String(rawKey).trim().toUpperCase() && String(rawStudent).trim() !== '-';
+            if (isRight) secScore += Number(sec.marks_per_question) || 1;
+
+            cardsHtml += `
+                <div class="ans-card ${isRight ? 'ans-correct' : 'ans-wrong'}">
+                    <strong>${escapeHtml(sec.id)}${i}:</strong> Calon [${escapeHtml(rawStudent || '-')}]<br>
+                    <span style="font-size:11px;">Skema: <strong>${escapeHtml(rawKey)}</strong> (${isRight ? `+${sec.marks_per_question}m` : '0m'})</span>
+                </div>`;
+        }
+
+        sectionsHtml += `
+            <div class="ans-section-block">
+                <div class="ans-section-title">
+                    ${escapeHtml(sec.title)} — Markah Bahagian: ${secScore} / ${secMax}
+                </div>
+                <div class="ans-grid">${cardsHtml}</div>
+            </div>`;
+    });
+
+    // Ulasan PS automatik
+    const ulasanUlang = !passed;
+    const ulasanMinLulus = passed && att > 1;
+
+    const container = document.getElementById('official-print-content');
+    container.innerHTML = `
+        <div style="display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px;">
+            <span><strong>INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN (ILKBS)</strong></span>
+            <span>Kod Kertas: <strong>${escapeHtml(exam?.paper_code || '-')}</strong></span>
+        </div>
+
+        <div class="ilkbs-title-box">
+            <h4>REKOD PENILAIAN & LEMBARAN JAWAPAN DIGITAL CALON</h4>
+            <h3>${escapeHtml(exam?.title || 'UJIAN TEORI')}</h3>
+        </div>
+
+        <!-- JADUAL MUKA HADAPAN (MUKA SURAT 1 ILKBS) -->
+        <table class="ilkbs-table">
+            <tr>
+                <td class="ilkbs-label">KOD & NAMA SUBJEK</td>
+                <td><strong>${escapeHtml(exam?.subject_code || '-')}</strong> — ${escapeHtml(exam?.subject_name || exam?.course_name || '-')}</td>
+                <td class="ilkbs-label" style="width:18%;">TAHAP / LEVEL</td>
+                <td style="width:14%; text-align:center;"><strong>${escapeHtml(exam?.level || '1')}</strong></td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">NO. & TAJUK MODUL</td>
+                <td>${escapeHtml(exam?.module_title || '-')}</td>
+                <td class="ilkbs-label">SEMESTER</td>
+                <td style="text-align:center;"><strong>${escapeHtml(semNum)}</strong></td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">NAMA CALON</td>
+                <td colspan="3"><strong>${escapeHtml(sub.students_master?.full_name || '-')}</strong></td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">NO. KAD PENGENALAN</td>
+                <td><strong>${escapeHtml(sub.student_ic)}</strong></td>
+                <td class="ilkbs-label">KOD PROGRAM</td>
+                <td style="text-align:center;"><strong>${escapeHtml(sub.students_master?.course_code || group?.code || '-')}</strong></td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">PENILAIAN / ULANGAN</td>
+                <td>
+                    <span class="circle-choice ${att === 1 ? 'circled' : ''}">KALI PERTAMA</span>
+                    <span class="circle-choice ${att === 2 ? 'circled' : ''}">ULANGAN 1</span>
+                    <span class="circle-choice ${att === 3 ? 'circled' : ''}">ULANGAN 2</span>
+                    <span class="circle-choice ${att >= 4 ? 'circled' : ''}">ULANGAN 3</span>
+                </td>
+                <td class="ilkbs-label">TARIKH PENILAIAN</td>
+                <td style="text-align:center;">${escapeHtml(dateStr)}</td>
+            </tr>
+        </table>
+
+        <!-- PECAHAN JAWAPAN CALON MENGIKUT BAHAGIAN -->
+        ${sectionsHtml}
+
+        <!-- JADUAL PENGESAHAN PS & PVS (MUKA SURAT 8 ILKBS) -->
+        <table class="ilkbs-table" style="margin-top:14px;">
+            <tr>
+                <td class="ilkbs-label">MARKAH KESELURUHAN / TOTAL MARK</td>
+                <td style="font-size:15px; font-weight:700;">
+                    ${pct}% <span style="font-size:12px; font-weight:400;">(Markah Mentah: ${sub.score} / ${maxM})</span>
+                </td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">* KEPUTUSAN / RESULT</td>
+                <td>
+                    <span class="circle-choice ${passed ? 'circled' : ''}">LULUS / PASSED</span>
+                    <span class="circle-choice ${!passed ? 'circled' : ''}">GAGAL / FAILED</span>
+                </td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label" style="height:64px; vertical-align:top;">
+                    PENGAJAR SUBJEK (PS) :<br><br>NAMA DAN TANDATANGAN
+                </td>
+                <td style="vertical-align:bottom; color:#555;">
+                    Tarikh Semakan Sistem: ${escapeHtml(dateStr)}
+                </td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label">* ULASAN PS / PS's COMMENT</td>
+                <td>
+                    <span class="circle-choice ${ulasanUlang ? 'circled' : ''}">ULANG NILAI</span>
+                    <span class="circle-choice ${ulasanMinLulus ? 'circled' : ''}">MINIMUM LULUS</span>
+                    <span class="circle-choice ${passed && att === 1 ? 'circled' : ''}">LULUS PENILAIAN PERTAMA</span>
+                </td>
+            </tr>
+            <tr>
+                <td class="ilkbs-label" style="height:68px; vertical-align:top;">
+                    PEGAWAI VERIFIKASI SUBJEK (PVS) :<br><br>NAMA DAN TANDATANGAN
+                </td>
+                <td style="vertical-align:bottom;">
+                    Tarikh Pengesahan: _______________________
+                </td>
+            </tr>
+        </table>
+    `;
+
+    document.getElementById('paper-modal').classList.remove('hidden');
 }
 
 document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('paper-modal').classList.add('hidden'));
@@ -888,7 +1464,7 @@ function renderAdminMasterTables() {
         const tdCode = document.createElement('td'); tdCode.textContent = s.session_code;
         const tdAct = document.createElement('td');
         const btn = document.createElement('button');
-        btn.className = 'btn btn-danger-outline'; btn.textContent = 'Padam';
+        btn.className = 'btn btn-sm btn-danger-outline'; btn.textContent = 'Padam';
         btn.addEventListener('click', async () => {
             if (!window.confirm(`Padam sesi ${s.session_code}?`)) return;
             await supabaseClient.from('ref_sessions').delete().eq('id', s.id);
@@ -907,7 +1483,7 @@ function renderAdminMasterTables() {
         const tdName = document.createElement('td'); tdName.textContent = c.name;
         const tdAct = document.createElement('td');
         const btn = document.createElement('button');
-        btn.className = 'btn btn-danger-outline'; btn.textContent = 'Padam';
+        btn.className = 'btn btn-sm btn-danger-outline'; btn.textContent = 'Padam';
         btn.addEventListener('click', async () => {
             if (!window.confirm(`Padam kursus ${c.code}?`)) return;
             await supabaseClient.from('ref_courses').delete().eq('id', c.id);
@@ -956,11 +1532,14 @@ document.getElementById('btn-upload-courses').addEventListener('click', () => {
             const hIdx = raw.findIndex((row) => row.some((c) => ['kod kursus', 'code'].includes(String(c).trim().toLowerCase())));
             if (hIdx === -1) { showAlert('Tajuk lajur "Kod Kursus" tidak ditemui.'); return; }
 
-            const rows = XLSX.utils.sheet_to_json(sheet, { range: hIdx, defval: '' });
+            const headers = raw[hIdx].map((h) => String(h || '').trim().toLowerCase());
+            const codeIdx = headers.indexOf('kod kursus') !== -1 ? headers.indexOf('kod kursus') : headers.indexOf('code');
+            const nameIdx = headers.indexOf('nama kursus') !== -1 ? headers.indexOf('nama kursus') : headers.indexOf('name');
+
             const map = new Map();
-            rows.forEach((r) => {
-                const code = String(r['Kod Kursus'] || r.code || '').trim().toUpperCase();
-                const name = String(r['Nama Kursus'] || r.name || '').trim().toUpperCase();
+            raw.slice(hIdx + 1).forEach((r) => {
+                const code = String(r[codeIdx] || '').trim().toUpperCase();
+                const name = String(r[nameIdx] || '').trim().toUpperCase();
                 if (code && name) map.set(code, { code, name });
             });
 
