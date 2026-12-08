@@ -49,7 +49,7 @@
         }
         .sem-pill.archived { color: #656d76; background: #eaeef2; border-color: #d0d7de; }
 
-        .gh-user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--gh-muted); }
+        .gh-user-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; color: var(--gh-muted); }
 
         /* Layout 2 Kolum */
         .app-layout { display: flex; min-height: calc(100vh - 58px); position: relative; }
@@ -147,6 +147,7 @@
         .form-group label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
         .form-group input, .form-group select, .form-group textarea {
             width: 100%; padding: 6px 10px; font-size: 13.5px; border: 1px solid var(--gh-border); border-radius: 6px; background: #fff;
+            font-family: inherit;
         }
         .form-group input[type="file"] { padding: 5px 8px; font-size: 13px; background: var(--gh-bg-subtle); }
 
@@ -207,38 +208,168 @@
 
         /* Modal */
         .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 35, 40, 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
-        .modal-box { background: #fff; width: 100%; max-width: 880px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--gh-border); border-radius: 8px; padding: 20px; }
+        .modal-box { background: #fff; width: 100%; max-width: 900px; max-height: 92vh; overflow-y: auto; border: 1px solid var(--gh-border); border-radius: 8px; padding: 20px; }
         .modal-box.modal-sm { max-width: 480px; }
 
-        /* Borang Rasmi Cetakan ILKBS (Muka Hadapan + Jawapan + PS/PVS) */
-        .official-sheet { font-family: Arial, Helvetica, sans-serif; color: #000; font-size: 12.5px; line-height: 1.4; }
-        .ilkbs-title-box { text-align: center; border: 1.5px solid #000; padding: 8px; margin-bottom: 10px; }
-        .ilkbs-title-box h4 { margin: 0; font-size: 13px; letter-spacing: 0.3px; }
-        .ilkbs-title-box h3 { margin: 4px 0 0; font-size: 15px; text-transform: uppercase; }
-        .ilkbs-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-        .ilkbs-table th, .ilkbs-table td { border: 1px solid #000 !important; padding: 6px 8px !important; color: #000 !important; background: #fff !important; font-size: 12px; }
-        .ilkbs-label { font-weight: 700; width: 32%; background: #f3f4f6 !important; }
-        .circle-choice { display: inline-block; padding: 2px 10px; margin-right: 10px; font-weight: 700; }
-        .circle-choice.circled { border: 2px solid #000; border-radius: 999px; background: #eef6ff !important; }
+        /* =====================================================================
+           FORMAT RASMI 100% KERTAS SOALAN ILKBS (VERSION 3.1 - MUKA 1 & MUKA 8)
+           ===================================================================== */
+        .official-sheet {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #000;
+            font-size: 12px;
+            line-height: 1.35;
+            background: #fff;
+        }
+        .ilkbs-page {
+            padding: 4px 2px 14px;
+            margin-bottom: 22px;
+            border-bottom: 2px dashed #d0d7de;
+        }
+        .ilkbs-page:last-child { border-bottom: none; margin-bottom: 0; }
 
-        .ans-section-block { margin-bottom: 12px; }
-        .ans-section-title { font-weight: 700; font-size: 12.5px; margin-bottom: 6px; padding: 4px 8px; background: #f3f4f6; border: 1px solid #000; }
-        .ans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 6px; }
-        .ans-card { padding: 5px 8px; border-radius: 4px; font-size: 12px; border: 1px solid #aeb7c0; }
+        /* Bar Kod Kertas Atas (Code | UIT1111/M02/TT(1/2) | Page: X of Y) */
+        .ilkbs-codebar {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        .ilkbs-codebar td {
+            border: 1.2px solid #000 !important;
+            padding: 4px 8px !important;
+            font-size: 11.5px;
+            color: #000 !important;
+            background: #fff !important;
+        }
+
+        /* Kotak Tajuk Institusi & Nama Ujian */
+        .ilkbs-inst-header {
+            text-align: center;
+            margin: 8px 0 12px;
+        }
+        .ilkbs-inst-header .kbs-tag {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            color: #222;
+        }
+        .ilkbs-inst-header .inst-name {
+            font-size: 14px;
+            font-weight: 700;
+            margin-top: 2px;
+            text-transform: uppercase;
+        }
+        .ilkbs-inst-header .exam-main-title {
+            font-size: 16px;
+            font-weight: 700;
+            margin-top: 8px;
+            text-transform: uppercase;
+        }
+        .ilkbs-inst-header .exam-sub-title {
+            font-size: 13px;
+            font-style: italic;
+            font-weight: 700;
+        }
+
+        /* Jadual Rasmi Muka Hadapan & Muka Akhir ILKBS */
+        .ilkbs-box-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 6px;
+        }
+        .ilkbs-box-table td, .ilkbs-box-table th {
+            border: 1.2px solid #000 !important;
+            padding: 7px 9px !important;
+            color: #000 !important;
+            background: #fff !important;
+            vertical-align: middle;
+            font-size: 11.5px;
+        }
+        .lbl-bm { font-weight: 700; display: block; text-transform: uppercase; }
+        .lbl-en { font-style: italic; font-weight: 400; font-size: 10.5px; display: block; text-transform: uppercase; }
+        .val-strong { font-weight: 700; font-size: 12.5px; text-transform: uppercase; }
+
+        /* Bulatan pada yang bertanda (*) */
+        .opt-circle {
+            display: inline-block;
+            padding: 3px 11px;
+            font-weight: 700;
+            text-align: center;
+            border: 2px solid transparent;
+        }
+        .opt-circle.is-circled {
+            border: 2.2px solid #000 !important;
+            border-radius: 999px;
+        }
+        .num-circle {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            line-height: 20px;
+            text-align: center;
+            font-weight: 700;
+            margin: 0 3px;
+            border: 2px solid transparent;
+        }
+        .num-circle.is-circled {
+            border: 2.2px solid #000 !important;
+            border-radius: 50%;
+        }
+
+        .ilkbs-footnote {
+            font-size: 11px;
+            font-style: italic;
+            margin-top: 4px;
+            margin-bottom: 10px;
+        }
+        .ilkbs-doc-footer {
+            margin-top: 14px;
+            text-align: right;
+            font-size: 10.5px;
+            line-height: 1.3;
+            color: #111;
+        }
+
+        /* Lampiran Jawapan Digital Calon */
+        .ans-section-block { margin-bottom: 10px; }
+        .ans-section-title { font-weight: 700; font-size: 12px; margin-bottom: 5px; padding: 5px 8px; background: #f3f4f6; border: 1px solid #000; }
+        .ans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 5px; }
+        .ans-card { padding: 4px 7px; border-radius: 3px; font-size: 11.5px; border: 1px solid #666; }
         .ans-correct { background: #dafbe1; border-color: #1a7f37; }
         .ans-wrong { background: #ffebe9; border-color: #cf222e; }
+
+        .ps-profile-bar {
+            background: var(--gh-bg-subtle);
+            border: 1px solid var(--gh-border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            margin-bottom: 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12.5px;
+        }
 
         .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
         .inline-form { display: flex; gap: 8px; margin-bottom: 12px; }
         .inline-form input { flex: 1; padding: 5px 10px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 13px; }
 
         @media print {
+            @page { size: A4 portrait; margin: 12mm; }
             body * { visibility: hidden; }
             #paper-modal, #paper-modal * { visibility: visible; }
             .no-print { display: none !important; }
             #paper-modal { position: absolute; inset: 0; background: #fff; padding: 0; display: block; }
             #paper-modal .modal-box { max-width: 100%; max-height: none; overflow: visible; border: none; padding: 0; box-shadow: none; }
-            .circle-choice.circled { border: 2px solid #000 !important; }
+            .ilkbs-page { border-bottom: none; margin-bottom: 0; padding: 0; page-break-after: always; break-after: page; }
+            .ilkbs-page:last-child { page-break-after: auto; break-after: auto; }
+            .opt-circle.is-circled, .num-circle.is-circled {
+                border: 2.2px solid #000 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
         }
     </style>
 </head>
@@ -262,7 +393,9 @@
                     <span id="role-badge" class="gh-pill">Pengajar</span>
                 </div>
                 <div class="gh-user-bar">
+                    <span id="lecturer-display-name" style="font-weight: 600; color: var(--gh-text);"></span>
                     <span id="lecturer-email"></span>
+                    <button id="btn-edit-ps-name" class="btn btn-sm btn-outline" type="button" title="Tetapkan Nama Penuh Rasmi Pengajar Subjek (PS)">Nama PS</button>
                     <button id="btn-logout" class="btn btn-danger-outline" type="button">Log Keluar</button>
                 </div>
             </div>
@@ -517,7 +650,7 @@
                             <p class="desc">Pengguna perlu log masuk Google sekurang-kurangnya sekali supaya e-mel mereka muncul di bawah.</p>
                             <div class="table-wrap">
                                 <table>
-                                    <thead><tr><th>E-mel Google</th><th style="width: 180px;">Peranan</th></tr></thead>
+                                    <thead><tr><th>E-mel Google</th><th>Nama Penuh (PS)</th><th style="width: 160px;">Peranan</th></tr></thead>
                                     <tbody id="admin-users-tbody"></tbody>
                                 </table>
                             </div>
@@ -575,7 +708,7 @@
                 </div>
 
                 <div class="grid-3">
-                    <div class="form-group" style="grid-column: span 1;">
+                    <div class="form-group">
                         <label for="exam-module-title">No. & Tajuk Modul</label>
                         <input type="text" id="exam-module-title" placeholder="cth: M02 INTRODUCTION TO MICROSOFT OFFICE">
                     </div>
@@ -587,6 +720,11 @@
                         <label for="exam-pass-mark">Markah Lulus Minimum (%)</label>
                         <input type="number" id="exam-pass-mark" min="1" max="100" value="50" required>
                     </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="exam-sub-modules">Nombor & Nama Sub Modul (Satu baris setiap sub-modul — untuk Muka Hadapan Slip Rasmi)</label>
+                    <textarea id="exam-sub-modules" rows="3" placeholder="cth:&#10;2.1 MICROSOFT WORD&#10;2.2 MICROSOFT POWER POINT&#10;2.3 MICROSOFT EXCEL"></textarea>
                 </div>
 
                 <div class="form-group">
@@ -693,11 +831,20 @@
     <!-- MODAL SLIP RASMI KERTAS JAWAPAN & PENGESAHAN PS / PVS -->
     <div id="paper-modal" class="modal-backdrop hidden">
         <div class="modal-box">
-            <div class="no-print" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--gh-border);">
-                <h3 style="font-size: 15px; margin: 0;">Rekod Bukti Penilaian & Pengesahan PS / PVS</h3>
+            <div class="no-print" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--gh-border);">
+                <h3 style="font-size: 15px; margin: 0;">Slip Rasmi Format ILKBS (Version 3.1)</h3>
                 <div style="display: flex; gap: 8px;">
                     <button id="btn-print-paper" class="btn btn-primary" type="button">Cetak / Simpan PDF Rasmi</button>
                     <button id="btn-close-modal" class="btn btn-outline" type="button">Tutup</button>
+                </div>
+            </div>
+
+            <!-- Bar Kemas Kini Pantas Nama Pengajar Subjek (PS) (Tidak dicetak) -->
+            <div class="ps-profile-bar no-print">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1;">
+                    <strong>Nama Pengajar Subjek (PS) pada Slip:</strong>
+                    <input type="text" id="slip-ps-name-input" placeholder="Taip Nama Penuh Pengajar Subjek..." style="flex: 1; min-width: 220px; padding: 4px 8px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 12.5px;">
+                    <button id="btn-save-ps-name-inline" class="btn btn-sm btn-outline" type="button">Simpan Nama PS</button>
                 </div>
             </div>
 
@@ -706,6 +853,6 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/lecturer.js?v=7"></script>
+    <script src="js/lecturer.js?v=8"></script>
 </body>
 </html>
