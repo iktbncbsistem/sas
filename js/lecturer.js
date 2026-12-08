@@ -57,6 +57,64 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
+// Fungsi bersama untuk baca & simpan fail Excel pelajar ke kumpulan tertentu
+async function importStudentsFromFile(file, group) {
+    try {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(new Uint8Array(buffer), { type: 'array' });
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+        const headerRowIndex = rawRows.findIndex((row) =>
+            row.some((cell) => ['no. kad pengenalan', 'ic_number'].includes(String(cell).trim().toLowerCase()))
+        );
+        if (headerRowIndex === -1) {
+            return { ok: false, message: 'Tajuk lajur "No. Kad Pengenalan" tidak ditemui dalam fail Excel.' };
+        }
+
+        const rows = XLSX.utils.sheet_to_json(firstSheet, { range: headerRowIndex, defval: '' });
+        const uniqueMap = new Map();
+        rows.forEach((r) => {
+            let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
+            if (ic.length === 11) ic = '0' + ic;
+            const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
+            const courseName = String(r['Nama Kursus'] || r.course_name || group.course_name || '').trim();
+
+            if (ic.length === 12 && fullName && courseName) {
+                uniqueMap.set(ic, {
+                    ic_number: ic,
+                    full_name: fullName,
+                    intake_session: String(r['Sesi Pengambilan'] || r.intake_session || group.session || '-').trim(),
+                    course_code: String(r['Kod Kursus'] || r.course_code || group.code || '-').trim(),
+                    course_name: courseName,
+                    gender: String(r['Jantina'] || r.gender || '-').trim(),
+                    race: String(r['Bangsa'] || r.race || '-').trim(),
+                    source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
+                    semester: group.current_semester || 'Sem 1',
+                    status: 'Aktif',
+                    group_id: group.id
+                });
+            }
+        });
+
+        const formatted = Array.from(uniqueMap.values());
+        if (!formatted.length) {
+            return { ok: false, message: 'Tiada rekod pelajar sah ditemui dalam fail Excel.' };
+        }
+
+        const { error } = await supabaseClient
+            .from('students_master')
+            .upsert(formatted, { onConflict: 'ic_number' });
+
+        if (error) {
+            return { ok: false, message: error.message };
+        }
+        return { ok: true, count: formatted.length };
+    } catch (err) {
+        return { ok: false, message: 'Gagal membaca fail Excel/CSV.' };
+    }
+}
+
 // Sidebar Collapse
 btnToggleClose.addEventListener('click', () => {
     sidebarGroups.classList.add('collapsed');
@@ -114,7 +172,7 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 // ============================================================================
-// 1. DATA INDUK & MODAL CIPTA KUMPULAN
+// 1. DATA INDUK & MODAL CIPTA KUMPULAN (SEKALI JALAN DENGAN EXCEL)
 // ============================================================================
 async function loadMasterData() {
     const [sessRes, courseRes] = await Promise.all([
@@ -153,25 +211,51 @@ document.getElementById('create-group-form').addEventListener('submit', async (e
     const semVal = document.getElementById('group-sem-select').value || 'Sem 1';
     const selectedOpt = groupCourseSelect.options[groupCourseSelect.selectedIndex];
     const courseName = selectedOpt?.dataset?.name || '';
+    const excelFile = document.getElementById('group-excel-file').files[0];
 
     if (!sessionVal || !courseCode) return;
 
-    const { data: { session: authSess } } = await supabaseClient.auth.getSession();
-    const { data, error } = await supabaseClient
-        .from('groups')
-        .insert({
-            code: courseCode, session: sessionVal, course_name: courseName,
-            current_semester: semVal, status: 'active', created_by: authSess.user.id
-        })
-        .select().single();
+    const btnSubmit = document.getElementById('btn-submit-group');
+    btnSubmit.disabled = true;
+    btnSubmit.textContent = excelFile ? 'Mencipta kumpulan & memuat naik...' : 'Menyimpan...';
 
-    if (error) { showAlert('Gagal mencipta kumpulan: ' + error.message); return; }
+    try {
+        const { data: { session: authSess } } = await supabaseClient.auth.getSession();
+        const { data: newGroup, error } = await supabaseClient
+            .from('groups')
+            .insert({
+                code: courseCode, session: sessionVal, course_name: courseName,
+                current_semester: semVal, status: 'active', created_by: authSess.user.id
+            })
+            .select().single();
 
-    groupModal.classList.add('hidden');
-    document.getElementById('create-group-form').reset();
-    showAlert('Kumpulan berjaya dicipta!', 'success');
-    activeGroupId = data.id;
-    await loadGroups();
+        if (error) {
+            showAlert('Gagal mencipta kumpulan (mungkin sudah wujud): ' + error.message);
+            return;
+        }
+
+        let alertMsg = `Kumpulan ${newGroup.code} • ${newGroup.session} berjaya dicipta!`;
+        let alertType = 'success';
+
+        if (excelFile) {
+            const res = await importStudentsFromFile(excelFile, newGroup);
+            if (res.ok) {
+                alertMsg = `Kumpulan ${newGroup.code} • ${newGroup.session} dicipta bersama ${res.count} rekod pelajar!`;
+            } else {
+                alertMsg = `Kumpulan berjaya dicipta, tetapi muat naik Excel gagal: ${res.message}`;
+                alertType = 'error';
+            }
+        }
+
+        groupModal.classList.add('hidden');
+        document.getElementById('create-group-form').reset();
+        showAlert(alertMsg, alertType);
+        activeGroupId = newGroup.id;
+        await loadGroups();
+    } finally {
+        btnSubmit.disabled = false;
+        btnSubmit.textContent = 'Cipta Kumpulan';
+    }
 });
 
 // ============================================================================
@@ -254,7 +338,6 @@ async function selectGroup(groupId) {
         activeGroupDesc.textContent = `(${group.course_name})`;
         groupActionsBar.classList.remove('hidden');
 
-        // Kemas kini label butang Naik Semester & Arkib
         const nextIdx = SEMESTERS.indexOf(sem) + 1;
         if (nextIdx > 0 && nextIdx < SEMESTERS.length && !isArch) {
             btnPromoteSem.textContent = `Naik ke ${SEMESTERS[nextIdx]} ↑`;
@@ -269,7 +352,6 @@ async function selectGroup(groupId) {
     await loadExams();
 }
 
-// Butang Naik Semester (Kemas kini Kumpulan & Semua Pelajar Aktif)
 btnPromoteSem.addEventListener('click', async () => {
     const group = groups.find((g) => g.id === activeGroupId);
     if (!group) return;
@@ -294,7 +376,6 @@ btnPromoteSem.addEventListener('click', async () => {
     await loadGroups();
 });
 
-// Butang Arkib / Tamat Latihan
 btnArchiveGroup.addEventListener('click', async () => {
     const group = groups.find((g) => g.id === activeGroupId);
     if (!group) return;
@@ -322,8 +403,40 @@ btnArchiveGroup.addEventListener('click', async () => {
 });
 
 // ============================================================================
-// 3. SENARAI PELAJAR (TAMBAH MANUAL, STATUS INDIVIDU, FILTER, PAGINATION)
+// 3. SENARAI PELAJAR (IMPORT EXCEL, TAMBAH MANUAL, STATUS, FILTER, PAGINATION)
 // ============================================================================
+const btnImportTrigger = document.getElementById('btn-import-excel-trigger');
+const hiddenExcelInput = document.getElementById('excel-file');
+
+btnImportTrigger.addEventListener('click', () => {
+    if (!activeGroupId) { showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.'); return; }
+    hiddenExcelInput.click();
+});
+
+hiddenExcelInput.addEventListener('change', async () => {
+    const file = hiddenExcelInput.files[0];
+    if (!file || !activeGroupId) return;
+
+    const group = groups.find((g) => g.id === activeGroupId);
+    if (!group) return;
+
+    btnImportTrigger.disabled = true;
+    btnImportTrigger.textContent = 'Memuat naik...';
+
+    const res = await importStudentsFromFile(file, group);
+    hiddenExcelInput.value = '';
+    btnImportTrigger.disabled = false;
+    btnImportTrigger.textContent = 'Import Excel';
+
+    if (!res.ok) {
+        showAlert('Ralat import Excel: ' + res.message);
+        return;
+    }
+
+    showAlert(`Berjaya memuat naik ${res.count} rekod pelajar ke kumpulan ${group.code} • ${group.session}.`, 'success');
+    await loadStudents();
+});
+
 document.getElementById('btn-add-student').addEventListener('click', () => {
     if (!activeGroupId) { showAlert('Sila pilih kumpulan terlebih dahulu.'); return; }
     studentModal.classList.remove('hidden');
@@ -465,7 +578,6 @@ function renderStudentsTable() {
     pageData.forEach((s) => {
         const tr = document.createElement('tr');
 
-        // Checkbox
         const tdCb = document.createElement('td');
         tdCb.className = 'cb-col';
         const cb = document.createElement('input');
@@ -490,7 +602,6 @@ function renderStudentsTable() {
             tr.appendChild(td);
         });
 
-        // Lajur Status Latihan (Dropdown Inline)
         const tdTrain = document.createElement('td');
         const stVal = s.status || 'Aktif';
         const sel = document.createElement('select');
@@ -511,7 +622,6 @@ function renderStudentsTable() {
         tdTrain.appendChild(sel);
         tr.appendChild(tdTrain);
 
-        // Lajur Status Google
         const tdGoogle = document.createElement('td');
         tdGoogle.textContent = s.user_id ? 'Diikat' : 'Belum';
         tdGoogle.style.fontWeight = '600';
@@ -575,66 +685,6 @@ document.getElementById('select-page-size').addEventListener('change', (e) => {
     pageSize = parseInt(e.target.value, 10) || 50;
     currentPage = 1;
     renderStudentsTable();
-});
-
-document.getElementById('btn-upload-students').addEventListener('click', async () => {
-    if (!activeGroupId) { showAlert('Sila pilih atau cipta kumpulan terlebih dahulu.'); return; }
-    const group = groups.find((g) => g.id === activeGroupId);
-    const fileInput = document.getElementById('excel-file');
-    const file = fileInput.files[0];
-    if (!file) { showAlert('Sila pilih fail .xlsx atau .csv terlebih dahulu.'); return; }
-
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-        try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
-            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-
-            const headerRowIndex = rawRows.findIndex((row) =>
-                row.some((cell) => ['no. kad pengenalan', 'ic_number'].includes(String(cell).trim().toLowerCase()))
-            );
-            if (headerRowIndex === -1) { showAlert('Tajuk lajur "No. Kad Pengenalan" tidak ditemui.'); return; }
-
-            const rows = XLSX.utils.sheet_to_json(firstSheet, { range: headerRowIndex, defval: '' });
-            const uniqueMap = new Map();
-            rows.forEach((r) => {
-                let ic = String(r['No. Kad Pengenalan'] || r.ic_number || '').replace(/[^0-9]/g, '').trim();
-                if (ic.length === 11) ic = '0' + ic;
-                const fullName = String(r['Nama Pelajar'] || r.full_name || '').trim();
-                const courseName = String(r['Nama Kursus'] || r.course_name || group?.course_name || '').trim();
-
-                if (ic.length === 12 && fullName && courseName) {
-                    uniqueMap.set(ic, {
-                        ic_number: ic, full_name: fullName,
-                        intake_session: String(r['Sesi Pengambilan'] || r.intake_session || group?.session || '-').trim(),
-                        course_code: String(r['Kod Kursus'] || r.course_code || group?.code || '-').trim(),
-                        course_name: courseName,
-                        gender: String(r['Jantina'] || r.gender || '-').trim(),
-                        race: String(r['Bangsa'] || r.race || '-').trim(),
-                        source_updated_at: String(r['No. Matrik'] || r['Tarikh Dikemaskini'] || r.source_updated_at || '-').trim(),
-                        semester: group?.current_semester || 'Sem 1',
-                        status: 'Aktif',
-                        group_id: activeGroupId
-                    });
-                }
-            });
-
-            const formatted = Array.from(uniqueMap.values());
-            if (!formatted.length) { showAlert('Tiada rekod sah ditemui.'); return; }
-
-            const { error } = await supabaseClient.from('students_master').upsert(formatted, { onConflict: 'ic_number' });
-            if (error) { showAlert('Ralat menyimpan senarai pelajar: ' + error.message); return; }
-
-            fileInput.value = '';
-            showAlert(`Berjaya memuat naik ${formatted.length} rekod pelajar ke kumpulan ini.`, 'success');
-            await loadStudents();
-        } catch (err) {
-            showAlert('Gagal membaca fail Excel.');
-        }
-    };
-    reader.readAsArrayBuffer(file);
 });
 
 // ============================================================================
