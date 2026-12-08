@@ -75,12 +75,18 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
 });
 
 // ============================================================================
-// 1. SENARAI PELAJAR (EXCEL / CSV)
+// 1. SENARAI PELAJAR (FILTER, PAGINATION & CHECKBOX)
 // ============================================================================
-document.getElementById('btn-toggle-pii').addEventListener('click', async () => {
+let allStudents = [];
+let filteredStudents = [];
+let currentPage = 1;
+let pageSize = 50;
+const selectedIcs = new Set();
+
+document.getElementById('btn-toggle-pii').addEventListener('click', () => {
     showFullPii = !showFullPii;
     document.getElementById('btn-toggle-pii').textContent = showFullPii ? 'Sembunyi No. KP' : 'Papar No. KP Penuh';
-    await loadStudents();
+    renderStudentsTable();
 });
 
 async function loadStudents() {
@@ -91,23 +97,117 @@ async function loadStudents() {
         .order('intake_session', { ascending: false });
 
     if (error) {
-        tbody.innerHTML = '<tr><td colspan="9">Gagal memuatkan senarai pelajar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10">Gagal memuatkan senarai pelajar.</td></tr>';
         return;
     }
+
+    allStudents = data || [];
+    selectedIcs.clear();
+    populateFilterDropdowns();
+    applyStudentFilters(true);
+}
+
+function populateFilterDropdowns() {
+    const genders = [...new Set(allStudents.map((s) => s.gender).filter((v) => v && v !== '-'))].sort();
+    const races = [...new Set(allStudents.map((s) => s.race).filter((v) => v && v !== '-'))].sort();
+
+    const gSel = document.getElementById('f-gender');
+    const rSel = document.getElementById('f-race');
+    gSel.innerHTML = '<option value="">Semua</option>';
+    rSel.innerHTML = '<option value="">Semua</option>';
+
+    genders.forEach((g) => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g;
+        gSel.appendChild(opt);
+    });
+
+    races.forEach((r) => {
+        const opt = document.createElement('option');
+        opt.value = r;
+        opt.textContent = r;
+        rSel.appendChild(opt);
+    });
+}
+
+function applyStudentFilters(resetPage = true) {
+    const fSession = document.getElementById('f-session').value.trim().toLowerCase();
+    const fCode = document.getElementById('f-code').value.trim().toLowerCase();
+    const fCourse = document.getElementById('f-course').value.trim().toLowerCase();
+    const fIc = document.getElementById('f-ic').value.trim().toLowerCase();
+    const fName = document.getElementById('f-name').value.trim().toLowerCase();
+    const fGender = document.getElementById('f-gender').value;
+    const fRace = document.getElementById('f-race').value;
+    const fMatric = document.getElementById('f-matric').value.trim().toLowerCase();
+    const fStatus = document.getElementById('f-status').value;
+
+    filteredStudents = allStudents.filter((s) => {
+        if (fSession && !(s.intake_session || '').toLowerCase().includes(fSession)) return false;
+        if (fCode && !(s.course_code || '').toLowerCase().includes(fCode)) return false;
+        if (fCourse && !(s.course_name || '').toLowerCase().includes(fCourse)) return false;
+        if (fIc && !(s.ic_number || '').toLowerCase().includes(fIc)) return false;
+        if (fName && !(s.full_name || '').toLowerCase().includes(fName)) return false;
+        if (fGender && s.gender !== fGender) return false;
+        if (fRace && s.race !== fRace) return false;
+        if (fMatric && !(s.source_updated_at || '').toLowerCase().includes(fMatric)) return false;
+        if (fStatus === 'bound' && !s.user_id) return false;
+        if (fStatus === 'unbound' && s.user_id) return false;
+        return true;
+    });
+
+    if (resetPage) currentPage = 1;
+    renderStudentsTable();
+}
+
+function renderStudentsTable() {
+    const tbody = document.getElementById('students-tbody');
+    const totalRecords = filteredStudents.length;
+    const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    document.getElementById('total-records').textContent = totalRecords;
+    document.getElementById('total-pages').textContent = totalPages;
+    document.getElementById('input-page-num').value = currentPage;
+    document.getElementById('input-page-num').max = totalPages;
+
+    document.getElementById('btn-first-page').disabled = currentPage <= 1;
+    document.getElementById('btn-prev-page').disabled = currentPage <= 1;
+    document.getElementById('btn-next-page').disabled = currentPage >= totalPages;
+    document.getElementById('btn-last-page').disabled = currentPage >= totalPages;
+
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageData = filteredStudents.slice(startIdx, startIdx + pageSize);
 
     tbody.innerHTML = '';
-    if (!data || data.length === 0) {
+    if (!pageData.length) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = 9;
-        td.textContent = 'Belum ada senarai pelajar dimuat naik.';
+        td.colSpan = 10;
+        td.textContent = allStudents.length ? 'Tiada rekod sepadan dengan tapisan.' : 'Belum ada senarai pelajar dimuat naik.';
         tr.appendChild(td);
         tbody.appendChild(tr);
+        updateSelectionUI(pageData);
         return;
     }
 
-    data.forEach((s) => {
+    pageData.forEach((s) => {
         const tr = document.createElement('tr');
+
+        // Lajur Checkbox
+        const tdCb = document.createElement('td');
+        tdCb.className = 'cb-col';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = selectedIcs.has(s.ic_number);
+        cb.addEventListener('change', () => {
+            if (cb.checked) selectedIcs.add(s.ic_number);
+            else selectedIcs.delete(s.ic_number);
+            updateSelectionUI(pageData);
+        });
+        tdCb.appendChild(cb);
+        tr.appendChild(tdCb);
+
         const cells = [
             s.intake_session || '-',
             s.course_code || '-',
@@ -130,8 +230,77 @@ async function loadStudents() {
         });
         tbody.appendChild(tr);
     });
+
+    updateSelectionUI(pageData);
 }
 
+function updateSelectionUI(pageData) {
+    const btnDel = document.getElementById('btn-delete-selected');
+    document.getElementById('selected-count').textContent = selectedIcs.size;
+    if (selectedIcs.size > 0) btnDel.classList.remove('hidden');
+    else btnDel.classList.add('hidden');
+
+    const cbAll = document.getElementById('cb-select-all');
+    cbAll.checked = pageData.length > 0 && pageData.every((s) => selectedIcs.has(s.ic_number));
+}
+
+// Event Listener: Pilih Semua (halaman semasa)
+document.getElementById('cb-select-all').addEventListener('change', (e) => {
+    const startIdx = (currentPage - 1) * pageSize;
+    const pageData = filteredStudents.slice(startIdx, startIdx + pageSize);
+    pageData.forEach((s) => {
+        if (e.target.checked) selectedIcs.add(s.ic_number);
+        else selectedIcs.delete(s.ic_number);
+    });
+    renderStudentsTable();
+});
+
+// Event Listener: Padam Rekod Dipilih
+document.getElementById('btn-delete-selected').addEventListener('click', async () => {
+    if (!selectedIcs.size) return;
+    if (!window.confirm(`Padam ${selectedIcs.size} rekod pelajar yang dipilih daripada sistem?`)) return;
+
+    const { error } = await supabaseClient
+        .from('students_master')
+        .delete()
+        .in('ic_number', Array.from(selectedIcs));
+
+    if (error) {
+        showAlert('Gagal memadam rekod: ' + error.message);
+        return;
+    }
+
+    showAlert(`Berjaya memadam ${selectedIcs.size} rekod pelajar.`, 'success');
+    await loadStudents();
+});
+
+// Event Listener: Penapis Lajur
+['f-session', 'f-code', 'f-course', 'f-ic', 'f-name', 'f-matric'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', () => applyStudentFilters(true));
+});
+['f-gender', 'f-race', 'f-status'].forEach((id) => {
+    document.getElementById(id).addEventListener('change', () => applyStudentFilters(true));
+});
+
+// Event Listener: Pagination
+document.getElementById('btn-first-page').addEventListener('click', () => { currentPage = 1; renderStudentsTable(); });
+document.getElementById('btn-prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderStudentsTable(); } });
+document.getElementById('btn-next-page').addEventListener('click', () => { currentPage++; renderStudentsTable(); });
+document.getElementById('btn-last-page').addEventListener('click', () => {
+    currentPage = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+    renderStudentsTable();
+});
+document.getElementById('input-page-num').addEventListener('change', (e) => {
+    const val = parseInt(e.target.value, 10);
+    const maxP = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+    currentPage = isNaN(val) ? 1 : Math.max(1, Math.min(maxP, val));
+    renderStudentsTable();
+});
+document.getElementById('select-page-size').addEventListener('change', (e) => {
+    pageSize = parseInt(e.target.value, 10) || 50;
+    currentPage = 1;
+    renderStudentsTable();
+});
 document.getElementById('btn-upload-students').addEventListener('click', async () => {
     const fileInput = document.getElementById('excel-file');
     const file = fileInput.files[0];
