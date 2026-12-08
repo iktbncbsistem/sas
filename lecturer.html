@@ -49,231 +49,83 @@
             gap: 12px;
         }
 
-        .gh-brand {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 15px;
-        }
-
-        .gh-brand svg { color: var(--gh-muted); }
-        .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
+        .gh-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+        .gh-brand svg, .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
         .gh-brand .repo { font-weight: 600; color: var(--gh-text); }
 
         .gh-pill {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--gh-muted);
-            border: 1px solid var(--gh-border);
-            border-radius: 999px;
-            padding: 1px 8px;
-            background: #fff;
+            font-size: 12px; font-weight: 500; color: var(--gh-muted);
+            border: 1px solid var(--gh-border); border-radius: 999px;
+            padding: 1px 8px; background: #fff;
         }
+        .gh-pill.admin-pill { color: #8250df; border-color: #d8b9ff; background: #fbefff; }
 
-        .gh-user-bar {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 13px;
-            color: var(--gh-muted);
-        }
+        .gh-user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--gh-muted); }
 
-        /* Layout 2 Kolum: Sidebar & Main Content */
-        .app-layout {
-            display: flex;
-            min-height: calc(100vh - 58px);
-            position: relative;
-        }
+        /* Layout 2 Kolum */
+        .app-layout { display: flex; min-height: calc(100vh - 58px); position: relative; }
 
-        /* Toggle Button Tersembunyi (Mini floating button apabila sidebar ditutup) */
         .sidebar-toggle-mini {
-            position: absolute;
-            left: 8px;
-            top: 14px;
-            z-index: 40;
-            display: none;
-            background: #fff;
-            border: 1px solid var(--gh-border);
-            border-radius: 6px;
-            padding: 4px 8px;
-            cursor: pointer;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            position: absolute; left: 8px; top: 14px; z-index: 40; display: none;
+            background: #fff; border: 1px solid var(--gh-border); border-radius: 6px;
+            padding: 4px 8px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
         }
 
-        /* Sidebar Kumpulan */
         .gh-sidebar {
-            width: var(--sidebar-width);
-            background: var(--gh-bg-subtle);
-            border-right: 1px solid var(--gh-border);
-            flex-shrink: 0;
-            display: flex;
-            flex-direction: column;
-            transition: transform 0.2s, width 0.2s, padding 0.2s;
-            overflow: hidden;
+            width: var(--sidebar-width); background: var(--gh-bg-subtle);
+            border-right: 1px solid var(--gh-border); flex-shrink: 0;
+            display: flex; flex-direction: column; transition: width 0.2s, padding 0.2s; overflow: hidden;
         }
-
-        .gh-sidebar.collapsed {
-            width: 0;
-            padding: 0;
-            border-right: none;
-        }
+        .gh-sidebar.collapsed { width: 0; padding: 0; border-right: none; }
 
         .sidebar-header {
-            padding: 14px 16px;
-            border-bottom: 1px solid var(--gh-border);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
+            padding: 14px 16px; border-bottom: 1px solid var(--gh-border);
+            display: flex; align-items: center; justify-content: space-between;
         }
+        .sidebar-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+        .sidebar-close-btn { background: transparent; border: none; cursor: pointer; color: var(--gh-muted); border-radius: 4px; padding: 2px 6px; }
+        .sidebar-close-btn:hover { background: rgba(208, 215, 222, 0.4); color: var(--gh-text); }
+        .sidebar-body { flex: 1; overflow-y: auto; padding: 12px; }
+        .btn-new-group { width: 100% !important; margin-bottom: 12px; }
 
-        .sidebar-title {
-            font-size: 13px;
-            font-weight: 600;
-            color: var(--gh-text);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .sidebar-close-btn {
-            background: transparent;
-            border: none;
-            cursor: pointer;
-            color: var(--gh-muted);
-            border-radius: 4px;
-            padding: 2px 4px;
-        }
-
-        .sidebar-close-btn:hover {
-            background: rgba(208, 215, 222, 0.4);
-            color: var(--gh-text);
-        }
-
-        .sidebar-body {
-            flex: 1;
-            overflow-y: auto;
-            padding: 12px;
-        }
-
-        .btn-new-group {
-            width: 100% !important;
-            margin-bottom: 12px;
-        }
-
-        .group-list {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
+        .group-list { display: flex; flex-direction: column; gap: 4px; }
         .group-item {
-            display: flex;
-            flex-direction: column;
-            padding: 8px 12px;
-            border-radius: 6px;
-            border: 1px solid transparent;
-            cursor: pointer;
-            font-size: 13px;
-            text-align: left;
-            background: transparent;
-            width: 100%;
+            display: flex; flex-direction: column; padding: 8px 12px; border-radius: 6px;
+            border: 1px solid transparent; cursor: pointer; font-size: 13px;
+            text-align: left; background: transparent; width: 100%;
         }
+        .group-item:hover { background: rgba(208, 215, 222, 0.3); }
+        .group-item.active { background: #fff; border-color: var(--gh-border); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); }
+        .group-code { font-weight: 600; color: var(--gh-text); }
+        .group-name { font-size: 11px; color: var(--gh-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 
-        .group-item:hover {
-            background: rgba(208, 215, 222, 0.3);
-        }
+        .gh-main { flex: 1; min-width: 0; padding: 16px 20px 48px; background: #fff; }
 
-        .group-item.active {
-            background: #fff;
-            border-color: var(--gh-border);
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        }
-
-        .group-code {
-            font-weight: 600;
-            color: var(--gh-text);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .group-name {
-            font-size: 11px;
-            color: var(--gh-muted);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            margin-top: 2px;
-        }
-
-        /* Main Content */
-        .gh-main {
-            flex: 1;
-            min-width: 0;
-            padding: 16px 20px 48px;
-            background: #fff;
-            transition: padding-left 0.2s;
-        }
-
-        /* Tab Navigasi Garis Bawah */
-        .gh-nav {
-            display: flex;
-            gap: 8px;
-            border-bottom: 1px solid var(--gh-border);
-            margin-bottom: 20px;
-            overflow-x: auto;
-        }
-
+        /* Tab Navigasi */
+        .gh-nav { display: flex; gap: 8px; border-bottom: 1px solid var(--gh-border); margin-bottom: 20px; overflow-x: auto; }
         .tab-btn {
-            background: transparent;
-            border: none;
-            border-bottom: 2px solid transparent;
-            padding: 8px 12px 10px;
-            font-size: 13.5px;
-            font-weight: 500;
-            color: var(--gh-text);
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            white-space: nowrap;
-            border-radius: 6px 6px 0 0;
+            background: transparent; border: none; border-bottom: 2px solid transparent;
+            padding: 8px 12px 10px; font-size: 13.5px; font-weight: 500; color: var(--gh-text);
+            cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; border-radius: 6px 6px 0 0;
         }
-
         .tab-btn:hover { background: rgba(208, 215, 222, 0.32); }
         .tab-btn.active { font-weight: 600; border-bottom-color: var(--gh-tab-active); }
 
         /* Panel Box */
-        .panel {
-            background: var(--gh-bg);
-            border: 1px solid var(--gh-border);
-            border-radius: 6px;
-            overflow: hidden;
-            margin-bottom: 20px;
-        }
-
+        .panel { background: var(--gh-bg); border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; margin-bottom: 20px; }
         .panel-header {
-            background: var(--gh-bg-subtle);
-            border-bottom: 1px solid var(--gh-border);
-            padding: 12px 16px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
+            background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border);
+            padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
         }
-
-        .panel-header h2 { font-size: 14px; font-weight: 600; margin: 0; }
+        .panel-header h2, .panel-header h3 { font-size: 14px; font-weight: 600; margin: 0; }
         .panel-body { padding: 16px; }
         .desc { color: var(--gh-muted); font-size: 13px; margin-bottom: 14px; }
         .desc code { background: var(--gh-bg-subtle); border: 1px solid var(--gh-border-muted); padding: 1px 5px; border-radius: 4px; font-size: 12px; }
 
         /* Buttons */
         .btn {
-            width: auto;
-            white-space: nowrap;
-            padding: 5px 12px; font-size: 13px; font-weight: 500; border-radius: 6px; line-height: 20px;
-            display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+            width: auto; white-space: nowrap; padding: 5px 12px; font-size: 13px; font-weight: 500;
+            border-radius: 6px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
         }
         .btn-primary { background: var(--gh-green); color: #fff; border: 1px solid rgba(31, 35, 40, 0.15); }
         .btn-primary:hover:not(:disabled) { background: var(--gh-green-hover); }
@@ -282,30 +134,18 @@
         .btn-danger-outline { background: var(--gh-bg-subtle); color: var(--gh-danger); border: 1px solid var(--gh-border); }
         .btn-danger-outline:hover:not(:disabled) { background: var(--gh-danger); color: #fff; border-color: var(--gh-danger); }
 
-        /* Bar Muat Naik Sebaris & Ringkas */
-        .upload-bar {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 8px;
-            max-width: 560px;
-            margin-bottom: 16px;
-        }
+        /* Bar Muat Naik Sebaris */
+        .upload-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 560px; margin-bottom: 16px; }
         .upload-bar input[type="file"] {
-            flex: 1;
-            min-width: 220px;
-            padding: 4px 8px;
-            font-size: 13px;
-            border: 1px solid var(--gh-border);
-            border-radius: 6px;
-            background: var(--gh-bg-subtle);
+            flex: 1; min-width: 220px; padding: 4px 8px; font-size: 13px;
+            border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-bg-subtle);
         }
 
         /* Form */
         .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
         .form-group { margin-bottom: 14px; }
         .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
-        .form-group input, .form-group select { width: 100%; padding: 5px 12px; font-size: 14px; border: 1px solid var(--gh-border); border-radius: 6px; background: #fff; }
+        .form-group input, .form-group select { width: 100%; padding: 6px 12px; font-size: 14px; border: 1px solid var(--gh-border); border-radius: 6px; background: #fff; }
 
         /* Tables & Filters */
         .table-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; margin-bottom: 8px; font-size: 13px; color: var(--gh-muted); }
@@ -318,7 +158,7 @@
 
         .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--gh-border); border-radius: 6px; }
         table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--gh-border-muted); }
+        th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--gh-border-muted); }
         th { background: var(--gh-bg-subtle); font-weight: 600; color: var(--gh-muted); font-size: 12px; }
         .filter-row th { background: #fffef0; padding: 6px 8px; }
         .filter-input, .filter-select { width: 100%; padding: 4px 6px; font-size: 12px; border: 1px solid var(--gh-border); border-radius: 4px; background: #fff; }
@@ -335,10 +175,15 @@
         /* Modal */
         .modal-backdrop { position: fixed; inset: 0; background: rgba(31, 35, 40, 0.5); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
         .modal-box { background: #fff; width: 100%; max-width: 780px; max-height: 88vh; overflow-y: auto; border: 1px solid var(--gh-border); border-radius: 8px; padding: 20px; }
+        .modal-box.modal-sm { max-width: 460px; }
         .ans-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; margin-top: 14px; }
         .ans-card { padding: 6px 10px; border-radius: 6px; font-size: 13px; border: 1px solid var(--gh-border); }
         .ans-correct { background: #dafbe1; border-color: #82e596; }
         .ans-wrong { background: #ffebe9; border-color: #ff8182; }
+
+        .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+        .inline-form { display: flex; gap: 8px; margin-bottom: 12px; }
+        .inline-form input { flex: 1; padding: 5px 10px; border: 1px solid var(--gh-border); border-radius: 6px; font-size: 13px; }
 
         @media print {
             .gh-header, .gh-sidebar, .sidebar-toggle-mini, .no-print { display: none !important; }
@@ -365,7 +210,7 @@
                     <span class="org">iktbncbsistem</span>
                     <span class="slash">/</span>
                     <span class="repo">sas-penilaian</span>
-                    <span class="gh-pill">Pengajar</span>
+                    <span id="role-badge" class="gh-pill">Pengajar</span>
                 </div>
                 <div class="gh-user-bar">
                     <span id="lecturer-email"></span>
@@ -375,7 +220,6 @@
         </header>
 
         <div class="app-layout">
-            <!-- Mini Floating Toggle Button (Apabila Sidebar Ditutup) -->
             <button id="btn-toggle-sidebar-open" class="sidebar-toggle-mini" type="button" title="Papar Kumpulan Saya">
                 Kumpulan Saya &raquo;
             </button>
@@ -389,9 +233,7 @@
                         </svg>
                         Kumpulan Saya
                     </span>
-                    <button id="btn-toggle-sidebar-close" class="sidebar-close-btn" type="button" title="Sembunyikan Sidebar">
-                        &laquo;
-                    </button>
+                    <button id="btn-toggle-sidebar-close" class="sidebar-close-btn" type="button" title="Sembunyikan Sidebar">&laquo;</button>
                 </div>
                 <div class="sidebar-body">
                     <button id="btn-create-group" class="btn btn-outline btn-new-group" type="button">
@@ -403,27 +245,21 @@
                 </div>
             </aside>
 
-            <!-- MAIN CONTENT AREA -->
+            <!-- MAIN CONTENT -->
             <main class="gh-main">
                 <div id="global-alert" class="alert hidden"></div>
 
-                <!-- Breadcrumb Kumpulan Aktif -->
                 <div style="font-size: 13px; margin-bottom: 12px; color: var(--gh-muted);">
-                    Kumpulan: <strong id="active-group-crumb" style="color: var(--gh-text);">Semua Pelajar</strong>
-                    <span id="active-group-desc" style="margin-left: 8px; font-weight: normal;"></span>
+                    Kumpulan: <strong id="active-group-crumb" style="color: var(--gh-text);">-</strong>
+                    <span id="active-group-desc" style="margin-left: 8px;"></span>
                 </div>
 
                 <!-- TAB NAVIGASI -->
                 <nav class="gh-nav">
-                    <button class="tab-btn active" data-tab="tab-students" type="button">
-                        Senarai Pelajar
-                    </button>
-                    <button class="tab-btn" data-tab="tab-exams" type="button">
-                        Kertas Soalan (PDF)
-                    </button>
-                    <button class="tab-btn" data-tab="tab-results" type="button">
-                        Semakan Markah
-                    </button>
+                    <button class="tab-btn active" data-tab="tab-students" type="button">Senarai Pelajar</button>
+                    <button class="tab-btn" data-tab="tab-exams" type="button">Kertas Soalan (PDF)</button>
+                    <button class="tab-btn" data-tab="tab-results" type="button">Semakan Markah</button>
+                    <button id="tab-btn-admin" class="tab-btn hidden" data-tab="tab-admin" type="button">Tetapan Admin</button>
                 </nav>
 
                 <!-- TAB 1: SENARAI PELAJAR -->
@@ -438,18 +274,13 @@
                         </div>
                     </div>
                     <div class="panel-body">
-                        <p class="desc">
-                            Muat naik fail Excel (<code>.xlsx</code> / <code>.csv</code>) terus untuk kumpulan aktif ini.
-                        </p>
+                        <p class="desc">Muat naik fail Excel (<code>.xlsx</code> / <code>.csv</code>) terus untuk kumpulan aktif ini.</p>
 
                         <div class="upload-bar">
                             <input type="file" id="excel-file" accept=".xlsx,.xls,.csv" title="Pilih Fail Excel / CSV">
-                            <button id="btn-upload-students" class="btn btn-primary" type="button">
-                                Muat Naik Excel
-                            </button>
+                            <button id="btn-upload-students" class="btn btn-primary" type="button">Muat Naik Excel</button>
                         </div>
 
-                        <!-- PAGINATION & JUMLAH -->
                         <div class="table-toolbar">
                             <div class="pagination-bar">
                                 <span>Halaman</span>
@@ -460,13 +291,11 @@
                                 <button id="btn-last-page" class="page-btn" type="button">&raquo;</button>
                                 <span>dari <strong id="total-pages">1</strong> [Jumlah <strong id="total-records">0</strong> rekod]</span>
                             </div>
-                            <div>
-                                <select id="select-page-size" class="page-size-select">
-                                    <option value="20">20 / halaman</option>
-                                    <option value="50" selected>50 / halaman</option>
-                                    <option value="100">100 / halaman</option>
-                                </select>
-                            </div>
+                            <select id="select-page-size" class="page-size-select">
+                                <option value="20">20 / halaman</option>
+                                <option value="50" selected>50 / halaman</option>
+                                <option value="100">100 / halaman</option>
+                            </select>
                         </div>
 
                         <div class="table-wrap">
@@ -518,7 +347,6 @@
                     </div>
                     <div class="panel-body">
                         <p class="desc">Fail PDF soalan akan diikat secara khusus ke dalam kumpulan yang sedang aktif.</p>
-
                         <form id="exam-form">
                             <div class="grid-2">
                                 <div class="form-group">
@@ -530,17 +358,14 @@
                                     <input type="number" id="exam-total-q" min="1" max="200" value="10" required>
                                 </div>
                             </div>
-
                             <div class="form-group">
                                 <label for="exam-pdf">Fail Soalan (PDF Sahaja)</label>
                                 <input type="file" id="exam-pdf" accept="application/pdf" required>
                             </div>
-
                             <div class="form-group">
                                 <label>Skema Jawapan (Pilih jawapan betul A / B / C / D)</label>
                                 <div id="answer-scheme-grid" class="scheme-grid"></div>
                             </div>
-
                             <button id="btn-save-exam" class="btn btn-primary" type="submit">Simpan & Aktifkan Penilaian</button>
                         </form>
 
@@ -562,7 +387,7 @@
                     </div>
                 </section>
 
-                <!-- TAB 3: SEMAKAN MARKAH & SKEMA -->
+                <!-- TAB 3: SEMAKAN MARKAH -->
                 <section id="tab-results" class="panel hidden">
                     <div class="panel-header">
                         <h2>Semakan Markah & Kertas Jawapan Pelajar</h2>
@@ -570,11 +395,8 @@
                     <div class="panel-body">
                         <div class="form-group" style="max-width: 400px;">
                             <label for="result-exam-select">Pilih Penilaian</label>
-                            <select id="result-exam-select">
-                                <option value="">-- Pilih Penilaian --</option>
-                            </select>
+                            <select id="result-exam-select"><option value="">-- Pilih Penilaian --</option></select>
                         </div>
-
                         <div class="table-wrap">
                             <table>
                                 <thead>
@@ -593,7 +415,92 @@
                         </div>
                     </div>
                 </section>
+
+                <!-- TAB 4: TETAPAN ADMIN (DATA INDUK & PENGGUNA) -->
+                <section id="tab-admin" class="hidden">
+                    <div class="admin-grid">
+                        <!-- Panel Sesi Pengambilan -->
+                        <div class="panel">
+                            <div class="panel-header"><h3>Sesi Pengambilan (Dropdown)</h3></div>
+                            <div class="panel-body">
+                                <form id="admin-session-form" class="inline-form">
+                                    <input type="text" id="admin-session-input" placeholder="cth: 202607" required>
+                                    <button class="btn btn-primary" type="submit">Tambah</button>
+                                </form>
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Kod Sesi</th><th style="width: 80px;">Tindakan</th></tr></thead>
+                                        <tbody id="admin-sessions-tbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Panel Senarai Kursus -->
+                        <div class="panel">
+                            <div class="panel-header"><h3>Senarai Kursus (Dropdown)</h3></div>
+                            <div class="panel-body">
+                                <form id="admin-course-form" class="inline-form" style="flex-wrap: wrap;">
+                                    <input type="text" id="admin-course-code" placeholder="Kod (cth: SAE 03)" style="max-width: 120px;" required>
+                                    <input type="text" id="admin-course-name" placeholder="Nama Penuh Kursus" required>
+                                    <button class="btn btn-primary" type="submit">Tambah</button>
+                                </form>
+                                <div class="upload-bar" style="margin-bottom: 12px;">
+                                    <input type="file" id="admin-course-excel" accept=".xlsx,.xls,.csv" title="Muat naik Excel Kursus (lajur: Kod Kursus, Nama Kursus)">
+                                    <button id="btn-upload-courses" class="btn btn-outline" type="button">Import Excel Kursus</button>
+                                </div>
+                                <div class="table-wrap" style="max-height: 260px; overflow-y: auto;">
+                                    <table>
+                                        <thead><tr><th>Kod</th><th>Nama Kursus</th><th style="width: 70px;">Padam</th></tr></thead>
+                                        <tbody id="admin-courses-tbody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Urus Peranan Pengguna -->
+                    <div class="panel">
+                        <div class="panel-header"><h3>Urus Peranan Pengguna (Lantik Pengajar / Admin)</h3></div>
+                        <div class="panel-body">
+                            <p class="desc">Pengguna perlu log masuk Google sekurang-kurangnya sekali supaya e-mel mereka muncul di bawah.</p>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead><tr><th>E-mel Google</th><th style="width: 180px;">Peranan</th></tr></thead>
+                                    <tbody id="admin-users-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </main>
+        </div>
+    </div>
+
+    <!-- MODAL CIPTA KUMPULAN (DROPDOWN) -->
+    <div id="group-modal" class="modal-backdrop hidden">
+        <div class="modal-box modal-sm">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                <h3 style="font-size: 15px; margin: 0;">Cipta Kumpulan Baru</h3>
+                <button id="btn-close-group-modal" class="btn btn-outline" type="button">Tutup</button>
+            </div>
+            <form id="create-group-form">
+                <div class="form-group">
+                    <label for="group-session-select">Sesi Pengambilan</label>
+                    <select id="group-session-select" required>
+                        <option value="">-- Pilih Sesi --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="group-course-select">Kod & Nama Kursus</label>
+                    <select id="group-course-select" required>
+                        <option value="">-- Pilih Kursus --</option>
+                    </select>
+                </div>
+                <button id="btn-submit-group" class="btn btn-primary" style="width: 100%;" type="submit">
+                    Cipta Kumpulan
+                </button>
+            </form>
         </div>
     </div>
 
@@ -613,6 +520,6 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/lecturer.js?v=2"></script>
+    <script src="js/lecturer.js?v=3"></script>
 </body>
 </html>
