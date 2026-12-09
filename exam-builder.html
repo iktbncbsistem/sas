@@ -390,7 +390,6 @@
             document.getElementById('exam-form').classList.remove('hidden');
             renderDraftQuestions();
         }
-
        function addBlankQuestion(qType, shouldScroll = true) {
             const defaultPairs = qType === 'MATCHING'
                 ? [
@@ -403,12 +402,14 @@
                 : [];
 
             draftQuestions.push({
-                section_label: qType === 'MCQ' ? 'A' : 'B',
+                section_label: qType === 'MCQ' ? 'A' : (qType === 'ARAHAN' ? 'C' : 'B'),
                 question_type: qType,
-                question_text: qType === 'MATCHING' ? 'Match the following statement with the correct term provided by a straight line.' : '',
+                question_text: qType === 'MATCHING'
+                    ? 'Match the following statement with the correct term provided by a straight line.'
+                    : (qType === 'ARAHAN' ? 'FILL IN THE BLANK\nThis Section contains 5 questions. Fill in the blank with the correct answer chosen from the alternative answers given. Each correct answer carries five (5) marks.' : ''),
                 option_a: '', option_b: '', option_c: '', option_d: '',
                 correct_answer: 'A',
-                marks: qType === 'MCQ' ? 1 : (qType === 'MATCHING' ? 25 : 5),
+                marks: qType === 'ARAHAN' ? 0 : (qType === 'MCQ' ? 1 : (qType === 'MATCHING' ? 25 : 5)),
                 rubric: '',
                 image_url: '',
                 matching_pairs: defaultPairs,
@@ -421,8 +422,8 @@
             }
         }
 
+        document.getElementById('btn-add-q-arahan').addEventListener('click', () => addBlankQuestion('ARAHAN'));
         document.getElementById('btn-add-q-match').addEventListener('click', () => addBlankQuestion('MATCHING'));
-
         document.getElementById('btn-add-q-mcq').addEventListener('click', () => addBlankQuestion('MCQ'));
         document.getElementById('btn-add-q-text').addEventListener('click', () => addBlankQuestion('STRUKTUR_TEKS'));
         document.getElementById('btn-add-q-canvas').addEventListener('click', () => addBlankQuestion('LUKISAN_KANVAS'));
@@ -435,11 +436,12 @@
         });
 
         function updateQuestionsSummary() {
-            const totalM = draftQuestions.reduce((acc, q) => acc + (parseFloat(q.marks) || 1), 0);
-            const mcqCount = draftQuestions.filter((q) => q.question_type === 'MCQ').length;
-            const otherCount = draftQuestions.length - mcqCount;
+            const realQs = draftQuestions.filter((q) => q.question_type !== 'ARAHAN');
+            const totalM = realQs.reduce((acc, q) => acc + (parseFloat(q.marks) || 0), 0);
+            const mcqCount = realQs.filter((q) => q.question_type === 'MCQ').length;
+            const otherCount = realQs.length - mcqCount;
             document.getElementById('questions-live-summary').textContent =
-                `${draftQuestions.length} Soalan (${mcqCount} Objektif, ${otherCount} Subjektif/Lukisan) | Jumlah: ${totalM} Markah (100%)`;
+                `${realQs.length} Soalan (${mcqCount} Objektif, ${otherCount} Subjektif/Padanan) | Jumlah: ${totalM} Markah`;
         }
 
         function renderDraftQuestions() {
