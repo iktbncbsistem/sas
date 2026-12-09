@@ -412,6 +412,43 @@ function renderDigitalQuestions() {
                 });
                 bodyWrap.appendChild(optRow);
             });
+} else if (qType === 'MATCHING') {
+            const leftArr = Array.isArray(q.matching_left) ? q.matching_left : [];
+            const rightArr = Array.isArray(q.matching_right) ? q.matching_right : [];
+            bodyWrap.innerHTML = `
+                <div style="font-size:12px;color:#0969da;font-weight:600;margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+                    <span>💡 Tarik garis (drag) dari kotak kiri ke kanan, ATAU ketik kotak kiri kemudian ketik kotak kanan.</span>
+                    <button type="button" class="btn btn-sm btn-outline m-reset-btn">🗑️ Padam Semua Garis</button>
+                </div>
+                <div class="match-stage" id="match_stage_${q.id}" style="position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:42px;align-items:start;user-select:none;touch-action:none;">
+                    <svg class="match-svg" id="match_svg_${q.id}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
+                        <defs>
+                            <marker id="arr_${q.id}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                <path d="M0,0 L0,6 L7,3 z" fill="#1d4ed8"></path>
+                            </marker>
+                        </defs>
+                    </svg>
+                    <div class="match-col-left" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                        ${leftArr.map((txt, i) => `
+                            <div class="match-box match-left" data-idx="${i}" data-val="${escapeHtml(txt)}"
+                                style="border:2px solid #1f2328;border-radius:8px;padding:10px 12px;background:#fff;font-size:13px;font-weight:600;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <span>${i + 1}. ${escapeHtml(txt)}</span>
+                                <span class="match-dot" style="width:12px;height:12px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></span>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="match-col-right" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                        ${rightArr.map((txt, i) => `
+                            <div class="match-box match-right" data-idx="${i}" data-val="${escapeHtml(txt)}"
+                                style="border:2px solid #1f2328;border-radius:6px;padding:10px 12px;background:#fff;font-size:12.5px;line-height:1.4;cursor:pointer;position:relative;display:flex;align-items:center;gap:8px;">
+                                <span class="match-dot" style="width:12px;height:12px;border-radius:50%;border:2px solid #1d4ed8;background:#fff;flex-shrink:0;"></span>
+                                <span>${escapeHtml(txt)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            
         } else if (qType === 'LUKISAN_KANVAS') {
             bodyWrap.innerHTML = `
                 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;background:var(--gh-bg-subtle);padding:8px;border-radius:8px;margin-bottom:8px;">
@@ -530,6 +567,10 @@ function renderDigitalQuestions() {
         if (qType === 'LUKISAN_KANVAS') {
             initQuestionDrawingCanvas(q.id, card);
         }
+
+        if (qType === 'MATCHING') {
+            initMatchingWidget(q, card);
+        }
     });
 
     updateAnswerProgress();
@@ -631,13 +672,159 @@ function initQuestionDrawingCanvas(qId, cardEl) {
     });
 }
 
+
+
+function initMatchingWidget(q, cardEl) {
+    const stage = cardEl.querySelector(`#match_stage_${q.id}`);
+    const svg = cardEl.querySelector(`#match_svg_${q.id}`);
+    if (!stage || !svg) return;
+
+    const leftBoxes = Array.from(stage.querySelectorAll('.match-left'));
+    const rightBoxes = Array.from(stage.querySelectorAll('.match-right'));
+
+    let pairMap = {};
+    try {
+        if (answersMap[q.id]?.answer_text) {
+            pairMap = JSON.parse(answersMap[q.id].answer_text) || {};
+        }
+    } catch (_) { pairMap = {}; }
+
+    let selectedLeftBox = null;
+    let draggingLeftBox = null;
+    let tempLine = null;
+
+    const getAnchor = (box, side) => {
+        const sr = stage.getBoundingClientRect();
+        const br = box.getBoundingClientRect();
+        return {
+            x: side === 'left' ? (br.right - sr.left) : (br.left - sr.left),
+            y: (br.top + br.height / 2) - sr.top
+        };
+    };
+
+    const savePairs = () => {
+        const count = Object.keys(pairMap).length;
+        answersMap[q.id] = {
+            answer_text: JSON.stringify(pairMap),
+            matchCount: count,
+            matchTotal: leftBoxes.length
+        };
+        saveLocalDraft();
+        if (count >= leftBoxes.length) clearQuestionError(q.id);
+        else updateAnswerProgress();
+    };
+
+    const drawAllLines = () => {
+        svg.querySelectorAll('line.perm-line').forEach((l) => l.remove());
+        leftBoxes.forEach((lb) => {
+            const lVal = lb.dataset.val;
+            const rVal = pairMap[lVal];
+            lb.style.borderColor = (selectedLeftBox === lb) ? '#0969da' : (rVal ? '#1d4ed8' : '#1f2328');
+            lb.style.background = (selectedLeftBox === lb) ? '#ddf4ff' : '#fff';
+
+            if (rVal) {
+                const rb = rightBoxes.find((b) => b.dataset.val === rVal);
+                if (rb) {
+                    const p1 = getAnchor(lb, 'left');
+                    const p2 = getAnchor(rb, 'right');
+                    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                    line.setAttribute('class', 'perm-line');
+                    line.setAttribute('x1', p1.x);
+                    line.setAttribute('y1', p1.y);
+                    line.setAttribute('x2', p2.x - 4);
+                    line.setAttribute('y2', p2.y);
+                    line.setAttribute('stroke', '#1d4ed8');
+                    line.setAttribute('stroke-width', '3');
+                    line.setAttribute('marker-end', `url(#arr_${q.id})`);
+                    svg.appendChild(line);
+                }
+            }
+        });
+
+        const usedRights = new Set(Object.values(pairMap));
+        rightBoxes.forEach((rb) => {
+            const used = usedRights.has(rb.dataset.val);
+            rb.style.borderColor = used ? '#1d4ed8' : '#1f2328';
+            rb.style.background = used ? '#f0f7ff' : '#fff';
+        });
+    };
+
+    const connectPair = (lb, rb) => {
+        const lVal = lb.dataset.val;
+        const rVal = rb.dataset.val;
+        // Elak dua kotak kiri berkongsi kotak kanan yang sama
+        Object.keys(pairMap).forEach((k) => { if (pairMap[k] === rVal) delete pairMap[k]; });
+        pairMap[lVal] = rVal;
+        selectedLeftBox = null;
+        savePairs();
+        drawAllLines();
+    };
+
+    // Mod 1: Tarik (Drag) menggunakan tetikus, jari atau stylus pen (Pointer Events)
+    leftBoxes.forEach((lb) => {
+        lb.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            draggingLeftBox = lb;
+            selectedLeftBox = lb;
+            drawAllLines();
+
+            const p1 = getAnchor(lb, 'left');
+            tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            tempLine.setAttribute('x1', p1.x);
+            tempLine.setAttribute('y1', p1.y);
+            tempLine.setAttribute('x2', p1.x);
+            tempLine.setAttribute('y2', p1.y);
+            tempLine.setAttribute('stroke', '#0969da');
+            tempLine.setAttribute('stroke-width', '2.5');
+            tempLine.setAttribute('stroke-dasharray', '5,4');
+            svg.appendChild(tempLine);
+        });
+    });
+
+    window.addEventListener('pointermove', (e) => {
+        if (!draggingLeftBox || !tempLine) return;
+        const sr = stage.getBoundingClientRect();
+        tempLine.setAttribute('x2', e.clientX - sr.left);
+        tempLine.setAttribute('y2', e.clientY - sr.top);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+        if (!draggingLeftBox) return;
+        if (tempLine) { tempLine.remove(); tempLine = null; }
+
+        const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+        const rb = targetEl?.closest?.('.match-right');
+        if (rb && stage.contains(rb)) {
+            connectPair(draggingLeftBox, rb);
+        }
+        draggingLeftBox = null;
+    });
+
+    // Mod 2: Ketik (Tap) kotak kanan selepas pilih kotak kiri (sangat mudah di skrin telefon)
+    rightBoxes.forEach((rb) => {
+        rb.addEventListener('click', () => {
+            if (selectedLeftBox) connectPair(selectedLeftBox, rb);
+        });
+    });
+
+    cardEl.querySelector('.m-reset-btn').addEventListener('click', () => {
+        pairMap = {};
+        selectedLeftBox = null;
+        savePairs();
+        drawAllLines();
+    });
+
+    window.addEventListener('resize', drawAllLines);
+    setTimeout(drawAllLines, 80);
+}
+
 function isQuestionAnswered(q) {
     const a = answersMap[q.id];
     if (!a) return false;
     const qType = q.question_type || 'MCQ';
     if (qType === 'MCQ') return Boolean(a.selected_option);
+    if (qType === 'MATCHING') return (a.matchCount || 0) >= (q.matching_left?.length || 1);
     if (qType === 'LUKISAN_KANVAS') return Boolean(a.hasCanvas && a.fileDataUrl);
-    // Soalan pendek / kamera: sudah memadai jika pelajar snap gambar ATAU menaip teks
     return Boolean(a.fileDataUrl || (a.answer_text && a.answer_text.trim().length > 0));
 }
 
