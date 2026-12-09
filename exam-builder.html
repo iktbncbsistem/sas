@@ -338,6 +338,7 @@
 
                 draftQuestions = (qRows || []).map((q) => ({
                     matching_pairs: Array.isArray(q.matching_pairs) ? q.matching_pairs : [],
+                    shuffle_matching: q.shuffle_matching !== false,
                     section_label: q.section_label || 'A',
                     question_type: q.question_type || 'MCQ',
                     question_text: q.question_text || '',
@@ -395,6 +396,7 @@
                 rubric: '',
                 image_url: '',
                 matching_pairs: defaultPairs
+                shuffle_matching: true
             });
             renderDraftQuestions();
             if (shouldScroll) {
@@ -490,7 +492,16 @@
 ` : (q.question_type === 'MATCHING' ? `
     <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:8px;padding:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong style="font-size:12.5px;color:#0969da;">Pasangan Jawapan Betul (Sistem akan acak kotak kanan secara automatik untuk pelajar):</strong>
+           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+                <strong style="font-size:12.5px;color:#0969da;">Pasangan Jawapan Betul:</strong>
+                <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#1f2328;cursor:pointer;margin:0;background:#fff;padding:2px 8px;border:1px solid #80ccff;border-radius:6px;">
+                    <input type="checkbox" class="q-shuffle-cb" ${q.shuffle_matching !== false ? 'checked' : ''} style="width:auto;margin:0;cursor:pointer;">
+                    Acak kotak kanan untuk pelajar
+                </label>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline q-add-pair-btn">+ Tambah Baris</button>
+        </div>
             <button type="button" class="btn btn-sm btn-outline q-add-pair-btn">+ Tambah Baris</button>
         </div>
         <div class="q-pairs-list" style="display:flex;flex-direction:column;gap:6px;">
@@ -590,6 +601,9 @@
                     card.querySelector('.q-opt-d').addEventListener('input', (ev) => { q.option_d = ev.target.value; });
                     card.querySelector('.q-ans-sel').addEventListener('change', (ev) => { q.correct_answer = ev.target.value; });
                 } else if (q.question_type === 'MATCHING') {
+                    card.querySelector('.q-shuffle-cb').addEventListener('change', (ev) => {
+                    q.shuffle_matching = ev.target.checked;
+                    });
                     card.querySelector('.q-add-pair-btn').addEventListener('click', () => {
                         q.matching_pairs = q.matching_pairs || [];
                         q.matching_pairs.push({ left: '', right: '' });
@@ -888,7 +902,9 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     correct_answer: q.question_type === 'MCQ' ? q.correct_answer : null,
                     marks: parseFloat(q.marks) || 1,
                     rubric: q.question_type !== 'MCQ' ? (q.rubric.trim() || null) : null,
-                    matching_pairs: q.question_type === 'MATCHING' ? (q.matching_pairs || []).filter((p) => p.left.trim() && p.right.trim()) : []
+                    
+                    matching_pairs: q.question_type === 'MATCHING' ? (q.matching_pairs || []).filter((p) => p.left.trim() && p.right.trim()) : [],
+                    shuffle_matching: q.question_type === 'MATCHING' ? (q.shuffle_matching !== false) : true
                 }));
 
                 const { error: qErr } = await supabaseClient.from('exam_questions').insert(qInserts);
