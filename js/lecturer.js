@@ -1389,6 +1389,26 @@ function renderGradingAnswersList(canEditMarks) {
                     Jawapan Calon: <strong>${escapeHtml(item.selected_option || '-')}. ${escapeHtml(chosenTxt || '')}</strong>
                 </div>
             `;
+        } else if (qType === 'MATCHING') {
+            let sPairs = {};
+            try { sPairs = JSON.parse(item.answer_text || '{}') || {}; } catch (_) {}
+            const keyPairs = Array.isArray(q.matching_pairs) ? q.matching_pairs : [];
+            const rowsHtml = keyPairs.map((kp, i) => {
+                const chosen = sPairs[kp.left] || '-';
+                const ok = chosen.trim().toUpperCase() === (kp.right || '').trim().toUpperCase();
+                return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--gh-border);font-size:12px;">
+                    <span><strong>${i + 1}. ${escapeHtml(kp.left)}</strong> &rarr; ${escapeHtml(chosen)}</span>
+                    <span style="font-weight:700;color:${ok ? '#1a7f37' : '#cf222e'};">${ok ? '✓ Betul' : `✗ (Skema: ${escapeHtml(kp.right)})`}</span>
+                </div>`;
+            }).join('');
+
+            div.innerHTML = `
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px;">
+                    <strong>${q.question_no}. ${escapeHtml(q.question_text)}</strong>
+                    <span class="status-pill status-blue">Auto-Semak: ${item.marks_awarded ?? 0} / ${maxM}m</span>
+                </div>
+                ${rowsHtml}
+            `;
         } else {
             const fileHtml = item.answer_file_url
                 ? (item.answer_file_url.toLowerCase().endsWith('.pdf')
@@ -1414,9 +1434,13 @@ function renderGradingAnswersList(canEditMarks) {
                         <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:3px;">Catatan Pemeriksa PS (Pilihan)</label>
                         <input type="text" class="inp-grade-rem" data-id="${item.id}" value="${escapeHtml(item.ps_remark || '')}" ${canEditMarks ? '' : 'disabled'} placeholder="Catatan pen merah..." style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
                     </div>
-                </div>
-            `;
-        }
+                if ((q.question_type || 'MCQ') === 'MCQ') {
+            earned += a.is_correct ? qMax : 0;
+        } else if (q.question_type === 'MATCHING') {
+            earned += Number(a.marks_awarded || 0);
+        } else {
+            
+            
         box.appendChild(div);
     });
 
