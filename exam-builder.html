@@ -435,14 +435,14 @@
             else window.location.href = 'lecturer.html';
         });
 
-        function updateQuestionsSummary() {
-            const realQs = draftQuestions.filter((q) => q.question_type !== 'ARAHAN');
-            const totalM = realQs.reduce((acc, q) => acc + (parseFloat(q.marks) || 0), 0);
-            const mcqCount = realQs.filter((q) => q.question_type === 'MCQ').length;
-            const otherCount = realQs.length - mcqCount;
-            document.getElementById('questions-live-summary').textContent =
-                `${realQs.length} Soalan (${mcqCount} Objektif, ${otherCount} Subjektif/Padanan) | Jumlah: ${totalM} Markah`;
-        }
+       function updateQuestionsSummary() {
+    const realQs = draftQuestions.filter((q) => q.question_type !== 'ARAHAN');
+    const totalM = realQs.reduce((acc, q) => acc + (parseFloat(q.marks) || 0), 0);
+    const mcqCount = realQs.filter((q) => q.question_type === 'MCQ').length;
+    const otherCount = realQs.length - mcqCount;
+    document.getElementById('questions-live-summary').textContent =
+        `${realQs.length} Soalan (${mcqCount} Objektif, ${otherCount} Subjektif/Padanan) | Jumlah: ${totalM} Markah`;
+}
 
         function renderDraftQuestions() {
             updateQuestionsSummary();
@@ -453,7 +453,12 @@
                 list.innerHTML = '<div style="text-align:center;color:var(--gh-muted);padding:32px;background:#fff;border:1px dashed var(--gh-border);border-radius:8px;">Belum ada soalan. Muat naik fail Word (.docx) di atas atau klik butang "+ Objektif / Struktur / Lukisan".</div>';
                 return;
             }
-
+let realNo = 0;
+draftQuestions.forEach((q, idx) => {
+    const isArahan = q.question_type === 'ARAHAN';
+    const isMcq = q.question_type === 'MCQ';
+    if (!isArahan) realNo++;
+    
             draftQuestions.forEach((q, idx) => {
                 const isMcq = q.question_type === 'MCQ';
                 const card = document.createElement('div');
@@ -463,7 +468,7 @@
                 card.innerHTML = `
                     <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
                         <div style="display:flex;align-items:center;gap:8px;">
-                            <strong style="font-size:14.5px;">Soalan #${idx + 1}</strong>
+                            <strong style="font-size:14.5px;color:${isArahan ? '#0f172a' : 'inherit'};">${isArahan ? '📌 Blok Arahan Seksyen' : `Soalan #${realNo}`}</strong>
                             <input type="text" class="q-sec-inp" value="${escapeHtml(q.section_label || 'A')}" title="Section (A/B/C)" style="width:46px;padding:4px 6px;font-weight:700;text-align:center;border:1px solid var(--gh-border);border-radius:6px;">
                             <select class="q-type-sel" style="padding:4px 8px;border:1px solid var(--gh-border);border-radius:6px;font-weight:600;font-size:12.5px;">
                             <option value="MATCHING" ${q.question_type === 'MATCHING' ? 'selected' : ''}>🔗 Padanan Garis (Matching)</option>
