@@ -228,6 +228,7 @@
                 <strong id="questions-live-summary" style="font-size: 13.5px; color: #0969da;">0 Soalan | Jumlah: 0 Markah</strong>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-mcq">+ Objektif (A/B/C/D)</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-match">+ 🔗 Padanan Garis (Matching)</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-text">+ Struktur / Isian Pendek</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-canvas">+ Lukisan Kanvas</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-photo">+ Kamera / Fail PDF Tugasan</button>
@@ -336,6 +337,7 @@
                     .order('question_no', { ascending: true });
 
                 draftQuestions = (qRows || []).map((q) => ({
+                    matching_pairs: Array.isArray(q.matching_pairs) ? q.matching_pairs : [],
                     section_label: q.section_label || 'A',
                     question_type: q.question_type || 'MCQ',
                     question_text: q.question_text || '',
@@ -372,16 +374,27 @@
             renderDraftQuestions();
         }
 
-        function addBlankQuestion(qType, shouldScroll = true) {
+       function addBlankQuestion(qType, shouldScroll = true) {
+            const defaultPairs = qType === 'MATCHING'
+                ? [
+                    { left: '', right: '' },
+                    { left: '', right: '' },
+                    { left: '', right: '' },
+                    { left: '', right: '' },
+                    { left: '', right: '' }
+                  ]
+                : [];
+
             draftQuestions.push({
                 section_label: qType === 'MCQ' ? 'A' : 'B',
                 question_type: qType,
-                question_text: '',
+                question_text: qType === 'MATCHING' ? 'Match the following statement with the correct term provided by a straight line.' : '',
                 option_a: '', option_b: '', option_c: '', option_d: '',
                 correct_answer: 'A',
-                marks: qType === 'MCQ' ? 1 : 5,
+                marks: qType === 'MCQ' ? 1 : (qType === 'MATCHING' ? 25 : 5),
                 rubric: '',
-                image_url: ''
+                image_url: '',
+                matching_pairs: defaultPairs
             });
             renderDraftQuestions();
             if (shouldScroll) {
@@ -389,6 +402,8 @@
                 list.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         }
+
+        document.getElementById('btn-add-q-match').addEventListener('click', () => addBlankQuestion('MATCHING'));
 
         document.getElementById('btn-add-q-mcq').addEventListener('click', () => addBlankQuestion('MCQ'));
         document.getElementById('btn-add-q-text').addEventListener('click', () => addBlankQuestion('STRUKTUR_TEKS'));
@@ -431,6 +446,7 @@
                             <strong style="font-size:14.5px;">Soalan #${idx + 1}</strong>
                             <input type="text" class="q-sec-inp" value="${escapeHtml(q.section_label || 'A')}" title="Section (A/B/C)" style="width:46px;padding:4px 6px;font-weight:700;text-align:center;border:1px solid var(--gh-border);border-radius:6px;">
                             <select class="q-type-sel" style="padding:4px 8px;border:1px solid var(--gh-border);border-radius:6px;font-weight:600;font-size:12.5px;">
+                            <option value="MATCHING" ${q.question_type === 'MATCHING' ? 'selected' : ''}>🔗 Padanan Garis (Matching)</option>
                                 <option value="MCQ" ${q.question_type === 'MCQ' ? 'selected' : ''}>🔘 Objektif (A, B, C, D)</option>
                                 <option value="STRUKTUR_TEKS" ${q.question_type === 'STRUKTUR_TEKS' ? 'selected' : ''}>⌨️ Struktur / Isian / Snap Kamera</option>
                                 <option value="LUKISAN_KANVAS" ${q.question_type === 'LUKISAN_KANVAS' ? 'selected' : ''}>🎨 Lukisan Kanvas di Skrin</option>
@@ -458,24 +474,41 @@
                         ${q.image_url ? `<img src="${escapeHtml(q.image_url)}" style="height:64px;border:1px solid var(--gh-border);border-radius:6px;padding:2px;background:#fff;"><button type="button" class="btn btn-sm btn-danger-outline q-rm-img">Buang Gambar</button>` : ''}
                     </div>
 
-                    ${isMcq ? `
-                        <div class="grid-2" style="margin-bottom:10px;">
-                            <input type="text" class="q-opt-a" placeholder="Pilihan A" value="${escapeHtml(q.option_a)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
-                            <input type="text" class="q-opt-b" placeholder="Pilihan B" value="${escapeHtml(q.option_b)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
-                            <input type="text" class="q-opt-c" placeholder="Pilihan C" value="${escapeHtml(q.option_c)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
-                            <input type="text" class="q-opt-d" placeholder="Pilihan D" value="${escapeHtml(q.option_d)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                            <strong style="color:#1a7f37;">Skema Jawapan Betul:</strong>
-                            <select class="q-ans-sel" style="padding:4px 12px;border:2px solid #1a7f37;border-radius:6px;font-weight:800;background:#dafbe1;">
-                                ${['A', 'B', 'C', 'D'].map((h) => `<option value="${h}" ${q.correct_answer === h ? 'selected' : ''}>${h}</option>`).join('')}
-                            </select>
-                        </div>
-                    ` : `
-                        <div>
-                            <input type="text" class="q-rubric-inp" placeholder="Skema Jawapan / Kriteria Rubrik (Rujukan Pemeriksa PS & AI Vision)" value="${escapeHtml(q.rubric)}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d8b9ff;background:#fff;border-radius:6px;font-size:13px;">
-                        </div>
-                    `}
+                   ${isMcq ? `
+    <div class="grid-2" style="margin-bottom:10px;">
+        <input type="text" class="q-opt-a" placeholder="Pilihan A" value="${escapeHtml(q.option_a)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
+        <input type="text" class="q-opt-b" placeholder="Pilihan B" value="${escapeHtml(q.option_b)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
+        <input type="text" class="q-opt-c" placeholder="Pilihan C" value="${escapeHtml(q.option_c)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
+        <input type="text" class="q-opt-d" placeholder="Pilihan D" value="${escapeHtml(q.option_d)}" style="padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;">
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px;">
+        <strong style="color:#1a7f37;">Skema Jawapan Betul:</strong>
+        <select class="q-ans-sel" style="padding:4px 12px;border:2px solid #1a7f37;border-radius:6px;font-weight:800;background:#dafbe1;">
+            ${['A', 'B', 'C', 'D'].map((h) => `<option value="${h}" ${q.correct_answer === h ? 'selected' : ''}>${h}</option>`).join('')}
+        </select>
+    </div>
+` : (q.question_type === 'MATCHING' ? `
+    <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:8px;padding:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong style="font-size:12.5px;color:#0969da;">Pasangan Jawapan Betul (Sistem akan acak kotak kanan secara automatik untuk pelajar):</strong>
+            <button type="button" class="btn btn-sm btn-outline q-add-pair-btn">+ Tambah Baris</button>
+        </div>
+        <div class="q-pairs-list" style="display:flex;flex-direction:column;gap:6px;">
+            ${(q.matching_pairs || []).map((p, pIdx) => `
+                <div style="display:grid;grid-template-columns:1fr 24px 1.4fr 32px;gap:6px;align-items:center;">
+                    <input type="text" class="p-left-inp" data-pidx="${pIdx}" placeholder="Kotak Kiri #${pIdx + 1} (cth: Quick Access Toolbar)" value="${escapeHtml(p.left)}" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                    <span style="text-align:center;font-weight:800;color:#0969da;">&rarr;</span>
+                    <input type="text" class="p-right-inp" data-pidx="${pIdx}" placeholder="Pasangan Betul Kanan #${pIdx + 1}" value="${escapeHtml(p.right)}" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                    <button type="button" class="btn btn-sm btn-danger-outline p-del-btn" data-pidx="${pIdx}" style="padding:2px 6px;">&times;</button>
+                </div>
+            `).join('')}
+        </div>
+    </div>
+` : `
+    <div>
+        <input type="text" class="q-rubric-inp" placeholder="Skema Jawapan / Kriteria Rubrik (Rujukan Pemeriksa PS & AI Vision)" value="${escapeHtml(q.rubric)}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d8b9ff;background:#fff;border-radius:6px;font-size:13px;">
+    </div>
+`)}
                 `;
 
                 const statusSpan = card.querySelector('.q-upload-status');
