@@ -1076,18 +1076,26 @@ async function openEditDigitalExam(exam) {
     document.getElementById('exam-pass-mark').value = exam.pass_mark || 50;
     document.getElementById('import-status-msg').textContent = '';
 
-    const { data: qRows } = await supabaseClient
+    const { data: qRows, error } = await supabaseClient
         .from('exam_questions')
         .select('*')
         .eq('exam_id', exam.id)
         .order('question_no', { ascending: true });
+
+    if (error) {
+        showAlert('Gagal memuatkan senarai soalan dari pelayan: ' + error.message);
+        return;
+    }
 
     draftQuestions = (qRows || []).map((q) => ({
         section_label: q.section_label || 'A',
         question_type: q.question_type || 'MCQ',
         question_text: q.question_text || '',
         image_url: q.image_url || '',
-        option_a: q.option_a || '', option_b: q.option_b || '', option_c: q.option_c || '', option_d: q.option_d || '',
+        option_a: q.option_a || '',
+        option_b: q.option_b || '',
+        option_c: q.option_c || '',
+        option_d: q.option_d || '',
         correct_answer: q.correct_answer || 'A',
         marks: Number(q.marks) || 1,
         rubric: q.rubric || ''
