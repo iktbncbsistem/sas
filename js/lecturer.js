@@ -902,6 +902,8 @@ function renderDraftQuestions() {
         const isMcq = q.question_type === 'MCQ';
         const card = document.createElement('div');
         card.className = `q-draft-card ${isMcq ? '' : 'non-mcq'}`;
+        card.tabIndex = 0; // Membolehkan kad menerima fokus untuk Ctrl+V di luar kotak input
+        card.style.outline = 'none';
 
         card.innerHTML = `
             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
@@ -922,14 +924,18 @@ function renderDraftQuestions() {
                 </div>
             </div>
 
-            <textarea class="q-text-inp" rows="2" placeholder="Taip teks soalan atau arahan di sini..." style="width:100%;padding:6px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;margin-bottom:8px;">${escapeHtml(q.question_text)}</textarea>
+            <textarea class="q-text-inp" rows="2" placeholder="Taip teks soalan di sini (atau tekan Ctrl+V terus untuk tampal gambar Snipping Tool)..." style="width:100%;padding:6px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;margin-bottom:8px;">${escapeHtml(q.question_text)}</textarea>
 
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:8px;font-size:12px;">
-                <label style="cursor:pointer;color:var(--gh-accent);font-weight:600;">
+                <label style="cursor:pointer;color:var(--gh-accent);font-weight:600;margin:0;">
                     🖼️ ${q.image_url ? 'Tukar Gambar Rajah' : 'Lampirkan Gambar Rajah (Pilihan)'}
                     <input type="file" class="q-img-inp hidden" accept="image/*">
                 </label>
-                ${q.image_url ? `<img src="${escapeHtml(q.image_url)}" style="height:46px;border:1px solid var(--gh-border);border-radius:4px;padding:2px;"><button type="button" class="btn btn-sm btn-outline q-rm-img">Buang Gambar</button>` : ''}
+                <button type="button" class="btn btn-sm btn-outline q-paste-btn" title="Tampal gambar terus dari Snipping Tool / Clipboard">
+                    📋 Tampal Gambar (Ctrl+V)
+                </button>
+                <span class="q-upload-status" style="color:var(--gh-accent);font-weight:600;"></span>
+                ${q.image_url ? `<img src="${escapeHtml(q.image_url)}" style="height:54px;border:1px solid var(--gh-border);border-radius:4px;padding:2px;background:#fff;"><button type="button" class="btn btn-sm btn-danger-outline q-rm-img">Buang Gambar</button>` : ''}
             </div>
 
             ${isMcq ? `
@@ -952,6 +958,67 @@ function renderDraftQuestions() {
             `}
         `;
 
+        // Fungsi kongsi untuk mampat & muat naik gambar (dari File atau Clipboard Paste)
+        const statusSpan = card.querySelector('.q-upload-status');
+        const processImageBlob = async (fileOrBlob) => {
+            if (!fileOrBlob) return;
+            statusSpan.textContent = '⏳ Memampat & memuat naik rajah...';
+            try {
+                q.image_url = await compressAndUploadQuestionImage(fileOrBlob);
+                renderDraftQuestions();
+            } catch (err) {
+                statusSpan.textContent = '';
+                window.alert('Gagal memuat naik gambar rajah: ' + err.message);
+            }
+        };
+
+        // 1. Kekalkan fungsi pilih fail (Attachment biasa)
+        card.querySelector('.q-img-inp').addEventListener('change', (ev) => {
+            const f = ev.target.files?.[0];
+            if (f) processImageBlob(f);
+        });
+
+        // 2. Fungsi Paste Papan Kekunci (Ctrl + V) di mana-mana bahagian dalam Kad Soalan ini
+        card.addEventListener('paste', (ev) => {
+            const items = ev.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    ev.preventDefault(); // Elak gangguan teks jika sedang fokus dalam textarea/input
+                    const blob = item.getAsFile();
+                    if (blob) processImageBlob(blob);
+                    return;
+                }
+            }
+            // Jika yang di-paste ialah teks biasa (bukan gambar), biarkan pelayar paste teks seperti biasa
+        });
+
+        // 3. Fungsi Klik Butang "📋 Tampal Gambar" (guna Clipboard API pelayar)
+        card.querySelector('.q-paste-btn').addEventListener('click', async () => {
+            if (!navigator.clipboard?.read) {
+                window.alert('Sila klik di dalam kotak teks soalan ini dan tekan kekunci Ctrl + V pada papan kekunci anda.');
+                return;
+            }
+            try {
+                const clipItems = await navigator.clipboard.read();
+                for (const clipItem of clipItems) {
+                    const imgType = clipItem.types.find((t) => t.startsWith('image/'));
+                    if (imgType) {
+                        const blob = await clipItem.getType(imgType);
+                        await processImageBlob(blob);
+                        return;
+                    }
+                }
+                window.alert('Tiada gambar ditemui dalam Clipboard. Sila crop/copy gambar guna Snipping Tool (Win + Shift + S) dahulu.');
+            } catch (_) {
+                card.querySelector('.q-text-inp').focus();
+                window.alert('Pelayar meminta kebenaran papan kekunci: sila tekan terus Ctrl + V sekarang.');
+            }
+        });
+
+        const rmImgBtn = card.querySelector('.q-rm-img');
+        if (rmImgBtn) rmImgBtn.addEventListener('click', () => { q.image_url = ''; renderDraftQuestions(); });
+
         card.querySelector('.q-sec-inp').addEventListener('input', (ev) => { q.section_label = ev.target.value.trim().toUpperCase() || 'A'; });
         card.querySelector('.q-type-sel').addEventListener('change', (ev) => {
             q.question_type = ev.target.value;
@@ -967,19 +1034,6 @@ function renderDraftQuestions() {
             renderDraftQuestions();
         });
         card.querySelector('.q-text-inp').addEventListener('input', (ev) => { q.question_text = ev.target.value; });
-
-        card.querySelector('.q-img-inp').addEventListener('change', async (ev) => {
-            const f = ev.target.files?.[0];
-            if (!f) return;
-            try {
-                q.image_url = await compressAndUploadQuestionImage(f);
-                renderDraftQuestions();
-            } catch (err) {
-                window.alert('Gagal memuat naik rajah: ' + err.message);
-            }
-        });
-        const rmImgBtn = card.querySelector('.q-rm-img');
-        if (rmImgBtn) rmImgBtn.addEventListener('click', () => { q.image_url = ''; renderDraftQuestions(); });
 
         if (isMcq) {
             card.querySelector('.q-opt-a').addEventListener('input', (ev) => { q.option_a = ev.target.value; });
