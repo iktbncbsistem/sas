@@ -471,6 +471,7 @@ draftQuestions.forEach((q, idx) => {
                             <strong style="font-size:14.5px;color:${isArahan ? '#0f172a' : 'inherit'};">${isArahan ? '📌 Blok Arahan Seksyen' : `Soalan #${realNo}`}</strong>
                             <input type="text" class="q-sec-inp" value="${escapeHtml(q.section_label || 'A')}" title="Section (A/B/C)" style="width:46px;padding:4px 6px;font-weight:700;text-align:center;border:1px solid var(--gh-border);border-radius:6px;">
                             <select class="q-type-sel" style="padding:4px 8px;border:1px solid var(--gh-border);border-radius:6px;font-weight:600;font-size:12.5px;">
+                            <option value="ARAHAN" ${q.question_type === 'ARAHAN' ? 'selected' : ''}>📌 Kepala Seksyen / Arahan ILKBS (0 Markah)</option>                            
                             <option value="MATCHING" ${q.question_type === 'MATCHING' ? 'selected' : ''}>🔗 Padanan Garis (Matching)</option>
                                 <option value="MCQ" ${q.question_type === 'MCQ' ? 'selected' : ''}>🔘 Objektif (A, B, C, D)</option>
                                 <option value="STRUKTUR_TEKS" ${q.question_type === 'STRUKTUR_TEKS' ? 'selected' : ''}>⌨️ Struktur / Isian / Snap Kamera</option>
@@ -479,8 +480,11 @@ draftQuestions.forEach((q, idx) => {
                             </select>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
-                            <span style="font-size:12.5px;font-weight:600;">Markah:</span>
-                            <input type="number" class="q-marks-inp" min="0.5" max="100" step="0.5" value="${q.marks}" style="width:68px;padding:4px 6px;text-align:center;font-weight:700;border:1px solid var(--gh-border);border-radius:6px;">
+                           ${isArahan
+                                ? `<span style="font-size:11.5px;font-weight:700;background:#eaeef2;padding:3px 8px;border-radius:6px;">0 Markah (Arahan Sahaja)</span>`
+                                : `<span style="font-size:12.5px;font-weight:600;">Markah:</span>
+                                   <input type="number" class="q-marks-inp" min="0.5" max="100" step="0.5" value="${q.marks}" style="width:68px;padding:4px 6px;text-align:center;font-weight:700;border:1px solid var(--gh-border);border-radius:6px;">`
+                            }
                             <button type="button" class="btn btn-sm btn-danger-outline q-del-btn">Padam</button>
                         </div>
                     </div>
