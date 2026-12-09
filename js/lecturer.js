@@ -1050,60 +1050,23 @@ function renderDraftQuestions() {
 }
 
 document.getElementById('btn-open-new-exam').addEventListener('click', () => {
-    if (!activeGroupId) { showAlert('Pilih kumpulan pelajar di sidebar kiri dahulu.'); return; }
-    editingExamId = null;
-    draftQuestions = [];
-    document.getElementById('exam-modal-heading').textContent = 'Cipta Kertas Soalan Digital Baru (Format ILKBS v3.1)';
-    document.getElementById('exam-form').reset();
-    document.getElementById('exam-pin').value = randomPin();
-    document.getElementById('import-status-msg').textContent = '';
-    addBlankQuestion('MCQ');
-    document.getElementById('exam-modal').classList.remove('hidden');
-});
-
-async function openEditDigitalExam(exam) {
-    editingExamId = exam.id;
-    document.getElementById('exam-modal-heading').textContent = `Edit Kertas Soalan: ${exam.paper_code || exam.title}`;
-    document.getElementById('exam-type-select').value = exam.title || 'UJIAN TEORI 1';
-    document.getElementById('exam-paper-code').value = exam.paper_code || '';
-    document.getElementById('exam-level').value = exam.level || '1';
-    document.getElementById('exam-pin').value = exam.session_pin || randomPin();
-    document.getElementById('exam-subject-code').value = exam.subject_code || '';
-    document.getElementById('exam-subject-name').value = exam.subject_name || '';
-    document.getElementById('exam-module-title').value = exam.module_title || '';
-    document.getElementById('exam-sub-modules').value = exam.sub_modules || '';
-    document.getElementById('exam-duration').value = exam.duration_minutes || 30;
-    document.getElementById('exam-pass-mark').value = exam.pass_mark || 50;
-    document.getElementById('import-status-msg').textContent = '';
-
-    const { data: qRows, error } = await supabaseClient
-        .from('exam_questions')
-        .select('*')
-        .eq('exam_id', exam.id)
-        .order('question_no', { ascending: true });
-
-    if (error) {
-        showAlert('Gagal memuatkan senarai soalan dari pelayan: ' + error.message);
+    if (!activeGroupId) {
+        showAlert('Pilih kumpulan pelajar di sidebar kiri dahulu.');
         return;
     }
+    window.open(`exam-builder.html?group_id=${encodeURIComponent(activeGroupId)}`, '_blank');
+});
 
-    draftQuestions = (qRows || []).map((q) => ({
-        section_label: q.section_label || 'A',
-        question_type: q.question_type || 'MCQ',
-        question_text: q.question_text || '',
-        image_url: q.image_url || '',
-        option_a: q.option_a || '',
-        option_b: q.option_b || '',
-        option_c: q.option_c || '',
-        option_d: q.option_d || '',
-        correct_answer: q.correct_answer || 'A',
-        marks: Number(q.marks) || 1,
-        rubric: q.rubric || ''
-    }));
-
-    renderDraftQuestions();
-    document.getElementById('exam-modal').classList.remove('hidden');
+function openEditDigitalExam(exam) {
+    window.open(`exam-builder.html?exam_id=${encodeURIComponent(exam.id)}`, '_blank');
 }
+
+// Auto-segarkan senarai kertas soalan apabila pengajar tekan Simpan di dalam tab exam-builder.html
+window.addEventListener('storage', (e) => {
+    if (e.key === 'sas_exam_updated_ts' && activeGroupId) {
+        loadExams();
+    }
+});
 
 document.getElementById('btn-close-exam-modal').addEventListener('click', () => document.getElementById('exam-modal').classList.add('hidden'));
 
