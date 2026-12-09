@@ -112,6 +112,9 @@
                 <h1 id="exam-page-heading" class="builder-heading">Cipta Kertas Soalan Digital (Format Rasmi ILKBS v3.1)</h1>
             </div>
             <div style="display: flex; align-items: center; gap: 8px;">
+                <button type="button" id="btn-preview-student" class="btn btn-purple">
+                    👁️ Pratonton Pelajar
+                </button>
                 <button type="button" id="btn-close-tab" class="btn btn-outline" style="background:#30363d;color:#fff;border-color:#484f58;">
                     ✕ Tutup Tab
                 </button>
@@ -245,7 +248,19 @@
             </div>
         </main>
     </form>
-
+<!-- MODAL PRATONTON PELAJAR (INTERAKTIF) -->
+    <div id="preview-modal" class="hidden" style="position:fixed;inset:0;z-index:100;background:rgba(15,23,42,0.75);overflow-y:auto;padding:24px 16px;">
+        <div style="max-width:860px;margin:0 auto;background:#f6f8fa;border-radius:12px;overflow:hidden;box-shadow:0 12px 32px rgba(0,0,0,0.3);">
+            <div style="background:#1f2328;color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:20;">
+                <div>
+                    <div style="font-size:11px;color:#8b949e;font-weight:600;">MOD PRATONTON PELAJAR (BOLEH CUBA — TIDAK DISIMPAN)</div>
+                    <strong id="preview-exam-title" style="font-size:15px;">Pratonton Kertas Soalan</strong>
+                </div>
+                <button type="button" id="btn-close-preview" class="btn btn-sm btn-danger-outline">✕ Tutup Pratonton</button>
+            </div>
+            <div id="preview-questions-container" style="padding:20px;display:flex;flex-direction:column;gap:16px;"></div>
+        </div>
+    </div>
     <script src="js/supabase-config.js"></script>
     <script>
         const params = new URLSearchParams(window.location.search);
@@ -927,7 +942,197 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                 btnBot.textContent = '🚀 Simpan Kertas Soalan & Buka PIN Sesi';
             }
         });
+// =====================================================================
+        // MOD PRATONTON PELAJAR (INTERAKTIF: MCQ, PADANAN DRAG/TAP, STRUKTUR)
+        // =====================================================================
+        function previewShuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
 
+        document.getElementById('btn-close-preview').addEventListener('click', () => {
+            document.getElementById('preview-modal').classList.add('hidden');
+        });
+
+        document.getElementById('btn-preview-student').addEventListener('click', () => {
+            if (!draftQuestions.length) { window.alert('Tiada soalan untuk dipratonton.'); return; }
+            const titleVal = document.getElementById('exam-type-select').value;
+            const codeVal = document.getElementById('exam-paper-code').value.trim();
+            document.getElementById('preview-exam-title').textContent = `${codeVal ? `[${codeVal}] ` : ''}${titleVal}`;
+
+            const container = document.getElementById('preview-questions-container');
+            container.innerHTML = '';
+
+            draftQuestions.forEach((q, idx) => {
+                const qType = q.question_type || 'MCQ';
+                const card = document.createElement('div');
+                card.style.cssText = 'background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,0.04);';
+
+                const imgHtml = q.image_url
+                    ? `<div style="margin:8px 0 12px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:200px;max-width:100%;border:1px solid #d0d7de;border-radius:8px;padding:4px;"></div>`
+                    : '';
+
+                card.innerHTML = `
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+                        <div style="font-weight:700;font-size:14.5px;white-space:pre-line;">${idx + 1}. ${escapeHtml(q.question_text || '(Teks soalan kosong)')}</div>
+                        <span style="background:#ddf4ff;color:#0969da;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;">${q.marks || 1} Markah</span>
+                    </div>
+                    ${imgHtml}
+                `;
+
+                const bodyWrap = document.createElement('div');
+
+                if (qType === 'MCQ') {
+                    const opts = [
+                        { l: 'A', t: q.option_a }, { l: 'B', t: q.option_b },
+                        { l: 'C', t: q.option_c }, { l: 'D', t: q.option_d }
+                    ];
+                    opts.forEach((o) => {
+                        const row = document.createElement('div');
+                        row.className = 'prev-mcq-opt';
+                        row.style.cssText = 'display:flex;align-items:flex-start;gap:10px;padding:9px 12px;border:1.5px solid #d0d7de;border-radius:8px;margin-bottom:8px;cursor:pointer;';
+                        row.innerHTML = `<input type="radio" name="prev_mcq_${idx}" style="margin-top:3px;"><div><strong>${o.l}.</strong> ${escapeHtml(o.t || '-')}</div>`;
+                        row.addEventListener('click', () => {
+                            bodyWrap.querySelectorAll('.prev-mcq-opt').forEach((el) => { el.style.borderColor = '#d0d7de'; el.style.background = '#fff'; });
+                            row.style.borderColor = '#0969da'; row.style.background = '#f0f8ff';
+                            row.querySelector('input').checked = true;
+                        });
+                        bodyWrap.appendChild(row);
+                    });
+                } else if (qType === 'MATCHING') {
+                    const validPairs = (q.matching_pairs || []).filter((p) => p.left.trim() || p.right.trim());
+                    const leftArr = validPairs.map((p) => p.left);
+                    const rawRight = validPairs.map((p) => p.right);
+                    const rightArr = (q.shuffle_matching !== false) ? previewShuffle(rawRight) : rawRight;
+
+                    bodyWrap.innerHTML = `
+                        <div style="font-size:12px;color:#0969da;font-weight:600;margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+                            <span>💡 Tarik garis (drag) dari kotak kiri ke kanan, ATAU ketik kotak kiri kemudian ketik kotak kanan.</span>
+                            <button type="button" class="btn btn-sm btn-outline pm-reset-btn">🗑️ Padam Semua Garis</button>
+                        </div>
+                        <div class="pm-stage" style="position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:42px;align-items:start;user-select:none;touch-action:none;">
+                            <svg class="pm-svg" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
+                                <defs>
+                                    <marker id="parr_${idx}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                        <path d="M0,0 L0,6 L7,3 z" fill="#1d4ed8"></path>
+                                    </marker>
+                                </defs>
+                            </svg>
+                            <div style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                                ${leftArr.map((txt, i) => `
+                                    <div class="pm-left" data-val="${escapeHtml(txt)}" style="border:2px solid #1f2328;border-radius:8px;padding:10px 12px;background:#fff;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                        <span>${i + 1}. ${escapeHtml(txt)}</span>
+                                        <span style="width:12px;height:12px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                                ${rightArr.map((txt) => `
+                                    <div class="pm-right" data-val="${escapeHtml(txt)}" style="border:2px solid #1f2328;border-radius:6px;padding:10px 12px;background:#fff;font-size:12.5px;line-height:1.4;cursor:pointer;display:flex;align-items:center;gap:8px;">
+                                        <span style="width:12px;height:12px;border-radius:50%;border:2px solid #1d4ed8;background:#fff;flex-shrink:0;"></span>
+                                        <span style="white-space:pre-line;">${escapeHtml(txt)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+
+                    // Aktifkan interaksi Drag & Tap dalam Pratonton
+                    setTimeout(() => {
+                        const stage = bodyWrap.querySelector('.pm-stage');
+                        const svg = bodyWrap.querySelector('.pm-svg');
+                        const leftBoxes = Array.from(stage.querySelectorAll('.pm-left'));
+                        const rightBoxes = Array.from(stage.querySelectorAll('.pm-right'));
+                        let pairMap = {}, selLeft = null, dragLeft = null, tempLine = null;
+
+                        const getAnchor = (box, side) => {
+                            const sr = stage.getBoundingClientRect(), br = box.getBoundingClientRect();
+                            return { x: side === 'left' ? (br.right - sr.left) : (br.left - sr.left), y: (br.top + br.height / 2) - sr.top };
+                        };
+
+                        const drawLines = () => {
+                            svg.querySelectorAll('line.perm-line').forEach((l) => l.remove());
+                            leftBoxes.forEach((lb) => {
+                                const rVal = pairMap[lb.dataset.val];
+                                lb.style.borderColor = (selLeft === lb) ? '#0969da' : (rVal ? '#1d4ed8' : '#1f2328');
+                                lb.style.background = (selLeft === lb) ? '#ddf4ff' : '#fff';
+                                if (rVal) {
+                                    const rb = rightBoxes.find((b) => b.dataset.val === rVal);
+                                    if (rb) {
+                                        const p1 = getAnchor(lb, 'left'), p2 = getAnchor(rb, 'right');
+                                        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                                        l.setAttribute('class', 'perm-line');
+                                        l.setAttribute('x1', p1.x); l.setAttribute('y1', p1.y);
+                                        l.setAttribute('x2', p2.x - 4); l.setAttribute('y2', p2.y);
+                                        l.setAttribute('stroke', '#1d4ed8'); l.setAttribute('stroke-width', '3');
+                                        l.setAttribute('marker-end', `url(#parr_${idx})`);
+                                        svg.appendChild(l);
+                                    }
+                                }
+                            });
+                            const used = new Set(Object.values(pairMap));
+                            rightBoxes.forEach((rb) => {
+                                rb.style.borderColor = used.has(rb.dataset.val) ? '#1d4ed8' : '#1f2328';
+                                rb.style.background = used.has(rb.dataset.val) ? '#f0f7ff' : '#fff';
+                            });
+                        };
+
+                        const connect = (lb, rb) => {
+                            Object.keys(pairMap).forEach((k) => { if (pairMap[k] === rb.dataset.val) delete pairMap[k]; });
+                            pairMap[lb.dataset.val] = rb.dataset.val;
+                            selLeft = null;
+                            drawLines();
+                        };
+
+                        leftBoxes.forEach((lb) => {
+                            lb.addEventListener('pointerdown', (e) => {
+                                e.preventDefault();
+                                dragLeft = lb; selLeft = lb; drawLines();
+                                const p1 = getAnchor(lb, 'left');
+                                tempLine = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                                tempLine.setAttribute('x1', p1.x); tempLine.setAttribute('y1', p1.y);
+                                tempLine.setAttribute('x2', p1.x); tempLine.setAttribute('y2', p1.y);
+                                tempLine.setAttribute('stroke', '#0969da'); tempLine.setAttribute('stroke-width', '2.5');
+                                tempLine.setAttribute('stroke-dasharray', '5,4');
+                                svg.appendChild(tempLine);
+                            });
+                        });
+
+                        stage.addEventListener('pointermove', (e) => {
+                            if (!dragLeft || !tempLine) return;
+                            const sr = stage.getBoundingClientRect();
+                            tempLine.setAttribute('x2', e.clientX - sr.left);
+                            tempLine.setAttribute('y2', e.clientY - sr.top);
+                        });
+
+                        stage.addEventListener('pointerup', (e) => {
+                            if (!dragLeft) return;
+                            if (tempLine) { tempLine.remove(); tempLine = null; }
+                            const rb = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pm-right');
+                            if (rb && stage.contains(rb)) connect(dragLeft, rb);
+                            dragLeft = null;
+                        });
+
+                        rightBoxes.forEach((rb) => rb.addEventListener('click', () => { if (selLeft) connect(selLeft, rb); }));
+                        bodyWrap.querySelector('.pm-reset-btn').addEventListener('click', () => { pairMap = {}; selLeft = null; drawLines(); });
+                    }, 60);
+                } else {
+                    bodyWrap.innerHTML = `
+                        <textarea rows="3" placeholder="Ruangan jawapan pelajar (Pratonton)..." style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #d0d7de;border-radius:8px;font-family:inherit;font-size:13.5px;"></textarea>
+                        <div style="font-size:11.5px;color:#656d76;margin-top:4px;">📷 Mod pelajar sebenar turut menyediakan butang Snap Kamera / Muat Naik PDF.</div>
+                    `;
+                }
+
+                card.appendChild(bodyWrap);
+                container.appendChild(card);
+            });
+
+            document.getElementById('preview-modal').classList.remove('hidden');
+        });
         document.addEventListener('DOMContentLoaded', initBuilder);
     </script>
 </body>
