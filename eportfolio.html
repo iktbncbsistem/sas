@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buku e-Portfolio Kulit Keras — IKTBN Chembong</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.min.js"></script>
+    <style>
+        body { background: radial-gradient(circle at center, #334155 0%, #0f172a 100%); overflow-x: hidden; }
+        .page { background-color: #ffffff; overflow: hidden; box-shadow: inset 0 0 18px rgba(15, 23, 42, 0.06); }
+        .page.--left { border-right: 1px solid #cbd5e1; box-shadow: inset -14px 0 22px -12px rgba(15, 23, 42, 0.22); }
+        .page.--right { border-left: 1px solid #cbd5e1; box-shadow: inset 14px 0 22px -12px rgba(15, 23, 42, 0.22); }
+        .bingkai-d1ca { border: 4px double #0f172a; }
+        .garisan-tajuk-d1ca { border-top: 4px double #0f172a; border-bottom: 4px double #0f172a; }
+        .sel-label-d1ca { background-color: #F2DBDB; }
+        .font-rasmi-d1ca { font-family: Consolas, "Courier New", ui-monospace, monospace; }
+        .font-kertas-ilkbs { font-family: Tahoma, Arial, Helvetica, sans-serif; }
+        .bulatan-pen-biru {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 18px; height: 18px; border: 2px solid #1d4ed8; border-radius: 9999px;
+            color: #1e3a8a; font-weight: 900; background-color: rgba(219, 234, 254, 0.45);
+        }
+        .pil-bulat-biru {
+            display: inline-block; padding: 1px 7px; border: 2px solid #1d4ed8; border-radius: 999px;
+            color: #1e3a8a; font-weight: 800; background-color: rgba(219, 234, 254, 0.35);
+        }
+        .stf__wrapper { margin: 0 auto; }
+
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { background: #fff !important; }
+            header, .no-print { display: none !important; }
+            #print-all-pages { display: block !important; }
+            #flipbook-stage { display: none !important; }
+            .print-sheet { page-break-after: always; break-after: page; padding: 6mm; border: 1px solid #ddd; min-height: 265mm; box-sizing: border-box; }
+            .print-sheet:last-child { page-break-after: auto; break-after: auto; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col text-slate-900 select-none">
+
+    <header class="bg-slate-900/95 backdrop-blur border-b border-slate-700 text-white px-4 py-3 sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <a href="student.html" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-700">&larr; Kembali ke Portal</a>
+                <div>
+                    <h1 id="top-title" class="text-xs sm:text-sm font-bold">Memuatkan Buku e-Portfolio...</h1>
+                    <p id="top-subtitle" class="text-[11px] text-slate-400">IKTBN Chembong</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <button id="btn-sound" type="button" class="bg-emerald-600/20 text-emerald-300 border border-emerald-500/40 text-xs font-bold px-3 py-1.5 rounded-lg">🔊 Bunyi: ON</button>
+                <button id="btn-print-book" type="button" class="bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg">🖨️ Cetak Fail Penuh</button>
+                <span id="page-indicator" class="text-xs font-mono bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-lg text-slate-200">Hal. 1</span>
+            </div>
+        </div>
+    </header>
+
+    <main id="flipbook-stage" class="flex-1 flex flex-col items-center justify-center px-3 py-5 no-print">
+        <p id="loading-msg" class="text-xs text-amber-300 mb-3">⏳ Menjilid helaian rasmi Fail Kulit Keras e-Portfolio...</p>
+
+        <div class="w-full max-w-5xl flex items-center justify-center gap-3 sm:gap-5">
+            <button id="btn-prev-desk" type="button" class="hidden sm:flex shrink-0 w-11 h-11 rounded-full bg-slate-800/80 hover:bg-blue-700 text-white border border-slate-600 items-center justify-center text-lg font-bold">&lsaquo;</button>
+            <div class="w-full max-w-[940px] flex justify-center">
+                <div id="buku-eportfolio"></div>
+            </div>
+            <button id="btn-next-desk" type="button" class="hidden sm:flex shrink-0 w-11 h-11 rounded-full bg-slate-800/80 hover:bg-blue-700 text-white border border-slate-600 items-center justify-center text-lg font-bold">&rsaquo;</button>
+        </div>
+
+        <div class="flex sm:hidden items-center justify-center gap-4 mt-4">
+            <button id="btn-prev-mob" type="button" class="bg-slate-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl border border-slate-600">&larr; Sebelum</button>
+            <button id="btn-next-mob" type="button" class="bg-blue-700 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow">Seterusnya &rarr;</button>
+        </div>
+    </main>
+
+    <!-- Kontena Khas Apabila Dicetak ke PDF / Kertas A4 -->
+    <div id="print-all-pages" class="hidden"></div>
+
+    <script src="js/supabase-config.js"></script>
+    <script>
+        const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
+        const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
+
+        let pageFlip = null;
+        let audioCtx = null;
+        let soundOn = true;
+
+        function esc(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function formatMyKad(ic) {
+            const c = String(ic || '').replace(/[^0-9]/g, '');
+            return c.length === 12 ? `${c.slice(0, 6)}-${c.slice(6, 8)}-${c.slice(8)}` : (ic || '-');
+        }
+
+        function formatDateMY(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+        }
+
+        function semWord(n) {
+            return { 1: 'SATU (1)', 2: 'DUA (2)', 3: 'TIGA (3)', 4: 'EMPAT (4)', 5: 'LIMA (5)', 6: 'ENAM (6)' }[n] || String(n);
+        }
+
+        function englishExamSubtitle(title) {
+            const t = String(title || '').toUpperCase().trim();
+            if (t.includes('UJIAN TEORI 1')) return '(THEORY TEST 1)';
+            if (t.includes('UJIAN TEORI 2')) return '(THEORY TEST 2)';
+            if (t.includes('KUIZ 1')) return '(QUIZ 1)';
+            if (t.includes('KUIZ 2')) return '(QUIZ 2)';
+            if (t.includes('TUGASAN')) return '(ASSIGNMENT)';
+            if (t.includes('PEPERIKSAAN AKHIR')) return '(FINAL THEORY EXAMINATION)';
+            return '';
+        }
+
+        function renderTopRunningHeader(paperCode, pageNo, totalPages, showIlkbsShield = false) {
+            return `
+                <div class="flex items-center gap-2 mb-2.5">
+                    ${showIlkbsShield
+                        ? `<img src="${ILKBS_LOGO_URL}" class="h-6 w-auto object-contain shrink-0" onerror="this.style.display='none'">`
+                        : `<div class="w-4 shrink-0"></div>`
+                    }
+                    <table class="flex-1 border-collapse border border-slate-500 text-[8px] text-slate-600">
+                        <tr>
+                            <td class="border border-slate-500 py-0.5 px-1.5 text-center w-[16%]">Code</td>
+                            <td class="border border-slate-500 py-0.5 px-2 text-center font-bold">${esc(paperCode)}</td>
+                            <td class="border border-slate-500 py-0.5 px-1.5 text-center w-[24%]">Page : <strong class="text-slate-800">${pageNo} of ${totalPages}</strong></td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+        }
+
+        function playFlipSound() {
+            if (!soundOn) return;
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!audioCtx) audioCtx = new Ctx();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const dur = 0.24, sr = audioCtx.sampleRate, len = Math.floor(sr * dur);
+                const buf = audioCtx.createBuffer(1, len, sr), d = buf.getChannelData(0);
+                for (let i = 0; i < len; i++) {
+                    const p = i / len;
+                    d[i] = (Math.random() * 2 - 1) * Math.sin(p * Math.PI) * Math.pow(1 - p, 0.78) * 0.4;
+                }
+                const src = audioCtx.createBufferSource(); src.buffer = buf;
+                const flt = audioCtx.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.value = 1100;
+                const g = audioCtx.createGain(); g.gain.setValueAtTime(0.4, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                src.connect(flt); flt.connect(g); g.connect(audioCtx.destination); src.start();
+            } catch (_) {}
+        }
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            soundOn = !soundOn;
+            document.getElementById('btn-sound').textContent = soundOn ? '🔊 Bunyi: ON' : '🔇 Senyap';
+        });
+        document.getElementById('btn-print-book').addEventListener('click', () => window.print());
+        document.getElementById('btn-prev-desk').addEventListener('click', () => pageFlip?.flipPrev());
+        document.getElementById('btn-next-desk').addEventListener('click', () => pageFlip?.flipNext());
+        document.getElementById('btn-prev-mob').addEventListener('click', () => pageFlip?.flipPrev());
+        document.getElementById('btn-next-mob').addEventListener('click', () => pageFlip?.flipNext());
+
+        function renderFrontCoverD1Ca(student, semNum, pType) {
+            const levelNum = semNum <= 2 ? 1 : (semNum <= 4 ? 2 : 4);
+            const photoHtml = student.passport_photo_url
+                ? `<img src="${esc(student.passport_photo_url)}" class="w-full h-[132px] object-cover rounded-sm border border-slate-500 mx-auto">`
+                : `<div class="font-bold text-[8.5px] leading-relaxed text-slate-700 py-4">Gambar<br><br>Berukuran<br><br>Pasport</div>`;
+
+            return `
+                <div class="page p-3.5 relative bg-white" data-density="hard">
+                    <div class="h-full w-full bingkai-d1ca px-4 py-3 flex flex-col justify-between font-rasmi-d1ca text-slate-900">
+                        <div>
+                            <p class="text-right text-[10px] font-bold">LAMPIRAN “D1C(a)”</p>
+                            <div class="flex items-center justify-between mt-1 mb-2 px-3">
+                                <img src="${KBS_LOGO_URL}" class="h-12 w-auto object-contain" onerror="this.style.display='none'">
+                                <img src="${ILKBS_LOGO_URL}" class="h-12 w-auto object-contain" onerror="this.style.display='none'">
+                            </div>
+                            <div class="text-center font-bold text-[11px] leading-snug">
+                                <p>INSTITUSI LATIHAN</p>
+                                <p>KEMAHIRAN BELIA DAN SUKAN (ILKBS)</p>
+                                <p>MALAYSIA</p>
+                                <p class="mt-0.5">IKTBN CHEMBONG, NEGERI SEMBILAN</p>
+                            </div>
+                        </div>
+
+                        <div class="garisan-tajuk-d1ca py-2.5 text-center font-extrabold text-xs leading-snug">
+                            <p>PELAKSANAAN LATIHAN KEMAHIRAN</p>
+                            <p>MELALUI</p>
+                            <p>SISTEM PENILAIAN CGPA</p>
+                            <p>(${pType === 'UMUM_KBS' ? 'SUBJEK UMUM PERSIJILAN JPK' : esc(pType.replace('_', ' '))})</p>
+                        </div>
+
+                        <table class="w-full border-collapse border border-slate-900 text-[9px] leading-tight">
+                            <tbody>
+                                <tr>
+                                    <td class="border border-slate-900 sel-label-d1ca font-bold text-center px-1.5 py-2 w-[26%]">NAMA<br>CALON</td>
+                                    <td class="border border-slate-900 text-center font-bold px-2 py-2 uppercase">${esc(student.full_name)}</td>
+                                    <td rowspan="5" class="border border-slate-900 sel-label-d1ca text-center align-middle w-[24%] p-1">${photoHtml}</td>
+                                </tr>
+                                <tr><td class="border border-slate-900 sel-label-d1ca font-bold text-center p-1.5">NOMBOR MyKAD</td><td class="border border-slate-900 text-center font-bold p-1.5">${esc(formatMyKad(student.ic_number))}</td></tr>
+                                <tr><td class="border border-slate-900 sel-label-d1ca font-bold text-center p-1.5">KOD KBS<br>dan<br>PROGRAM</td><td class="border border-slate-900 text-center font-bold p-1.5 uppercase">${esc(student.course_code || '-')} (${esc(student.intake_session || '-')})</td></tr>
+                                <tr><td class="border border-slate-900 sel-label-d1ca font-bold text-center p-1.5">TAHAP</td><td class="border border-slate-900 text-center font-bold p-1.5">${semWord(levelNum)}</td></tr>
+                                <tr><td class="border border-slate-900 sel-label-d1ca font-bold text-center p-1.5">SEMESTER</td><td class="border border-slate-900 text-center font-bold p-1.5">${semWord(semNum)}</td></tr>
+                            </tbody>
+                        </table>
+
+                        <div class="pt-1">
+                            <p class="text-center font-extrabold text-[11px]">“ ILKBS PROFESIONAL TERUNGGUL ”</p>
+                            <div class="flex justify-between text-[8px] text-slate-500 mt-1"><span>VERSION 3.1</span><span>SEMESTER ${semNum}</span></div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Jana Helaian Kertas Penilaian Format Rasmi Fizikal ILKBS (100% Sebiji Kertas Konvensional)
+        function renderIlkbsPaperPages(detail, semNum) {
+            const sub = detail.submission || {};
+            const ex = detail.exam || {};
+            const ps = detail.ps || null;
+            const pvs = detail.pvs || null;
+            const allQ = detail.all_questions || [];
+            const rawAnswers = detail.answers || [];
+
+            // Gabungkan semua baris exam_questions (termasuk blok ARAHAN) bersama jawapan pelajar
+            const ansByQid = {};
+            rawAnswers.forEach((a) => { if (a.question_id) ansByQid[a.question_id] = a; });
+
+            let realQCounter = 0;
+            const mergedItems = allQ.length > 0
+                ? allQ.map((q) => {
+                    const ans = ansByQid[q.id] || {};
+                    const dispNo = q.question_type === 'ARAHAN' ? null : (++realQCounter);
+                    return { ...q, ...ans, question_type: q.question_type, question_text: q.question_text, dispNo };
+                })
+                : rawAnswers.map((a) => {
+                    const dispNo = a.question_type === 'ARAHAN' ? null : (++realQCounter);
+                    return { ...a, dispNo };
+                });
+
+            // Pecahkan helaian soalan terlebih dahulu supaya kita tahu jumlah muka surat sebenar (Page X of Y)
+            const questionChunks = [];
+            let curChunk = [];
+            let curWeight = 0;
+            mergedItems.forEach((item) => {
+                const qt = item.question_type || 'MCQ';
+                const w = qt === 'ARAHAN' ? 1.2 : ((qt !== 'MCQ' || item.image_url) ? 2.6 : 1);
+                if (curWeight + w > 3.6 && curChunk.length > 0) {
+                    questionChunks.push(curChunk);
+                    curChunk = [];
+                    curWeight = 0;
+                }
+                curChunk.push(item);
+                curWeight += w;
+            });
+            if (curChunk.length) questionChunks.push(curChunk);
+
+            const totalPaperPages = 1 + questionChunks.length + 1; // Muka Depan + Helaian Soalan + Muka Akhir Pengesahan
+
+            const pct = Number(sub.percentage) || 0;
+            const passed = Boolean(sub.is_passed);
+            const att = Number(sub.attempt_number) || 1;
+            const paperCode = ex.paper_code || '-';
+            const engSub = englishExamSubtitle(ex.title);
+            const subModsHtml = String(ex.sub_modules || '').trim()
+                ? String(ex.sub_modules).split(/\r?\n/).map((l) => `<div>${esc(l)}</div>`).join('')
+                : '-';
+
+            const pages = [];
+
+            // =========================================================================
+            // HALAMAN 1: MUKA HADAPAN KERTAS SOALAN (LOGO BULAT KBS DI TENGAH)
+            // =========================================================================
+            pages.push(`
+                <div class="page p-4 flex flex-col justify-between text-black font-kertas-ilkbs text-[8.5px]">
+                    <div>
+                        ${renderTopRunningHeader(paperCode, 1, totalPaperPages, false)}
+
+                        <div class="flex flex-col items-center text-center my-2">
+                            <img src="${KBS_LOGO_URL}" class="h-14 w-auto object-contain mb-1.5" onerror="this.style.display='none'">
+                            <div class="text-[10.5px] font-extrabold leading-tight tracking-wide">
+                                INSTITUSI LATIHAN<br>KEMAHIRAN BELIA DAN SUKAN
+                            </div>
+                            <div class="mt-2 text-[11px] font-extrabold uppercase leading-tight">${esc(ex.title || 'UJIAN TEORI 1')}</div>
+                            ${engSub ? `<div class="text-[10px] font-normal leading-tight">${esc(engSub)}</div>` : ''}
+                        </div>
+
+                        <table class="w-full border-collapse border border-black text-[8px] leading-snug">
+                            <tr>
+                                <td class="border border-black p-1.5 w-[28%]">
+                                    <div class="font-bold">KOD DAN NAMA SUBJEK /</div>
+                                    <div class="text-[7.5px]">SUBJECT'S CODE AND NAME</div>
+                                </td>
+                                <td colspan="5" class="border border-black p-1.5 text-center font-semibold">
+                                    <div>${esc(ex.subject_code || '-')}</div>
+                                    <div class="uppercase">${esc(ex.subject_name || '-')}</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <span class="font-bold">TAHAP /</span> LEVEL
+                                </td>
+                                <td colspan="2" class="border border-black p-1.5 text-center font-semibold">${esc(ex.level || '1')}</td>
+                                <td colspan="2" class="border border-black p-1.5 text-center font-bold">SEMESTER</td>
+                                <td class="border border-black p-1.5 text-center font-semibold">${semNum}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">NOMBOR DAN TAJUK MODUL /</div>
+                                    <div class="text-[7.5px]">MODULE TITLE AND NUMBER</div>
+                                </td>
+                                <td colspan="5" class="border border-black p-1.5 font-semibold uppercase">${esc(ex.module_title || '-')}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">NOMBOR DAN NAMA SUB MODUL /</div>
+                                    <div class="text-[7.5px]">SUB MODULE NUMBER AND NAME</div>
+                                </td>
+                                <td colspan="5" class="border border-black p-1.5 font-bold uppercase leading-relaxed">${subModsHtml}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">NAMA CALON /</div>
+                                    <div class="text-[7.5px]">CANDIDATE'S NAME</div>
+                                </td>
+                                <td colspan="3" class="border border-black p-1.5 font-extrabold uppercase text-blue-950">${esc(sub.student_name || '-')}</td>
+                                <td colspan="2" rowspan="2" class="border border-black p-1.5 text-center align-middle w-[24%]">
+                                    <div class="font-bold">TEMPOH /</div>
+                                    <div class="text-[7.5px] mb-1.5">DURATION :</div>
+                                    <div class="font-extrabold">${esc(ex.duration_minutes || 30)} MINIT</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">NO. KAD PENGENALAN /</div>
+                                    <div class="text-[7.5px]">IC NUMBER</div>
+                                </td>
+                                <td colspan="3" class="border border-black p-1.5 font-mono font-bold text-blue-950">${esc(formatMyKad(sub.student_ic))}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">KOD PROGRAM /</div>
+                                    <div class="text-[7.5px]">PROGRAMME CODE</div>
+                                </td>
+                                <td colspan="3" class="border border-black p-1.5 font-bold uppercase">${esc(sub.course_code || '-')}</td>
+                                <td colspan="2" rowspan="3" class="border border-black p-1.5 text-center align-middle">
+                                    <div class="font-bold">MARKAH /</div>
+                                    <div class="text-[7.5px] mb-2">SCORE :</div>
+                                    <div class="font-black text-red-700 text-xs underline px-2">${pct} %</div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td rowspan="2" class="border border-black p-1.5">
+                                    <div class="font-bold">* PENILAIAN /</div>
+                                    <div class="text-[7.5px]">ASSESSMENT</div>
+                                </td>
+                                <td rowspan="2" class="border border-black p-1 text-center align-middle w-[13%] text-[7.5px]">
+                                    ${att === 1 ? '<span class="pil-bulat-biru">KALI<br>PERTAMA</span>' : 'KALI<br>PERTAMA'}
+                                </td>
+                                <td colspan="2" class="border border-black py-0.5 px-1 text-center">
+                                    <span class="font-bold">ULANGAN /</span> REPEAT
+                                </td>
+                            </tr>
+                            <tr>
+                                <td colspan="2" class="border border-black p-0">
+                                    <div class="grid grid-cols-3 divide-x divide-black text-center font-semibold">
+                                        ${[1, 2, 3].map((n) => `<div class="py-1">${att - 1 === n ? `<span class="bulatan-pen-biru">${n}</span>` : n}</div>`).join('')}
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-1.5">
+                                    <div class="font-bold">TARIKH PENILAIAN /</div>
+                                    <div class="text-[7.5px]">ASSESSMENT DATE</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-1.5 text-center font-bold">${formatDateMY(sub.submitted_at)}</td>
+                                <td class="border border-black p-1 text-center w-[16%]">
+                                    <div class="font-bold">* KEPUTUSAN</div>
+                                    <div class="text-[7.5px]">/ RESULT</div>
+                                </td>
+                                <td class="border border-black p-1 text-center w-[12%]">
+                                    ${passed ? '<span class="pil-bulat-biru">LULUS /<br><span class="font-normal text-[7px]">PASSED</span></span>' : '<span class="font-bold">LULUS /</span><br><span class="text-[7px]">PASSED</span>'}
+                                </td>
+                                <td class="border border-black p-1 text-center w-[12%]">
+                                    ${!passed ? '<span class="pil-bulat-biru">GAGAL /<br><span class="font-normal text-[7px]">FAILED</span></span>' : '<span class="font-bold">GAGAL /</span><br><span class="text-[7px]">FAILED</span>'}
+                                </td>
+                            </tr>
+                        </table>
+                        <div class="text-[7.5px] font-bold mt-1">Bulatkan pada yang bertanda (*)</div>
+                    </div>
+                    <div class="text-right text-[7.5px] text-slate-500">Cawangan Teknikal &amp; Kualiti Latihan • Version 3.1</div>
+                </div>
+            `);
+
+            // =========================================================================
+            // HALAMAN 2..N-1: HELAIAN SOALAN & JAWAPAN (LOGO PERISAI ILKBS DI PENJURU KIRI)
+            // =========================================================================
+            questionChunks.forEach((chunk, cIdx) => {
+                const pageNo = cIdx + 2;
+                const itemsHtml = chunk.map((a) => {
+                    const qType = a.question_type || 'MCQ';
+
+                    if (qType === 'ARAHAN') {
+                        const lines = String(a.question_text || '').trim().split(/\r?\n/);
+                        return `
+                            <div class="mb-2.5">
+                                <table class="w-full border-collapse border border-black text-[8.5px]">
+                                    <tr>
+                                        <td class="border border-black bg-gray-300 font-extrabold text-center py-0.5 px-1 w-[16%]">SECTION</td>
+                                        <td rowspan="2" class="border border-black p-1.5 align-top">
+                                            <div class="font-extrabold uppercase">${esc(lines[0] || '')}</div>
+                                            <div class="whitespace-pre-line leading-snug mt-0.5">${esc(lines.slice(1).join('\n'))}</div>
+                                            ${a.rubric ? `<div class="mt-1.5 p-1 border border-dashed border-black bg-slate-50 font-bold text-center">${esc(a.rubric)}</div>` : ''}
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td class="border border-black font-black text-center text-[11px] py-1.5">${esc(a.section_label || '')}</td>
+                                    </tr>
+                                </table>
+                                ${a.image_url ? `<img src="${esc(a.image_url)}" class="max-h-24 mx-auto object-contain border rounded mt-1">` : ''}
+                            </div>`;
+                    }
+
+                    if (qType === 'MCQ') {
+                        const opts = ['A', 'B', 'C', 'D'].map((h) => {
+                            const chosen = (a.selected_option || '').toUpperCase() === h;
+                            const tick = chosen ? `<span class="text-red-600 font-black ml-1.5">${a.is_correct ? '✓' : '✗'}</span>` : '';
+                            return `<div class="flex items-center gap-1.5 py-0.5 pl-2">
+                                ${chosen ? `<span class="bulatan-pen-biru">${h}.</span>` : `<strong class="w-4 text-center">${h}.</strong>`}
+                                <span>${esc(a['option_' + h.toLowerCase()] || '')}</span>${tick}
+                            </div>`;
+                        }).join('');
+                        return `<div class="pb-2 mb-2 border-b border-slate-200 text-[8.5px]">
+                            <div class="font-bold mb-0.5">${a.dispNo}. ${esc(a.question_text)}</div>
+                            ${a.image_url ? `<img src="${esc(a.image_url)}" class="max-h-20 object-contain border rounded my-1">` : ''}
+                            ${opts}
+                        </div>`;
+                    }
+
+                    if (qType === 'MATCHING') {
+                        let sPairs = {};
+                        try { sPairs = JSON.parse(a.answer_text || '{}') || {}; } catch (_) {}
+                        const keyPairs = Array.isArray(a.matching_pairs) ? a.matching_pairs : [];
+                        const rows = keyPairs.map((kp, idx) => {
+                            const chosen = sPairs[kp.left] || '-';
+                            const ok = chosen.trim().toUpperCase() === String(kp.right || '').trim().toUpperCase();
+                            return `<tr>
+                                <td class="border border-slate-400 p-1 font-bold w-[36%]">${idx + 1}. ${esc(kp.left)}</td>
+                                <td class="border border-slate-400 p-1 text-center font-black text-blue-700 w-[10%]">&rarr;</td>
+                                <td class="border border-slate-400 p-1 whitespace-pre-line text-blue-950">${esc(chosen)} <span class="text-red-600 font-black">${ok ? '✓' : '✗'}</span></td>
+                            </tr>`;
+                        }).join('');
+                        return `<div class="pb-2 mb-2 border-b border-slate-200 text-[8.5px]">
+                            <div class="flex justify-between items-start gap-2 mb-1">
+                                <span class="font-bold">${a.dispNo}. ${esc(a.question_text)}</span>
+                                <span class="shrink-0 font-black text-red-600 border border-red-500 rounded px-1.5 py-0.5 bg-red-50">✓ ${a.marks_awarded ?? 0}/${a.marks || 1}m</span>
+                            </div>
+                            <table class="w-full border-collapse text-[8px]">${rows}</table>
+                        </div>`;
+                    }
+
+                    return `<div class="pb-2 mb-2 border-b border-slate-200 text-[8.5px] space-y-1">
+                        <div class="flex justify-between items-start gap-2">
+                            <span class="font-bold whitespace-pre-line">${a.dispNo}. ${esc(a.question_text)}</span>
+                            <span class="shrink-0 font-black text-red-600 border border-red-500 rounded px-1.5 py-0.5 bg-red-50">✓ ${a.marks_awarded ?? 0}/${a.marks || 1}m</span>
+                        </div>
+                        ${a.answer_file_url && !a.answer_file_url.toLowerCase().endsWith('.pdf')
+                            ? `<img src="${esc(a.answer_file_url)}" class="max-h-48 mx-auto object-contain border border-slate-400 rounded p-1 bg-white">`
+                            : ''}
+                        ${a.answer_text ? `<div class="p-1.5 border border-blue-300 rounded bg-blue-50/40 text-blue-950 font-bold whitespace-pre-line">${esc(a.answer_text)}</div>` : ''}
+                        ${a.ps_remark ? `<div class="text-[8px] text-red-700 italic">Catatan PS: ${esc(a.ps_remark)}</div>` : ''}
+                    </div>`;
+                }).join('');
+
+                pages.push(`
+                    <div class="page p-4 flex flex-col justify-between text-black font-kertas-ilkbs">
+                        <div>
+                            ${renderTopRunningHeader(paperCode, pageNo, totalPaperPages, true)}
+                            ${itemsHtml}
+                        </div>
+                        <div class="text-right text-[7.5px] text-slate-500">Version 3.1</div>
+                    </div>
+                `);
+            });
+
+            // =========================================================================
+            // HALAMAN AKHIR: JADUAL PENGESAHAN PS & PVS (LOGO PERISAI ILKBS DI PENJURU KIRI)
+            // =========================================================================
+            const isUlang = !passed;
+            const isMin = passed && att > 1;
+            pages.push(`
+                <div class="page p-4 flex flex-col justify-between text-black font-kertas-ilkbs text-[8.5px]">
+                    <div>
+                        ${renderTopRunningHeader(paperCode, totalPaperPages, totalPaperPages, true)}
+
+                        <table class="w-full border-collapse border border-black text-[8.5px] mt-1">
+                            <tr>
+                                <td class="border border-black p-2 w-[38%]">
+                                    <div class="font-bold">MARKAH KESELURUHAN /</div>
+                                    <div>TOTAL MARK</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-2 text-center font-black text-sm text-red-700 underline">${pct} %</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2">
+                                    <span class="font-bold">* KEPUTUSAN /</span> RESULT
+                                </td>
+                                <td class="border border-black p-2 text-center font-bold">${passed ? '<span class="pil-bulat-biru">LULUS</span>' : 'LULUS'}</td>
+                                <td class="border border-black p-2 text-center font-bold">${!passed ? '<span class="pil-bulat-biru">GAGAL</span>' : 'GAGAL'}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2 align-middle h-28">
+                                    <div class="underline mb-2">PENGAJAR SUBJEK (PS) :</div>
+                                    <div class="font-bold">NAMA DAN TANDATANGAN /</div>
+                                    <div>NAME AND SIGNATURE</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-2 align-bottom">
+                                    ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" class="max-h-12 object-contain mb-1">` : ''}
+                                    <div class="text-[8.5px] font-extrabold text-blue-900 uppercase leading-tight">
+                                        ${esc(ps?.full_name || '-')}<br>
+                                        ${esc(ps?.job_title || 'PENGAJAR SUBJEK (PS)')}
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2">
+                                    <div class="font-bold">TARIKH SEMAKAN /</div>
+                                    <div>MARKING DATE</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-2 font-bold">${formatDateMY(sub.ps_verified_at)}</td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2">
+                                    <span class="font-bold">* ULASAN PS /</span> PS's COMMENT
+                                </td>
+                                <td colspan="2" class="border border-black p-2 text-center font-bold">
+                                    ${isUlang ? '<span class="pil-bulat-biru">ULANG NILAI</span>' : 'ULANG NILAI'} /
+                                    ${isMin ? '<span class="pil-bulat-biru">MINIMUM LULUS</span>' : 'MINIMUM LULUS'}
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2 align-middle h-28">
+                                    <div class="underline mb-2">PEGAWAI VERIFIKASI SUBJEK (PVS) :</div>
+                                    <div class="font-bold">NAMA DAN TANDATANGAN /</div>
+                                    <div>NAME AND SIGNATURE</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-2 align-bottom">
+                                    ${pvs?.signature_url ? `<img src="${esc(pvs.signature_url)}" class="max-h-12 object-contain mb-1">` : ''}
+                                    <div class="text-[8.5px] font-extrabold text-emerald-900 uppercase leading-tight">
+                                        ${esc(pvs?.full_name || '-')}<br>
+                                        ${esc(pvs?.job_title || 'PEGAWAI VERIFIKASI SUBJEK (PVS)')}
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="border border-black p-2">
+                                    <div class="font-bold">TARIKH PENGESAHAN /</div>
+                                    <div>VALIDATION DATE</div>
+                                </td>
+                                <td colspan="2" class="border border-black p-2 font-bold">${formatDateMY(sub.pvs_verified_at)}</td>
+                            </tr>
+                        </table>
+                        <div class="text-[7.5px] font-bold mt-1.5">Bulatkan pada yang bertanda (*)</div>
+                    </div>
+                    <div class="text-right text-[7.5px] text-slate-500">Cawangan Teknikal &amp; Kualiti Latihan • Version 3.1</div>
+                </div>
+            `);
+
+            return pages;
+        }
+
+        async function initPortfolioBook() {
+            const params = new URLSearchParams(window.location.search);
+            const semParam = params.get('sem') || 'Sem 1';
+            const semNum = parseInt(semParam.replace(/[^0-9]/g, ''), 10) || 1;
+            const pType = params.get('type') || 'UMUM_KBS';
+            const icParam = params.get('ic');
+
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.replace('index.html'); return; }
+
+            let student = null;
+            if (icParam) {
+                const { data } = await supabaseClient.from('students_master').select('*').eq('ic_number', icParam.replace(/[^0-9]/g, '')).maybeSingle();
+                student = data;
+            } else {
+                const { data } = await supabaseClient.from('students_master').select('*').eq('user_id', session.user.id).maybeSingle();
+                student = data;
+            }
+
+            if (!student) {
+                document.getElementById('loading-msg').textContent = 'Rekod pelajar tidak ditemui.';
+                return;
+            }
+
+            document.getElementById('top-title').textContent = `Fail Kulit Keras e-Portfolio (${pType.replace('_', ' ')}) — ${semParam}`;
+            document.getElementById('top-subtitle').textContent = `${student.full_name} • ${student.course_code}`;
+
+            const { data: items } = await supabaseClient
+                .from('portfolio_items')
+                .select('*')
+                .eq('student_ic', student.ic_number)
+                .eq('semester', semParam)
+                .eq('portfolio_type', pType)
+                .order('filed_at', { ascending: true });
+
+            const details = [];
+            for (const item of (items || [])) {
+                const { data: det } = await supabaseClient.rpc('get_portfolio_submission_detail', {
+                    p_submission_id: item.submission_id
+                });
+                if (det?.success) {
+                    if (det.exam?.id) {
+                        const { data: qAll } = await supabaseClient
+                            .from('exam_questions')
+                            .select('*')
+                            .eq('exam_id', det.exam.id)
+                            .order('question_no', { ascending: true });
+                        det.all_questions = qAll || [];
+                    }
+                    details.push(det);
+                }
+            }
+
+            const pagesHtml = [];
+            // 1. Kulit Hadapan Lampiran D1C(a)
+            pagesHtml.push(renderFrontCoverD1Ca(student, semNum, pType));
+
+            // 2. Halaman Isi Kandungan
+            pagesHtml.push(`
+                <div class="page p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="border-b-2 border-slate-900 pb-2 mb-3">
+                            <p class="text-[9px] font-bold text-blue-800 uppercase">Rekod Bukti Penilaian Calon</p>
+                            <h3 class="text-xs font-extrabold">ISI KANDUNGAN FAIL KULIT KERAS</h3>
+                        </div>
+                        ${details.length === 0
+                            ? `<div class="p-5 border-2 border-dashed rounded-xl text-center text-xs text-slate-500 my-8">
+                                 Belum ada kertas penilaian difailkan dalam buku ini.<br><br>
+                                 Sila klik <strong>Masukkan ke Portfolio</strong> pada tab Rak 3 e-Portfolio anda selepas kertas disahkan oleh PS &amp; PVS.
+                               </div>`
+                            : `<table class="w-full text-[9.5px] border-collapse border border-slate-800">
+                                 <thead class="bg-slate-100 font-bold">
+                                     <tr><th class="p-1.5 border border-slate-800 text-left">Kod &amp; Penilaian</th><th class="p-1.5 border border-slate-800 text-center">Markah</th><th class="p-1.5 border border-slate-800 text-center">Keputusan</th></tr>
+                                 </thead>
+                                 <tbody>
+                                     ${details.map((d) => `
+                                         <tr>
+                                             <td class="p-1.5 border border-slate-800 font-bold">${esc(d.exam?.subject_code || '')} — ${esc(d.exam?.title || '')}</td>
+                                             <td class="p-1.5 border border-slate-800 text-center font-bold">${d.submission?.percentage || 0}%</td>
+                                             <td class="p-1.5 border border-slate-800 text-center font-bold text-emerald-700">${esc(d.submission?.result_label || 'LULUS')}</td>
+                                         </tr>`).join('')}
+                                 </tbody>
+                               </table>`
+                        }
+                    </div>
+                    <div class="text-[8.5px] text-slate-400 border-t pt-1.5 flex justify-between"><span>IKTBN CHEMBONG</span><span>Isi Kandungan</span></div>
+                </div>
+            `);
+
+            // 3. Helaian Kertas Penilaian Penuh ILKBS v3.1
+            details.forEach((det) => {
+                pagesHtml.push(...renderIlkbsPaperPages(det, semNum));
+            });
+
+            if (pagesHtml.length % 2 === 1) {
+                pagesHtml.push('<div class="page p-6 flex items-center justify-center text-xs text-slate-300 italic">Helaian Catatan Fail</div>');
+            }
+
+            // 4. Kulit Belakang
+            pagesHtml.push(`
+                <div class="page bg-slate-900 text-white p-8 flex flex-col items-center justify-between text-center" data-density="hard">
+                    <p class="text-[10px] tracking-widest uppercase text-amber-300">e-Portfolio Rasmi SAS</p>
+                    <div>
+                        <p class="text-sm font-extrabold text-amber-300">“ ILKBS PROFESIONAL TERUNGGUL ”</p>
+                        <p class="text-[11px] text-slate-300 mt-2">Disemak dan disahkan secara 2-peringkat oleh Pengajar Subjek (PS) &amp; Pegawai Verifikasi Subjek (PVS).</p>
+                    </div>
+                    <p class="text-[10px] text-slate-400">IKTBN Chembong</p>
+                </div>
+            `);
+
+            const bookEl = document.getElementById('buku-eportfolio');
+            bookEl.innerHTML = pagesHtml.join('');
+
+            // Sediakan juga salinan cetakan A4 penuh
+            document.getElementById('print-all-pages').innerHTML = pagesHtml
+                .map((h) => `<div class="print-sheet">${h}</div>`)
+                .join('');
+
+            document.getElementById('loading-msg').classList.add('hidden');
+
+            pageFlip = new St.PageFlip(bookEl, {
+                width: 460, height: 650, size: 'stretch',
+                minWidth: 310, maxWidth: 520, minHeight: 440, maxHeight: 735,
+                maxShadowOpacity: 0.45, showCover: true, usePortrait: true, mobileScrollSupport: false, flippingTime: 700
+            });
+            pageFlip.loadFromHTML(document.querySelectorAll('#buku-eportfolio .page'));
+            pageFlip.on('flip', (e) => {
+                playFlipSound();
+                document.getElementById('page-indicator').textContent = `Hal. ${e.data + 1} / ${pageFlip.getPageCount()}`;
+            });
+            document.getElementById('page-indicator').textContent = `Hal. 1 / ${pageFlip.getPageCount()}`;
+        }
+
+        document.addEventListener('DOMContentLoaded', initPortfolioBook);
+    </script>
+</body>
+</html>
