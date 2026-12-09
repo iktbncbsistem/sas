@@ -442,7 +442,8 @@ function renderDigitalQuestions() {
                             <div class="match-box match-right" data-idx="${i}" data-val="${escapeHtml(txt)}"
                                 style="border:2px solid #1f2328;border-radius:6px;padding:10px 12px;background:#fff;font-size:12.5px;line-height:1.4;cursor:pointer;position:relative;display:flex;align-items:center;gap:8px;">
                                 <span class="match-dot" style="width:12px;height:12px;border-radius:50%;border:2px solid #1d4ed8;background:#fff;flex-shrink:0;"></span>
-                                <span>${escapeHtml(txt)}</span>
+                             
+                                <span style="white-space:pre-line;">${escapeHtml(txt)}</span>
                             </div>
                         `).join('')}
                     </div>
