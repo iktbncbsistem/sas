@@ -887,7 +887,8 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     option_d: q.question_type === 'MCQ' ? q.option_d.trim() : null,
                     correct_answer: q.question_type === 'MCQ' ? q.correct_answer : null,
                     marks: parseFloat(q.marks) || 1,
-                    rubric: q.question_type !== 'MCQ' ? (q.rubric.trim() || null) : null
+                    rubric: q.question_type !== 'MCQ' ? (q.rubric.trim() || null) : null,
+                    matching_pairs: q.question_type === 'MATCHING' ? (q.matching_pairs || []).filter((p) => p.left.trim() && p.right.trim()) : []
                 }));
 
                 const { error: qErr } = await supabaseClient.from('exam_questions').insert(qInserts);
