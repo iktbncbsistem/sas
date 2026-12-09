@@ -230,6 +230,7 @@
             <div class="sticky-q-toolbar">
                 <strong id="questions-live-summary" style="font-size: 13.5px; color: #0969da;">0 Soalan | Jumlah: 0 Markah</strong>
                 <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-arahan" style="border-color:#0f172a;font-weight:700;">+ 📌 Kepala Seksyen / Arahan</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-mcq">+ Objektif (A/B/C/D)</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-match">+ 🔗 Padanan Garis (Matching)</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-text">+ Struktur / Isian Pendek</button>
@@ -363,7 +364,7 @@
                     option_c: q.option_c || '',
                     option_d: q.option_d || '',
                     correct_answer: q.correct_answer || 'A',
-                    marks: Number(q.marks) || 1,
+                    marks: q.question_type === 'ARAHAN' ? 0 : (Number(q.marks) || 1),
                     rubric: q.rubric || ''
                 }));
             } else {
