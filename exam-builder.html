@@ -395,7 +395,7 @@
                 marks: qType === 'MCQ' ? 1 : (qType === 'MATCHING' ? 25 : 5),
                 rubric: '',
                 image_url: '',
-                matching_pairs: defaultPairs
+                matching_pairs: defaultPairs,
                 shuffle_matching: true
             });
             renderDraftQuestions();
@@ -491,8 +491,7 @@
     </div>
 ` : (q.question_type === 'MATCHING' ? `
     <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:8px;padding:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-           <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:10px;">
                 <strong style="font-size:12.5px;color:#0969da;">Pasangan Jawapan Betul:</strong>
                 <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#1f2328;cursor:pointer;margin:0;background:#fff;padding:2px 8px;border:1px solid #80ccff;border-radius:6px;">
@@ -502,8 +501,7 @@
             </div>
             <button type="button" class="btn btn-sm btn-outline q-add-pair-btn">+ Tambah Baris</button>
         </div>
-            <button type="button" class="btn btn-sm btn-outline q-add-pair-btn">+ Tambah Baris</button>
-        </div>
+
         <div class="q-pairs-list" style="display:flex;flex-direction:column;gap:6px;">
             ${(q.matching_pairs || []).map((p, pIdx) => `
                 <div style="display:grid;grid-template-columns:1fr 24px 1.4fr 32px;gap:6px;align-items:center;">
