@@ -1142,13 +1142,14 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
     const btn = document.getElementById('btn-save-exam');
     btn.disabled = true; btn.textContent = 'Menyimpan kertas & soalan...';
 
+    let newlyCreatedExamId = null;
     try {
         let examId = editingExamId;
         if (examId) {
             const { error: upErr } = await supabaseClient.from('exams').update(payload).eq('id', examId);
             if (upErr) throw new Error(upErr.message);
             const { error: delErr } = await supabaseClient.from('exam_questions').delete().eq('exam_id', examId);
-            if (delErr) throw new Error('Kertas ini sudah mempunyai jawapan pelajar dan tidak boleh diubah struktur soalannya.');
+            if (delErr) throw new Error('Kertas ini sudah mempunyai jawapan pelajar dan tidak boleh diubah struktur soalannya: ' + delErr.message);
         } else {
             payload.course_name = activeGroup?.course_name || '';
             payload.is_active = true;
@@ -1159,6 +1160,7 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
             const { data: created, error: insErr } = await supabaseClient.from('exams').insert(payload).select().single();
             if (insErr || !created) throw new Error(insErr?.message || 'Gagal mencipta kertas soalan.');
             examId = created.id;
+            newlyCreatedExamId = created.id;
         }
 
         const qInserts = draftQuestions.map((q, idx) => ({
@@ -1178,12 +1180,19 @@ document.getElementById('exam-form').addEventListener('submit', async (e) => {
         }));
 
         const { error: qErr } = await supabaseClient.from('exam_questions').insert(qInserts);
-        if (qErr) throw new Error(qErr.message);
+        if (qErr) {
+            // Jika kertas baru gagal simpan soalan, padam kepala kertas kosong supaya tidak mengelirukan
+            if (newlyCreatedExamId) {
+                await supabaseClient.from('exams').delete().eq('id', newlyCreatedExamId);
+            }
+            throw new Error('Gagal menyimpan senarai soalan: ' + qErr.message);
+        }
 
         document.getElementById('exam-modal').classList.add('hidden');
-        showAlert(`Kertas soalan disimpan! Kod PIN Pelajar: ${payload.session_pin || 'Tiada PIN'}`, 'success');
+        showAlert(`Berjaya menyimpan ${qInserts.length} soalan! Kod PIN Pelajar: ${payload.session_pin || 'Tiada PIN'}`, 'success');
         await loadExams();
     } catch (err) {
+        window.alert('Ralat Simpanan: ' + err.message);
         showAlert(err.message);
     } finally {
         btn.disabled = false; btn.textContent = '🚀 Simpan Kertas Soalan & Buka PIN Sesi';
@@ -1236,7 +1245,17 @@ async function loadExams() {
                 await supabaseClient.from('exams').update({ is_active: !ex.is_active }).eq('id', ex.id);
                 await loadExams();
             });
-            actBox.append(btnEdit, btnTog);
+
+            const btnDel = document.createElement('button');
+            btnDel.className = 'btn btn-sm btn-danger-outline'; btnDel.textContent = 'Padam';
+            btnDel.addEventListener('click', async () => {
+                if (!window.confirm(`Padam kertas "${ex.title} (${ex.paper_code || '-'})"?`)) return;
+                const { error } = await supabaseClient.from('exams').delete().eq('id', ex.id);
+                if (error) showAlert('Tidak dapat memadam kertas ini: ' + error.message);
+                else await loadExams();
+            });
+
+            actBox.append(btnEdit, btnTog, btnDel);
         }
         tbody.appendChild(tr);
     });
