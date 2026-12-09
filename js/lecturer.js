@@ -1434,7 +1434,13 @@ function renderGradingAnswersList(canEditMarks) {
                         <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:3px;">Catatan Pemeriksa PS (Pilihan)</label>
                         <input type="text" class="inp-grade-rem" data-id="${item.id}" value="${escapeHtml(item.ps_remark || '')}" ${canEditMarks ? '' : 'disabled'} placeholder="Catatan pen merah..." style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
                     </div>
-                if ((q.question_type || 'MCQ') === 'MCQ') {
+               <div style="grid-column:span 2;">
+                        <label style="font-size:11.5px;font-weight:600;display:block;margin-bottom:3px;">Catatan Pemeriksa PS (Pilihan)</label>
+                        <input type="text" class="inp-grade-rem" data-id="${item.id}" value="${escapeHtml(item.ps_remark || '')}" ${canEditMarks ? '' : 'disabled'} placeholder="Catatan pen merah..." style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                    </div>
+                </div>
+            `;
+        }
             earned += a.is_correct ? qMax : 0;
         } else if (q.question_type === 'MATCHING') {
             earned += Number(a.marks_awarded || 0);
@@ -1459,6 +1465,8 @@ function recalcLiveGradeModal() {
         maxM += qMax;
         if ((q.question_type || 'MCQ') === 'MCQ') {
             earned += a.is_correct ? qMax : 0;
+        } else if (q.question_type === 'MATCHING') {
+            earned += Number(a.marks_awarded || 0);
         } else {
             const inp = document.querySelector(`.inp-grade-mark[data-id="${a.id}"]`);
             const val = inp ? Math.min(qMax, Math.max(0, parseFloat(inp.value) || 0)) : Number(a.marks_awarded || 0);
