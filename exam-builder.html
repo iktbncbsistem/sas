@@ -498,7 +498,7 @@
                 <div style="display:grid;grid-template-columns:1fr 24px 1.4fr 32px;gap:6px;align-items:center;">
                     <input type="text" class="p-left-inp" data-pidx="${pIdx}" placeholder="Kotak Kiri #${pIdx + 1} (cth: Quick Access Toolbar)" value="${escapeHtml(p.left)}" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
                     <span style="text-align:center;font-weight:800;color:#0969da;">&rarr;</span>
-                    <input type="text" class="p-right-inp" data-pidx="${pIdx}" placeholder="Pasangan Betul Kanan #${pIdx + 1}" value="${escapeHtml(p.right)}" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                    <textarea class="p-right-inp" data-pidx="${pIdx}" rows="2" placeholder="Pasangan Betul Kanan #${pIdx + 1} (Tekan Enter untuk baris baru)" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;font-family:inherit;resize:vertical;">${escapeHtml(p.right)}</textarea>
                     <button type="button" class="btn btn-sm btn-danger-outline p-del-btn" data-pidx="${pIdx}" style="padding:2px 6px;">&times;</button>
                 </div>
             `).join('')}
