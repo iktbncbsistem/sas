@@ -589,6 +589,24 @@
                     card.querySelector('.q-opt-c').addEventListener('input', (ev) => { q.option_c = ev.target.value; });
                     card.querySelector('.q-opt-d').addEventListener('input', (ev) => { q.option_d = ev.target.value; });
                     card.querySelector('.q-ans-sel').addEventListener('change', (ev) => { q.correct_answer = ev.target.value; });
+                } else if (q.question_type === 'MATCHING') {
+                    card.querySelector('.q-add-pair-btn').addEventListener('click', () => {
+                        q.matching_pairs = q.matching_pairs || [];
+                        q.matching_pairs.push({ left: '', right: '' });
+                        renderDraftQuestions();
+                    });
+                    card.querySelectorAll('.p-left-inp').forEach((inp) => {
+                        inp.addEventListener('input', (ev) => { q.matching_pairs[Number(inp.dataset.pidx)].left = ev.target.value; });
+                    });
+                    card.querySelectorAll('.p-right-inp').forEach((inp) => {
+                        inp.addEventListener('input', (ev) => { q.matching_pairs[Number(inp.dataset.pidx)].right = ev.target.value; });
+                    });
+                    card.querySelectorAll('.p-del-btn').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            q.matching_pairs.splice(Number(btn.dataset.pidx), 1);
+                            renderDraftQuestions();
+                        });
+                    });
                 } else {
                     card.querySelector('.q-rubric-inp').addEventListener('input', (ev) => { q.rubric = ev.target.value; });
                 }
