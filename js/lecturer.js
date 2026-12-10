@@ -861,8 +861,10 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
 
     const merged = orderedQuestions.map((q) => {
         const ans = ansByQid[q.id] || {};
-        if ((q.question_type || 'MCQ') === 'MATCHING') {
+       if ((q.question_type || 'MCQ') === 'MATCHING') {
             ans.marks_awarded = computeMatchingScore(q, ans);
+        } else if ((q.question_type || 'MCQ') === 'STRUKTUR_TEKS' && !ans.graded_by_ps) {
+            ans.marks_awarded = computeShortTextScore(q, ans);
         }
         return { q, ans };
     });
