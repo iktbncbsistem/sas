@@ -691,14 +691,7 @@
                             <input type="text" class="q-rubric-inp" placeholder="${isArahan ? 'Kotak Pilihan Jawapan / Word Bank jika ada (cth: Drop Cap  |  Workbook  |  Esc  |  Animations  |  F5)' : 'Skema Jawapan / Kriteria Rubrik (Rujukan Pemeriksa PS & AI Vision)'}" value="${escapeHtml(q.rubric)}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid ${isArahan ? '#0f172a' : '#d8b9ff'};background:#fff;border-radius:6px;font-size:13px;">
                         </div>
                    ` : ''))}
-```[cite: 28]
 
-Selepas itu, skrol ke bawah sedikit dan tambah **`?.`** pada 3 baris *event listener* ini (supaya tiada ralat bila kotak gambar & rubrik disembunyikan untuk `ARAHAN`):
-* `card.querySelector('.q-img-inp')?.addEventListener(...)`
-* `card.querySelector('.q-paste-btn')?.addEventListener(...)`
-* `card.querySelector('.q-rubric-inp')?.addEventListener(...)`
-
-Siap! Klik **Commit changes** dan tekan **`Ctrl + Shift + R`** pada halaman `exam-builder`.
                 `;
 
                 card.querySelector('.q-up-btn').addEventListener('click', () => moveDraftQuestion(idx, idx - 1, true));
@@ -766,7 +759,8 @@ Siap! Klik **Commit changes** dan tekan **`Ctrl + Shift + R`** pada halaman `exa
                     }
                 };
 
-                card.querySelector('.q-img-inp').addEventListener('change', (ev) => {
+                    
+                    card.querySelector('.q-img-inp')?.addEventListener('change', (ev) => {
                     const f = ev.target.files?.[0];
                     if (f) processImageBlob(f);
                 });
@@ -784,7 +778,7 @@ Siap! Klik **Commit changes** dan tekan **`Ctrl + Shift + R`** pada halaman `exa
                     }
                 });
 
-                card.querySelector('.q-paste-btn').addEventListener('click', async () => {
+                card.querySelector('.q-paste-btn')?.addEventListener('click', async () => {
                     if (!navigator.clipboard?.read) {
                         window.alert('Sila klik pada kotak teks soalan ini dan tekan Ctrl + V pada papan kekunci anda.');
                         return;
@@ -858,7 +852,7 @@ Siap! Klik **Commit changes** dan tekan **`Ctrl + Shift + R`** pada halaman `exa
                         });
                     });
                 } else {
-                    card.querySelector('.q-rubric-inp').addEventListener('input', (ev) => { q.rubric = ev.target.value; });
+                    card.querySelector('.q-rubric-inp')?.addEventListener('input', (ev) => { q.rubric = ev.target.value; });
                 }
 
                 list.appendChild(card);
