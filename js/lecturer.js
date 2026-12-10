@@ -71,10 +71,18 @@ function computeMatchingScore(q, ans) {
         const expected = String(kp.right || '').trim().toUpperCase();
         if (chosen && expected && chosen === expected) correctCount++;
     });
-
     return Number(((correctCount / keyPairs.length) * maxM).toFixed(2));
 }
-
+// Auto-semak Isian Pendek (Fill in the Blank) tanpa kira huruf besar/kecil (case-insensitive)
+function computeShortTextScore(q, ans) {
+    const maxM = Number(q?.marks) || 1;
+    const rubric = String(q?.rubric || '').trim().toLowerCase();
+    const studentAns = String(ans?.answer_text || '').trim().toLowerCase();
+    if (!rubric || !studentAns) return Number(ans?.marks_awarded || 0);
+    // Sokong beberapa jawapan betul dipisahkan dengan '|' atau '/' (cth: "f5 | F5 key")
+    const accepted = rubric.split(/[|/]/).map((s) => s.trim()).filter(Boolean);
+    return accepted.includes(studentAns) ? maxM : Number(ans?.marks_awarded || 0);
+}
 async function initLecturer() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.replace('index.html'); return; }
