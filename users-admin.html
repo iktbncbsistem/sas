@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pengurusan Pengguna | Senarai Pengguna — SAS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg-page: #f4f6f9;
+            --border-color: #d1d5db;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --link-blue: #1d6fa5;
+            --green-btn: #5cb85c;
+            --green-btn-hover: #4cae4c;
+            --yellow-filter: #fef9c3;
+            --danger-red: #dc2626;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            padding: 16px 20px 48px;
+            background: #ffffff;
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 13px;
+        }
+
+        .hidden { display: none !important; }
+
+        /* Bar Alat Atas (Seiras Gambar Rujukan) */
+        .top-action-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .btn-group-left, .role-tabs-right {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .tbtn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            border-radius: 4px;
+            border: 1px solid #cccccc;
+            background: #ffffff;
+            color: #333333;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+        .tbtn:hover:not(:disabled) { background: #f3f4f6; }
+        .tbtn:disabled { opacity: 0.48; cursor: not-allowed; }
+
+        .tbtn-green {
+            background: var(--green-btn);
+            border-color: #4cae4c;
+            color: #ffffff;
+        }
+        .tbtn-green:hover:not(:disabled) { background: var(--green-btn-hover); }
+
+        .role-tab {
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            border: 1px solid #cccccc;
+            border-radius: 4px;
+            background: #ffffff;
+            color: #333333;
+            cursor: pointer;
+        }
+        .role-tab:hover { background: #f3f4f6; }
+        .role-tab.active {
+            background: #e5e7eb;
+            border-color: #9ca3af;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        /* Breadcrumb */
+        .breadcrumb-bar {
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            border-radius: 4px;
+            padding: 8px 14px;
+            margin-bottom: 14px;
+            font-size: 12.5px;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        .breadcrumb-bar a {
+            color: var(--link-blue);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        /* Bar Paginasi */
+        .pagination-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+            font-size: 12.5px;
+        }
+        .page-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .pg-btn {
+            padding: 4px 9px;
+            border: 1px solid #d1d5db;
+            background: #ffffff;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 12px;
+            color: #374151;
+        }
+        .pg-btn:hover:not(:disabled) { background: #f3f4f6; }
+        .pg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        .pg-input {
+            width: 44px;
+            text-align: center;
+            padding: 4px;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .pg-size-select {
+            padding: 4px 8px;
+            border: 1px solid #d1d5db;
+            border-radius: 3px;
+            font-size: 12px;
+            background: #fff;
+        }
+
+        /* Jadual Utama */
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #d1d5db;
+        }
+        table.users-grid {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 920px;
+            font-size: 12.5px;
+        }
+        table.users-grid th, table.users-grid td {
+            border: 1px solid #d1d5db;
+            padding: 8px 10px;
+            text-align: left;
+            vertical-align: middle;
+        }
+        table.users-grid thead tr.header-row th {
+            background: #f9fafb;
+            font-weight: 700;
+            color: var(--link-blue);
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+        table.users-grid thead tr.header-row th.no-sort {
+            color: #111827;
+            cursor: default;
+        }
+        table.users-grid thead tr.filter-row td {
+            background: var(--yellow-filter);
+            padding: 5px 6px;
+        }
+        .col-filter-inp, .col-filter-sel {
+            width: 100%;
+            padding: 4px 7px;
+            border: 1px solid #cbd5e1;
+            border-radius: 3px;
+            font-size: 12px;
+            background: #ffffff;
+        }
+        table.users-grid tbody tr:hover {
+            background: #f8fafc;
+        }
+        table.users-grid tbody tr.row-blocked {
+            background: #fef2f2;
+        }
+
+        .row-act-icons {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .icon-btn {
+            background: none;
+            border: none;
+            padding: 2px 4px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--link-blue);
+            border-radius: 4px;
+        }
+        .icon-btn:hover { background: #e0f2fe; }
+
+        .badge-blocked {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #fee2e2;
+            color: #b91c1c;
+        }
+        .badge-active {
+            color: #15803d;
+            font-weight: 600;
+        }
+
+        /* Notifikasi */
+        .alert-banner {
+            padding: 9px 14px;
+            border-radius: 4px;
+            margin-bottom: 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+        }
+        .alert-success { background: #dcfce7; border: 1px solid #86efac; color: #166534; }
+        .alert-error { background: #fee2e2; border: 1px solid #fca5a5; color: #991b1b; }
+
+        /* Modal Edit / Lihat Profil */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(17, 24, 39, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+        .modal-box {
+            background: #ffffff;
+            border-radius: 6px;
+            width: 100%;
+            max-width: 520px;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+            overflow: hidden;
+        }
+        .modal-head {
+            background: #f3f4f6;
+            padding: 12px 16px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-head h3 { margin: 0; font-size: 14.5px; }
+        .modal-body { padding: 16px; }
+        .form-row { margin-bottom: 11px; }
+        .form-row label {
+            display: block;
+            font-size: 12px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            color: #374151;
+        }
+        .form-row input, .form-row select {
+            width: 100%;
+            padding: 7px 9px;
+            border: 1px solid #d1d5db;
+            border-radius: 4px;
+            font-size: 13px;
+        }
+        .modal-foot {
+            padding: 10px 16px;
+            background: #f9fafb;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="auth-loading" style="padding:40px;text-align:center;color:#6b7280;">
+        Menyemak kebenaran Admin Pengurusan Pengguna...
+    </div>
+
+    <div id="admin-users-app" class="hidden">
+        <div id="toast-alert" class="alert-banner hidden"></div>
+
+        <!-- BAR ALAT ATAS -->
+        <div class="top-action-bar">
+            <div class="btn-group-left">
+                <button type="button" id="btn-new-user" class="tbtn tbtn-green">➕ Baru</button>
+                <button type="button" id="btn-bulk-edit" class="tbtn" disabled>📝 Kemaskini</button>
+                <button type="button" id="btn-bulk-block" class="tbtn" disabled><span style="color:#dc2626;">🚫</span> Sekat</button>
+                <button type="button" id="btn-bulk-unblock" class="tbtn" disabled>↪️ Nyahsekat</button>
+                <button type="button" id="btn-bulk-delete" class="tbtn" disabled>🗑️ Hapus</button>
+            </div>
+
+            <div class="role-tabs-right" id="role-filter-tabs">
+                <button type="button" class="role-tab active" data-role="">Semua Peranan</button>
+                <button type="button" class="role-tab" data-role="lecturer">Pengajar</button>
+                <button type="button" class="role-tab" data-role="pvs">PVS</button>
+                <button type="button" class="role-tab" data-role="admin">Admin</button>
+                <button type="button" class="role-tab" data-role="student">Pelajar</button>
+            </div>
+        </div>
+
+        <!-- BREADCRUMB -->
+        <div class="breadcrumb-bar">
+            <div>
+                <a href="lecturer.html">🏠</a> &nbsp;/&nbsp;
+                <span>Pengurusan Pengguna</span> &nbsp;/&nbsp;
+                <strong>Senarai Pengguna</strong>
+            </div>
+            <div style="font-size:12px;">
+                Log masuk sebagai: <strong id="current-admin-email">-</strong>
+            </div>
+        </div>
+
+        <!-- BAR PAGINASI -->
+        <div class="pagination-bar">
+            <div class="page-controls">
+                <span>Halaman</span>
+                <button type="button" class="pg-btn" id="pg-first">&laquo;</button>
+                <button type="button" class="pg-btn" id="pg-prev">&lsaquo;</button>
+                <input type="text" class="pg-input" id="pg-current" value="1">
+                <button type="button" class="pg-btn" id="pg-next">&rsaquo;</button>
+                <button type="button" class="pg-btn" id="pg-last">&raquo;</button>
+                <span style="margin-left:6px;">dari <strong id="pg-total-pages">1</strong> jumlah halaman &nbsp;[Jumlah <strong id="pg-total-records">0</strong> rekod]</span>
+            </div>
+
+            <div>
+                <select id="pg-size" class="pg-size-select">
+                    <option value="20" selected>20</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- JADUAL SENARAI PENGGUNA -->
+        <div class="table-wrap">
+            <table class="users-grid">
+                <thead>
+                    <tr class="header-row">
+                        <th class="no-sort" style="width:34px;text-align:center;">
+                            <input type="checkbox" id="cb-all">
+                        </th>
+                        <th data-sort="ic_number">No. Kad Pengenalan</th>
+                        <th data-sort="full_name">Nama Penuh</th>
+                        <th data-sort="email">E-mel</th>
+                        <th data-sort="phone_mobile">Nombor Telefon Bimbit</th>
+                        <th class="no-sort">Peranan</th>
+                        <th class="no-sort">Status</th>
+                        <th data-sort="last_login_at">Log Masuk Terakhir <span id="sort-indicator">↓</span></th>
+                        <th class="no-sort" style="text-align:center;">Disekat</th>
+                        <th class="no-sort" style="width:70px;text-align:center;">Tindakan</th>
+                    </tr>
+                    <tr class="filter-row">
+                        <td></td>
+                        <td><input type="text" class="col-filter-inp" id="flt-ic" placeholder="Cari No. KP..."></td>
+                        <td><input type="text" class="col-filter-inp" id="flt-name" placeholder="Cari Nama..."></td>
+                        <td><input type="text" class="col-filter-inp" id="flt-email" placeholder="Cari E-mel..."></td>
+                        <td><input type="text" class="col-filter-inp" id="flt-phone" placeholder="Cari No. Tel..."></td>
+                        <td>
+                            <select class="col-filter-sel" id="flt-role">
+                                <option value="">Semua</option>
+                                <option value="lecturer">Pengajar (PS)</option>
+                                <option value="pvs">PVS</option>
+                                <option value="admin">Admin</option>
+                                <option value="student">Pelajar</option>
+                            </select>
+                        </td>
+                        <td>
+                            <select class="col-filter-sel" id="flt-status">
+                                <option value="">Semua</option>
+                                <option value="aktif">Aktif</option>
+                                <option value="disekat">Disekat</option>
+                            </select>
+                        </td>
+                        <td></td>
+                        <td></td>
+                        <td></td>
+                    </tr>
+                </thead>
+                <tbody id="users-tbody">
+                    <tr><td colspan="10" style="text-align:center;padding:20px;">Memuatkan senarai pengguna...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- MODAL EDIT / TAMBAH PROFIL PENGGUNA -->
+    <div id="edit-user-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3 id="modal-user-title">✏️ Kemaskini Profil Pengguna</h3>
+                <button type="button" id="btn-close-modal" style="background:none;border:none;font-size:18px;cursor:pointer;">&times;</button>
+            </div>
+            <form id="user-edit-form">
+                <div class="modal-body">
+                    <input type="hidden" id="edit-user-id">
+                    <div class="form-row">
+                        <label for="edit-ic">No. Kad Pengenalan (12 Digit)</label>
+                        <input type="text" id="edit-ic" maxlength="14" placeholder="cth: 740501066221">
+                    </div>
+                    <div class="form-row">
+                        <label for="edit-name">Nama Penuh Rasmi *</label>
+                        <input type="text" id="edit-name" required style="text-transform:uppercase;">
+                    </div>
+                    <div class="form-row">
+                        <label for="edit-email">Alamat E-mel *</label>
+                        <input type="email" id="edit-email" required>
+                    </div>
+                    <div class="form-row">
+                        <label for="edit-phone">Nombor Telefon Bimbit</label>
+                        <input type="text" id="edit-phone" placeholder="cth: 018-1234567">
+                    </div>
+                    <div class="form-row">
+                        <label for="edit-job">Jawatan / Cop Rasmi</label>
+                        <input type="text" id="edit-job" placeholder="cth: PENGAJAR SUBJEK (PS)">
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div class="form-row">
+                            <label for="edit-role">Peranan Sistem *</label>
+                            <select id="edit-role" required>
+                                <option value="student">Pelajar (student)</option>
+                                <option value="lecturer">Pengajar / PS (lecturer)</option>
+                                <option value="pvs">Pegawai Verifikasi / PVS (pvs)</option>
+                                <option value="admin">Admin Sistem (admin)</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label for="edit-blocked">Status Akaun</label>
+                            <select id="edit-blocked">
+                                <option value="false">Aktif</option>
+                                <option value="true">Disekat</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-foot">
+                    <button type="button" id="btn-cancel-modal" class="tbtn">Batal</button>
+                    <button type="submit" id="btn-save-user" class="tbtn tbtn-green">💾 Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL LIHAT BUTIRAN PENGGUNA (IKON MATA) -->
+    <div id="view-user-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="modal-head">
+                <h3>👁️ Butiran Profil Pengguna</h3>
+                <button type="button" id="btn-close-view" style="background:none;border:none;font-size:18px;cursor:pointer;">&times;</button>
+            </div>
+            <div class="modal-body" id="view-user-content" style="line-height:1.7;"></div>
+            <div class="modal-foot">
+                <button type="button" id="btn-ok-view" class="tbtn">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/supabase-config.js"></script>
+    <script>
+        let allUsers = [];
+        let filteredUsers = [];
+        let selectedIds = new Set();
+        let activeRoleTab = '';
+        let currentPage = 1;
+        let pageSize = 20;
+        let sortCol = 'last_login_at';
+        let sortAsc = false;
+        let currentAdminId = null;
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg, type = 'success') {
+            const el = document.getElementById('toast-alert');
+            el.textContent = msg;
+            el.className = `alert-banner ${type === 'error' ? 'alert-error' : 'alert-success'}`;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 4500);
+        }
+
+        function formatRoleLabel(role) {
+            if (role === 'admin') return 'Pengajar, Admin';
+            if (role === 'pvs') return 'Pengajar, PVS';
+            if (role === 'lecturer') return 'Pengajar';
+            return 'Pelajar';
+        }
+
+        function formatDateTimeMY(iso) {
+            if (!iso) return '-';
+            const d = new Date(iso);
+            if (Number.isNaN(d.getTime())) return '-';
+            const pad = (n) => String(n).padStart(2, '0');
+            let hrs = d.getHours();
+            const ampm = hrs >= 12 ? 'PM' : 'AM';
+            hrs = hrs % 12 || 12;
+            return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}, ${pad(hrs)}:${pad(d.getMinutes())} ${ampm}`;
+        }
+
+        async function initPage() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.replace('index.html'); return; }
+            currentAdminId = session.user.id;
+
+            const { data: me } = await supabaseClient
+                .from('profiles')
+                .select('role, email')
+                .eq('id', currentAdminId)
+                .single();
+
+            if (!me || me.role !== 'admin') {
+                window.alert('Akses terhad kepada peranan Admin sahaja.');
+                window.close();
+                window.location.replace('lecturer.html');
+                return;
+            }
+
+            document.getElementById('current-admin-email').textContent = me.email || session.user.email;
+            document.getElementById('auth-loading').classList.add('hidden');
+            document.getElementById('admin-users-app').classList.remove('hidden');
+
+            await fetchUsers();
+        }
+
+        async function fetchUsers() {
+            // Cuba baca semua lajur termasuk lajur baharu; fallback automatik jika SQL belum dijalankan
+            let res = await supabaseClient
+                .from('profiles')
+                .select('id, ic_number, full_name, email, phone_mobile, job_title, signature_url, role, is_blocked, last_login_at, created_at')
+                .order('full_name', { ascending: true });
+
+            if (res.error) {
+                res = await supabaseClient
+                    .from('profiles')
+                    .select('id, full_name, email, job_title, signature_url, role, created_at')
+                    .order('email', { ascending: true });
+            }
+
+            // Padankan No. KP pelajar dari students_master jika dalam profiles masih kosong
+            const { data: stRows } = await supabaseClient
+                .from('students_master')
+                .select('user_id, ic_number, full_name')
+                .not('user_id', 'is', null);
+
+            const stByUid = {};
+            (stRows || []).forEach((s) => { stByUid[s.user_id] = s; });
+
+            allUsers = (res.data || []).map((u) => {
+                const st = stByUid[u.id];
+                return {
+                    ...u,
+                    ic_number: u.ic_number || st?.ic_number || '',
+                    full_name: (u.full_name || st?.full_name || '-').toUpperCase(),
+                    phone_mobile: u.phone_mobile || '-',
+                    is_blocked: Boolean(u.is_blocked),
+                    last_login_at: u.last_login_at || u.created_at || null
+                };
+            });
+
+            selectedIds.clear();
+            updateBulkButtons();
+            applyFilters(true);
+        }
+
+        function applyFilters(resetPage = true) {
+            const fIc = document.getElementById('flt-ic').value.trim().toLowerCase();
+            const fName = document.getElementById('flt-name').value.trim().toLowerCase();
+            const fEmail = document.getElementById('flt-email').value.trim().toLowerCase();
+            const fPhone = document.getElementById('flt-phone').value.trim().toLowerCase();
+            const fRole = document.getElementById('flt-role').value;
+            const fStatus = document.getElementById('flt-status').value;
+
+            filteredUsers = allUsers.filter((u) => {
+                if (activeRoleTab && u.role !== activeRoleTab) return false;
+                if (fRole && u.role !== fRole) return false;
+                if (fIc && !(u.ic_number || '').toLowerCase().includes(fIc)) return false;
+                if (fName && !(u.full_name || '').toLowerCase().includes(fName)) return false;
+                if (fEmail && !(u.email || '').toLowerCase().includes(fEmail)) return false;
+                if (fPhone && !(u.phone_mobile || '').toLowerCase().includes(fPhone)) return false;
+                if (fStatus === 'aktif' && u.is_blocked) return false;
+                if (fStatus === 'disekat' && !u.is_blocked) return false;
+                return true;
+            });
+
+            filteredUsers.sort((a, b) => {
+                const va = String(a[sortCol] || '');
+                const vb = String(b[sortCol] || '');
+                return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+            });
+
+            if (resetPage) currentPage = 1;
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('users-tbody');
+            const total = filteredUsers.length;
+            const totalPages = Math.max(1, Math.ceil(total / pageSize));
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            document.getElementById('pg-total-records').textContent = total;
+            document.getElementById('pg-total-pages').textContent = totalPages;
+            document.getElementById('pg-current').value = currentPage;
+            document.getElementById('pg-first').disabled = currentPage <= 1;
+            document.getElementById('pg-prev').disabled = currentPage <= 1;
+            document.getElementById('pg-next').disabled = currentPage >= totalPages;
+            document.getElementById('pg-last').disabled = currentPage >= totalPages;
+
+            const slice = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+            tbody.innerHTML = '';
+
+            if (!slice.length) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:20px;color:#6b7280;">Tiada rekod pengguna ditemui.</td></tr>';
+                return;
+            }
+
+            slice.forEach((u) => {
+                const tr = document.createElement('tr');
+                if (u.is_blocked) tr.className = 'row-blocked';
+
+                tr.innerHTML = `
+                    <td style="text-align:center;">
+                        <input type="checkbox" class="row-cb" data-id="${u.id}" ${selectedIds.has(u.id) ? 'checked' : ''}>
+                    </td>
+                    <td style="font-family:monospace;font-size:12.5px;">${escapeHtml(u.ic_number || '-')}</td>
+                    <td><strong>${escapeHtml(u.full_name)}</strong></td>
+                    <td>${escapeHtml(u.email)}</td>
+                    <td>${escapeHtml(u.phone_mobile || '-')}</td>
+                    <td>${escapeHtml(formatRoleLabel(u.role))}</td>
+                    <td>${u.is_blocked ? '<span style="color:#dc2626;font-weight:700;">Tidak Aktif</span>' : '<span class="badge-active">Aktif</span>'}</td>
+                    <td>${escapeHtml(formatDateTimeMY(u.last_login_at))}</td>
+                    <td style="text-align:center;">${u.is_blocked ? '<span class="badge-blocked">Ya</span>' : ''}</td>
+                    <td style="text-align:center;">
+                        <div class="row-act-icons">
+                            <button type="button" class="icon-btn btn-view-u" title="Lihat Profil">👁️</button>
+                            <button type="button" class="icon-btn btn-edit-u" title="Edit Profil">✏️</button>
+                        </div>
+                    </td>
+                `;
+
+                tr.querySelector('.row-cb').addEventListener('change', (e) => {
+                    if (e.target.checked) selectedIds.add(u.id);
+                    else selectedIds.delete(u.id);
+                    updateBulkButtons();
+                });
+
+                tr.querySelector('.btn-view-u').addEventListener('click', () => openViewModal(u));
+                tr.querySelector('.btn-edit-u').addEventListener('click', () => openEditModal(u));
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateBulkButtons() {
+            const count = selectedIds.size;
+            document.getElementById('btn-bulk-edit').disabled = count !== 1;
+            document.getElementById('btn-bulk-block').disabled = count === 0;
+            document.getElementById('btn-bulk-unblock').disabled = count === 0;
+            document.getElementById('btn-bulk-delete').disabled = count === 0;
+        }
+
+        // Penapis Peranan Tab Kanan Atas
+        document.querySelectorAll('#role-filter-tabs .role-tab').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#role-filter-tabs .role-tab').forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeRoleTab = btn.dataset.role;
+                document.getElementById('flt-role').value = activeRoleTab;
+                applyFilters(true);
+            });
+        });
+
+        ['flt-ic', 'flt-name', 'flt-email', 'flt-phone'].forEach((id) => {
+            document.getElementById(id).addEventListener('input', () => applyFilters(true));
+        });
+        ['flt-role', 'flt-status'].forEach((id) => {
+            document.getElementById(id).addEventListener('change', () => applyFilters(true));
+        });
+
+        // Susunan Lajur
+        document.querySelectorAll('th[data-sort]').forEach((th) => {
+            th.addEventListener('click', () => {
+                const col = th.dataset.sort;
+                if (sortCol === col) sortAsc = !sortAsc;
+                else { sortCol = col; sortAsc = true; }
+                applyFilters(false);
+            });
+        });
+
+        // Paginasi
+        document.getElementById('pg-first').addEventListener('click', () => { currentPage = 1; renderTable(); });
+        document.getElementById('pg-prev').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderTable(); } });
+        document.getElementById('pg-next').addEventListener('click', () => { currentPage++; renderTable(); });
+        document.getElementById('pg-last').addEventListener('click', () => { currentPage = Math.max(1, Math.ceil(filteredUsers.length / pageSize)); renderTable(); });
+        document.getElementById('pg-size').addEventListener('change', (e) => { pageSize = parseInt(e.target.value, 10) || 20; currentPage = 1; renderTable(); });
+        document.getElementById('pg-current').addEventListener('change', (e) => {
+            const p = parseInt(e.target.value, 10);
+            if (p >= 1) { currentPage = p; renderTable(); }
+        });
+
+        document.getElementById('cb-all').addEventListener('change', (e) => {
+            const slice = filteredUsers.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+            slice.forEach((u) => {
+                if (e.target.checked) selectedIds.add(u.id);
+                else selectedIds.delete(u.id);
+            });
+            updateBulkButtons();
+            renderTable();
+        });
+
+        // Modal Lihat Profil (👁️)
+        function openViewModal(u) {
+            document.getElementById('view-user-content').innerHTML = `
+                <div><strong>No. Kad Pengenalan:</strong> ${escapeHtml(u.ic_number || '-')}</div>
+                <div><strong>Nama Penuh:</strong> ${escapeHtml(u.full_name)}</div>
+                <div><strong>E-mel:</strong> ${escapeHtml(u.email)}</div>
+                <div><strong>No. Telefon Bimbit:</strong> ${escapeHtml(u.phone_mobile || '-')}</div>
+                <div><strong>Jawatan / Cop:</strong> ${escapeHtml(u.job_title || '-')}</div>
+                <div><strong>Peranan:</strong> ${escapeHtml(formatRoleLabel(u.role))} (${escapeHtml(u.role)})</div>
+                <div><strong>Status:</strong> ${u.is_blocked ? 'Disekat' : 'Aktif'}</div>
+                ${u.signature_url ? `<div style="margin-top:8px;"><strong>Tandatangan Digital:</strong><br><img src="${escapeHtml(u.signature_url)}" style="max-height:70px;border:1px solid #d1d5db;padding:4px;margin-top:4px;"></div>` : ''}
+            `;
+            document.getElementById('view-user-modal').classList.remove('hidden');
+        }
+        document.getElementById('btn-close-view').addEventListener('click', () => document.getElementById('view-user-modal').classList.add('hidden'));
+        document.getElementById('btn-ok-view').addEventListener('click', () => document.getElementById('view-user-modal').classList.add('hidden'));
+
+        // Modal Edit / Baru (✏️ & + Baru)
+        function openEditModal(u = null) {
+            const isNew = !u;
+            document.getElementById('modal-user-title').textContent = isNew ? '➕ Daftar Pengguna Baharu' : '✏️ Kemaskini Profil Pengguna';
+            document.getElementById('edit-user-id').value = u?.id || '';
+            document.getElementById('edit-ic').value = u?.ic_number || '';
+            document.getElementById('edit-name').value = u?.full_name && u.full_name !== '-' ? u.full_name : '';
+            document.getElementById('edit-email').value = u?.email || '';
+            document.getElementById('edit-email').disabled = !isNew;
+            document.getElementById('edit-phone').value = u?.phone_mobile && u.phone_mobile !== '-' ? u.phone_mobile : '';
+            document.getElementById('edit-job').value = u?.job_title || '';
+            document.getElementById('edit-role').value = u?.role || 'lecturer';
+            document.getElementById('edit-blocked').value = String(Boolean(u?.is_blocked));
+            document.getElementById('edit-user-modal').classList.remove('hidden');
+        }
+
+        document.getElementById('btn-new-user').addEventListener('click', () => openEditModal(null));
+        document.getElementById('btn-bulk-edit').addEventListener('click', () => {
+            const id = Array.from(selectedIds)[0];
+            const u = allUsers.find((x) => x.id === id);
+            if (u) openEditModal(u);
+        });
+        document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('edit-user-modal').classList.add('hidden'));
+        document.getElementById('btn-cancel-modal').addEventListener('click', () => document.getElementById('edit-user-modal').classList.add('hidden'));
+
+        document.getElementById('user-edit-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-user-id').value;
+            const ic = document.getElementById('edit-ic').value.replace(/[^0-9]/g, '');
+            const fullName = document.getElementById('edit-name').value.trim().toUpperCase();
+            const email = document.getElementById('edit-email').value.trim().toLowerCase();
+            const phone = document.getElementById('edit-phone').value.trim();
+            const job = document.getElementById('edit-job').value.trim().toUpperCase();
+            const role = document.getElementById('edit-role').value;
+            const isBlocked = document.getElementById('edit-blocked').value === 'true';
+
+            if (!id) {
+                window.alert('Nota: Pengguna baharu perlu log masuk Google kali pertama di halaman utama SAS supaya ID Auth dijana, kemudian Admin boleh menetapkan peranan di sini.');
+                document.getElementById('edit-user-modal').classList.add('hidden');
+                return;
+            }
+
+            const btn = document.getElementById('btn-save-user');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                const { error } = await supabaseClient
+                    .from('profiles')
+                    .update({
+                        ic_number: ic || null,
+                        full_name: fullName,
+                        phone_mobile: phone || null,
+                        job_title: job || null,
+                        role,
+                        is_blocked: isBlocked
+                    })
+                    .eq('id', id);
+
+                if (error) throw new Error(error.message);
+
+                document.getElementById('edit-user-modal').classList.add('hidden');
+                showToast(`Profil ${fullName} berjaya dikemas kini!`);
+                await fetchUsers();
+            } catch (err) {
+                showToast('Gagal menyimpan profil: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '💾 Simpan Perubahan';
+            }
+        });
+
+        // Sekat / Nyahsekat / Hapus Pukal
+        async function setBlockStatus(blocked) {
+            const ids = Array.from(selectedIds);
+            if (!ids.length) return;
+            if (blocked && ids.includes(currentAdminId)) {
+                window.alert('Anda tidak boleh menyekat akaun Admin anda sendiri.');
+                return;
+            }
+            const label = blocked ? 'menyekat' : 'menyahsekat';
+            if (!window.confirm(`Adakah anda pasti mahu ${label} ${ids.length} pengguna dipilih?`)) return;
+
+            const { error } = await supabaseClient
+                .from('profiles')
+                .update({ is_blocked: blocked })
+                .in('id', ids);
+
+            if (error) { showToast(error.message, 'error'); return; }
+            showToast(`Berjaya ${label} ${ids.length} pengguna.`);
+            await fetchUsers();
+        }
+
+        document.getElementById('btn-bulk-block').addEventListener('click', () => setBlockStatus(true));
+        document.getElementById('btn-bulk-unblock').addEventListener('click', () => setBlockStatus(false));
+
+        document.getElementById('btn-bulk-delete').addEventListener('click', async () => {
+            const ids = Array.from(selectedIds);
+            if (!ids.length) return;
+            if (ids.includes(currentAdminId)) {
+                window.alert('Anda tidak boleh menghapuskan akaun Admin anda sendiri.');
+                return;
+            }
+            if (!window.confirm(`Hapus ${ids.length} rekod profil pengguna dipilih secara kekal?`)) return;
+
+            const { error } = await supabaseClient.from('profiles').delete().in('id', ids);
+            if (error) { showToast('Gagal menghapuskan rekod: ' + error.message, 'error'); return; }
+            showToast(`Berjaya menghapuskan ${ids.length} rekod pengguna.`);
+            await fetchUsers();
+        });
+
+        document.addEventListener('DOMContentLoaded', initPage);
+    </script>
+</body>
+</html>
