@@ -1,4 +1,4 @@
-// js/lecturer.js (v11 - Semakan PS, Verifikasi PVS & Cetakan PDF di Atas Kertas Fizikal A4 ILKBS 100% Sekata)
+// js/lecturer.js (v12 - Auto-Kira Markah Matching + Kekalkan Posisi Kotak Kanan Pelajar + Bulatan Pen Merah PS)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -6,7 +6,7 @@ const lecturerApp = document.getElementById('lecturer-app');
 const globalAlert = document.getElementById('global-alert');
 
 let currentUserId = null;
-let userRole = 'lecturer'; // 'lecturer' (PS), 'pvs' (PVS), 'admin'
+let userRole = 'lecturer';
 let staffProfile = { email: '', full_name: '', job_title: 'PENGAJAR SUBJEK', signature_url: '' };
 
 let refSessions = [];
@@ -24,7 +24,6 @@ const selectedIcs = new Set();
 let currentExams = [];
 let currentSubmissions = [];
 
-// State Meja Semakan PS / PVS di Atas Kertas Fizikal A4
 let activeGradingSub = null;
 let activeGradingExam = null;
 let activeGradingAnswers = [];
@@ -32,7 +31,6 @@ let activeGradingAllQuestions = [];
 let activeGradingStaffMap = {};
 let activeGradingMode = 'PS';
 
-// State Kanvas Tandatangan
 let sigCanvasHasNewStroke = false;
 let sigCanvasBound = false;
 
@@ -58,9 +56,25 @@ function maskIc(ic) {
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
 
-// ============================================================================
-// INIT & PROFIL TANDATANGAN DIGITAL PS / PVS
-// ============================================================================
+// Pengira Automatik Markah Matching (cth: 5 betul daripada 5 pasangan x 25 markah = 25m)
+function computeMatchingScore(q, ans) {
+    const maxM = Number(q?.marks) || 1;
+    const keyPairs = Array.isArray(q?.matching_pairs) ? q.matching_pairs : [];
+    if (!keyPairs.length) return Number(ans?.marks_awarded || 0);
+
+    let sPairs = {};
+    try { sPairs = JSON.parse(ans?.answer_text || '{}') || {}; } catch (_) {}
+
+    let correctCount = 0;
+    keyPairs.forEach((kp) => {
+        const chosen = String(sPairs[kp.left] || '').trim().toUpperCase();
+        const expected = String(kp.right || '').trim().toUpperCase();
+        if (chosen && expected && chosen === expected) correctCount++;
+    });
+
+    return Number(((correctCount / keyPairs.length) * maxM).toFixed(2));
+}
+
 async function initLecturer() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.replace('index.html'); return; }
@@ -118,7 +132,6 @@ function updateHeaderBar() {
     document.getElementById('lecturer-email').textContent = `(${staffProfile.email})`;
 }
 
-// Kanvas Tandatangan PS / PVS
 function bindSignatureCanvas() {
     if (sigCanvasBound) return;
     sigCanvasBound = true;
@@ -211,7 +224,6 @@ document.getElementById('btn-save-sig-profile').addEventListener('click', async 
     showAlert('Profil, Cop Jawatan & Tandatangan Digital berjaya disimpan!', 'success');
 });
 
-// Sidebar & Tab Navigasi
 document.getElementById('btn-toggle-sidebar-close').addEventListener('click', () => {
     document.getElementById('sidebar-groups').classList.add('collapsed');
     document.getElementById('btn-toggle-sidebar-open').style.display = 'block';
@@ -236,9 +248,6 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
     });
 });
 
-// ============================================================================
-// 1. KUMPULAN & IMPORT SENARAI PELAJAR EXCEL
-// ============================================================================
 async function importStudentsFromFile(file, group) {
     try {
         const buffer = await file.arrayBuffer();
@@ -437,9 +446,6 @@ document.getElementById('btn-archive-group').addEventListener('click', async () 
     await loadGroups();
 });
 
-// ============================================================================
-// 2. SENARAI PELAJAR
-// ============================================================================
 const hiddenExcel = document.getElementById('excel-file');
 document.getElementById('btn-import-excel-trigger').addEventListener('click', () => {
     if (!activeGroupId) { showAlert('Pilih kumpulan dahulu.'); return; }
@@ -615,9 +621,6 @@ document.getElementById('btn-delete-selected').addEventListener('click', async (
     await loadStudents();
 });
 
-// ============================================================================
-// 3. STUDIO KERTAS SOALAN DIGITAL & PIN SESI (TAB EXAM-BUILDER)
-// ============================================================================
 async function getGeminiApiKey() {
     const { data } = await supabaseClient.from('ai_settings').select('value').eq('key', 'gemini_api_key').maybeSingle();
     return data?.value?.trim() || '';
@@ -730,12 +733,13 @@ async function loadExams() {
 }
 
 // ============================================================================
-// 4. ENJIN KERTAS FIZIKAL A4 BERSEPADU (DIGUNA SERENTAK UNTUK SEMAKAN PS/PVS & CETAKAN)
+// 4. ENJIN KERTAS FIZIKAL A4 BERSEPADU (PADAT TANPA GAP BESAR & URUTAN MATCHING SAMA PELAJAR)
 // ============================================================================
-function paginatePaperItems(items) {
+function paginatePaperItems(items, hasInteractiveBoxes = false) {
     const pages = [];
     let current = [];
     let weight = 0;
+    const maxWeight = hasInteractiveBoxes ? 5.2 : 5.6;
 
     items.forEach((entry) => {
         const q = entry.q || {};
@@ -748,12 +752,12 @@ function paginatePaperItems(items) {
             weight = 0;
         }
 
-        const w = qType === 'ARAHAN' ? 1.0
-            : (qType === 'MATCHING' ? 4.0
-            : (qType === 'MCQ' ? (q.image_url ? 1.8 : 1.0)
-            : (qType === 'STRUKTUR_TEKS' ? 1.4 : 2.8)));
+        const w = qType === 'ARAHAN' ? 0.9
+            : (qType === 'MATCHING' ? 4.4
+            : (qType === 'MCQ' ? (q.image_url ? 1.85 : 1.0)
+            : (qType === 'STRUKTUR_TEKS' ? (hasInteractiveBoxes ? 1.15 : (q.image_url ? 1.65 : 0.78)) : 2.8)));
 
-        if (weight + w > 5.2 && hasRealInCurrent) {
+        if (weight + w > maxWeight && hasRealInCurrent) {
             pages.push(current);
             current = [];
             weight = 0;
@@ -767,8 +771,7 @@ function paginatePaperItems(items) {
     return pages;
 }
 
-// Lukis garis anak panah biru SVG bagi jawapan Matching calon (statik & jelas di atas kertas)
-function drawStaticMatchingLines(stageEl, pairMap, markerId) {
+function drawStaticMatchingLines(stageEl, pairMap, markerOkId, markerWrongId) {
     if (!stageEl) return;
     const svg = stageEl.querySelector('svg');
     if (!svg) return;
@@ -802,12 +805,12 @@ function drawStaticMatchingLines(stageEl, pairMap, markerId) {
         line.setAttribute('y2', y2);
         line.setAttribute('stroke', isOk ? '#1d4ed8' : '#dc2626');
         line.setAttribute('stroke-width', '2.6');
-        line.setAttribute('marker-end', `url(#${markerId})`);
+        line.setAttribute('marker-end', `url(#${isOk ? markerOkId : markerWrongId})`);
         svg.appendChild(line);
     });
 }
 
-function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansRows, psInfo, pvsInfo, interactivePsEdit = false, onMarkInput = null }) {
+function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansRows, psInfo, pvsInfo, interactivePsEdit = null, onMarkInput = null }) {
     const TPL = window.SAS_PAPER_TEMPLATES;
     TPL.injectPaperStyles();
     container.innerHTML = '';
@@ -822,12 +825,15 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
         ? [...allQuestions].sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
         : (ansRows || []).map((a) => a.exam_questions || {}).sort((a, b) => (a.question_no || 1) - (b.question_no || 1));
 
-    const merged = orderedQuestions.map((q) => ({
-        q,
-        ans: ansByQid[q.id] || {}
-    }));
+    const merged = orderedQuestions.map((q) => {
+        const ans = ansByQid[q.id] || {};
+        if ((q.question_type || 'MCQ') === 'MATCHING') {
+            ans.marks_awarded = computeMatchingScore(q, ans);
+        }
+        return { q, ans };
+    });
 
-    const questionSheets = paginatePaperItems(merged);
+    const questionSheets = paginatePaperItems(merged, interactivePsEdit !== null);
     const totalPages = 1 + questionSheets.length + 1;
     const group = groups.find((g) => g.id === activeGroupId);
     const studentObj = {
@@ -840,7 +846,6 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
     // 1. MUKA DEPAN (PAGE 1 OF X)
     const frontSheet = document.createElement('div');
     frontSheet.className = 'ilkbs-a4-sheet';
-    frontSheet.dataset.role = 'front-cover';
     frontSheet.innerHTML = TPL.renderFrontCoverHtml({
         exam,
         student: studentObj,
@@ -861,7 +866,7 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
         sheetEl.innerHTML = TPL.renderRunningHeader(exam?.paper_code || '-', pageNo, totalPages, true);
 
         const itemsWrap = document.createElement('div');
-        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:16px;';
+        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
 
         sheetEntries.forEach(({ q, ans }) => {
             const qType = q.question_type || 'MCQ';
@@ -876,18 +881,20 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
             dispNo++;
             const maxM = Number(q.marks) || 1;
             const qBlock = document.createElement('div');
-            qBlock.style.cssText = 'padding-bottom:12px;border-bottom:1px dashed #e2e8f0;';
+            qBlock.style.cssText = 'padding-bottom:10px;border-bottom:1px dashed #e2e8f0;';
 
             const imgHtml = q.image_url
                 ? `<div style="margin:8px 0 10px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:190px;max-width:100%;border:1px solid #cbd5e1;border-radius:4px;padding:4px;background:#fff;"></div>`
                 : '';
 
+            const awardedVal = ans.marks_awarded ?? 0;
+            const isZeroMark = Number(awardedVal) <= 0;
             const redScoreBadge = qType === 'MCQ'
                 ? `<span style="font-size:12px;font-weight:900;color:#dc2626;white-space:nowrap;">${ans.is_correct ? `✓ ${maxM}/${maxM}` : `✗ 0/${maxM}`}</span>`
-                : `<span style="font-size:12px;font-weight:900;color:#dc2626;border:1.5px solid #dc2626;background:#fff5f5;padding:1px 8px;border-radius:999px;white-space:nowrap;">✓ <span class="live-q-awarded" data-ansid="${ans.id || ''}">${ans.marks_awarded ?? 0}</span> / ${maxM}m</span>`;
+                : `<span style="font-size:12px;font-weight:900;color:#dc2626;border:1.5px solid #dc2626;background:#fff5f5;padding:1px 8px;border-radius:999px;white-space:nowrap;"><span class="live-q-sym" data-ansid="${ans.id || ''}">${isZeroMark ? '✗' : '✓'}</span> <span class="live-q-awarded" data-ansid="${ans.id || ''}">${awardedVal}</span> / ${maxM}m</span>`;
 
             qBlock.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:6px;">
                     <div style="font-size:13px;line-height:1.48;white-space:pre-line;color:#000;"><strong>${dispNo}.</strong> &nbsp;${escapeHtml(q.question_text || '')}</div>
                     ${redScoreBadge}
                 </div>
@@ -918,21 +925,39 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
                 });
 
             } else if (qType === 'MATCHING') {
-                let sPairs = {};
-                try { sPairs = JSON.parse(ans.answer_text || '{}') || {}; } catch (_) {}
+                let rawJson = {};
+                try { rawJson = JSON.parse(ans.answer_text || '{}') || {}; } catch (_) {}
+
+                const sPairs = {};
+                Object.keys(rawJson).forEach((k) => {
+                    if (k !== '_right_order') sPairs[k] = rawJson[k];
+                });
+
                 const keyPairs = Array.isArray(q.matching_pairs) ? q.matching_pairs : [];
                 const leftArr = keyPairs.map((p) => p.left);
-                const rightList = [];
-                keyPairs.forEach((p) => { if (p.right && !rightList.includes(p.right)) rightList.push(p.right); });
-                Object.values(sPairs).forEach((v) => { if (v && !rightList.includes(v)) rightList.push(v); });
 
-                const markerId = `marr_${q.id}_${Math.random().toString(36).slice(2, 6)}`;
+                // Guna _right_order yang disimpan semasa pelajar menjawab supaya kedudukan kotak kanan 100% sama!
+                let rightList = [];
+                if (Array.isArray(rawJson._right_order) && rawJson._right_order.length > 0) {
+                    rightList = [...rawJson._right_order];
+                } else {
+                    keyPairs.forEach((p) => { if (p.right && !rightList.includes(p.right)) rightList.push(p.right); });
+                    Object.values(sPairs).forEach((v) => { if (v && !rightList.includes(v)) rightList.push(v); });
+                }
+
+                const uid = `${q.id}_${Math.random().toString(36).slice(2, 6)}`;
+                const markerOkId = `mok_${uid}`;
+                const markerWrongId = `mwr_${uid}`;
+
                 bodyWrap.innerHTML = `
                     <div class="static-match-stage" style="position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:42px;align-items:start;margin-top:4px;">
                         <svg style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
                             <defs>
-                                <marker id="${markerId}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                <marker id="${markerOkId}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
                                     <path d="M0,0 L0,6 L7,3 z" fill="#1d4ed8"></path>
+                                </marker>
+                                <marker id="${markerWrongId}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                    <path d="M0,0 L0,6 L7,3 z" fill="#dc2626"></path>
                                 </marker>
                             </defs>
                         </svg>
@@ -962,7 +987,7 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
                     </div>
                 `;
                 const stageEl = bodyWrap.querySelector('.static-match-stage');
-                matchDrawCallbacks.push(() => drawStaticMatchingLines(stageEl, sPairs, markerId));
+                matchDrawCallbacks.push(() => drawStaticMatchingLines(stageEl, sPairs, markerOkId, markerWrongId));
 
             } else {
                 const fileHtml = ans.answer_file_url
@@ -978,19 +1003,18 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
                 bodyWrap.innerHTML = `
                     ${fileHtml}
                     ${ansTextHtml}
-                    ${(!interactivePsEdit && ans.ps_remark)
+                    ${(interactivePsEdit === null && ans.ps_remark)
                         ? `<div style="margin-top:4px;font-size:11.5px;color:#dc2626;font-style:italic;font-weight:600;">Catatan PS: ${escapeHtml(ans.ps_remark)}</div>`
                         : ''}
                 `;
 
-                // Kotak Pen Merah Interaktif Semasa Semakan PS / Verifikasi PVS
                 if (interactivePsEdit !== null && ans.id) {
                     const canEdit = interactivePsEdit === true;
                     const penBox = document.createElement('div');
                     penBox.className = 'red-pen-box no-print';
                     penBox.innerHTML = `
-                        ${q.rubric ? `<div style="font-size:11.5px;color:#334155;margin-bottom:6px;"><strong>📌 Skema / Rubrik:</strong> ${escapeHtml(q.rubric)}</div>` : ''}
-                        ${ans.ai_feedback ? `<div style="font-size:11.5px;color:#6b21a8;margin-bottom:6px;"><strong>🤖 Cadangan AI:</strong> ${escapeHtml(ans.ai_feedback)} (${ans.ai_suggested_marks ?? 0}/${maxM}m)</div>` : ''}
+                        ${q.rubric ? `<div style="font-size:11.5px;color:#334155;margin-bottom:5px;"><strong>📌 Skema / Rubrik:</strong> ${escapeHtml(q.rubric)}</div>` : ''}
+                        ${ans.ai_feedback ? `<div style="font-size:11.5px;color:#6b21a8;margin-bottom:5px;"><strong>🤖 Cadangan AI:</strong> ${escapeHtml(ans.ai_feedback)} (${ans.ai_suggested_marks ?? 0}/${maxM}m)</div>` : ''}
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
                             <div style="display:flex;align-items:center;gap:6px;">
                                 <label style="font-size:11.5px;font-weight:800;color:#dc2626;">✏️ Markah Pen Merah (0 - ${maxM}):</label>
@@ -1015,10 +1039,9 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
         container.appendChild(sheetEl);
     });
 
-    // 3. MUKA BELAKANG: PENGESAHAN PS & PVS (PAGE X OF X)
+    // 3. MUKA BELAKANG: PENGESAHAN PS & PVS
     const backSheet = document.createElement('div');
     backSheet.className = 'ilkbs-a4-sheet';
-    backSheet.dataset.role = 'back-cover';
     backSheet.innerHTML = TPL.renderBackCoverHtml({
         exam,
         submission: sub,
@@ -1030,14 +1053,16 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
     });
     container.appendChild(backSheet);
 
-    // Lukis garis SVG Matching selepas DOM siap dipapar
     setTimeout(() => { matchDrawCallbacks.forEach((fn) => fn()); }, 70);
 
     if (onMarkInput) {
         container.querySelectorAll('.inp-grade-mark').forEach((inp) => {
             inp.addEventListener('input', () => {
+                const v = parseFloat(inp.value) || 0;
                 const badgeSpan = container.querySelector(`.live-q-awarded[data-ansid="${inp.dataset.id}"]`);
-                if (badgeSpan) badgeSpan.textContent = inp.value || '0';
+                const symSpan = container.querySelector(`.live-q-sym[data-ansid="${inp.dataset.id}"]`);
+                if (badgeSpan) badgeSpan.textContent = v;
+                if (symSpan) symSpan.textContent = v <= 0 ? '✗' : '✓';
                 onMarkInput();
             });
         });
@@ -1047,7 +1072,7 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
 }
 
 // ============================================================================
-// 5. MEJA SEMAKAN 2-PERINGKAT (PS -> PVS -> e-PORTFOLIO) & CETAKAN ILKBS v3.1
+// 5. MEJA SEMAKAN 2-PERINGKAT (PS -> PVS -> e-PORTFOLIO)
 // ============================================================================
 document.getElementById('result-exam-select').addEventListener('change', (e) => loadExamSubmissions(e.target.value));
 
@@ -1103,10 +1128,11 @@ async function loadExamSubmissions(examId) {
 
         const act = tr.querySelector('.row-actions');
 
-        if ((userRole === 'lecturer' || userRole === 'admin') && vStatus === 'SELESAI') {
+        // PS boleh semak atau semak semula selagi PVS belum mengesahkan
+        if ((userRole === 'lecturer' || userRole === 'admin') && (vStatus === 'SELESAI' || vStatus === 'DISAHKAN_PS')) {
             const bPs = document.createElement('button');
-            bPs.className = 'btn btn-sm btn-accent';
-            bPs.textContent = '🔍 Semak & Sahkan PS';
+            bPs.className = `btn btn-sm ${vStatus === 'SELESAI' ? 'btn-accent' : 'btn-outline'}`;
+            bPs.textContent = vStatus === 'SELESAI' ? '🔍 Semak & Sahkan PS' : '✏️ Semak Semula PS';
             bPs.addEventListener('click', () => openGradingModal(sub, exam, 'PS'));
             act.appendChild(bPs);
         }
@@ -1141,7 +1167,6 @@ async function loadExamSubmissions(examId) {
     });
 }
 
-// Buka Meja Semakan PS / Verifikasi PVS (Terus di Atas Helaian Kertas Fizikal A4 Calon!)
 async function openGradingModal(sub, exam, mode) {
     if (!staffProfile.signature_url || !staffProfile.full_name) {
         window.alert('Sila lengkapkan Nama Penuh, Cop Jawatan dan Tandatangan Digital anda terlebih dahulu (klik butang "✍️ Profil, Cop & Tandatangan" di penjuru kanan atas).');
@@ -1161,7 +1186,16 @@ async function openGradingModal(sub, exam, mode) {
 
     if (error) { showAlert('Gagal memuatkan skrip jawapan: ' + error.message); return; }
 
-    activeGradingAnswers = (ansRows || []).sort((a, b) => (a.exam_questions?.question_no || 1) - (b.exam_questions?.question_no || 1));
+    // Pastikan markah Matching dikira semula secara automatik berdasarkan pasangan betul
+    activeGradingAnswers = (ansRows || [])
+        .map((a) => {
+            if ((a.exam_questions?.question_type || 'MCQ') === 'MATCHING') {
+                a.marks_awarded = computeMatchingScore(a.exam_questions, a);
+            }
+            return a;
+        })
+        .sort((a, b) => (a.exam_questions?.question_no || 1) - (b.exam_questions?.question_no || 1));
+
     activeGradingAllQuestions = allQs || [];
     activeGradingStaffMap = {};
     (staffRows || []).forEach((p) => { activeGradingStaffMap[p.id] = p; });
@@ -1256,7 +1290,7 @@ function recalcLiveGradeModal() {
         if (qType === 'MCQ') {
             earned += a.is_correct ? qMax : 0;
         } else if (qType === 'MATCHING') {
-            earned += Number(a.marks_awarded || 0);
+            earned += computeMatchingScore(q, a);
         } else {
             const inp = document.querySelector(`#grade-answers-list .inp-grade-mark[data-id="${a.id}"]`);
             const val = inp ? Math.min(qMax, Math.max(0, parseFloat(inp.value) || 0)) : Number(a.marks_awarded || 0);
@@ -1277,7 +1311,6 @@ function recalcLiveGradeModal() {
 
 document.getElementById('btn-close-grade-modal').addEventListener('click', () => document.getElementById('grade-modal').classList.add('hidden'));
 
-// Semak AI untuk Soalan Subjektif / Isian Pendek
 document.getElementById('btn-ai-grade-all').addEventListener('click', async () => {
     const apiKey = await getGeminiApiKey();
     if (!apiKey) { window.alert('Sila minta Admin simpan Kunci Gemini AI di tab Tetapan Admin & AI.'); return; }
@@ -1316,7 +1349,7 @@ document.getElementById('btn-ai-grade-all').addEventListener('click', async () =
     }
 });
 
-// Pengesahan Peringkat 1: PS
+// Pengesahan Peringkat 1: PS (Simpan sekali markah Matching yang dikira automatik ke dalam DB!)
 document.getElementById('btn-confirm-ps').addEventListener('click', async () => {
     if (!activeGradingSub) return;
     const btn = document.getElementById('btn-confirm-ps');
@@ -1326,8 +1359,17 @@ document.getElementById('btn-confirm-ps').addEventListener('click', async () => 
         for (const a of activeGradingAnswers) {
             const q = a.exam_questions || {};
             const qType = q.question_type || 'MCQ';
-            if (!['MCQ', 'MATCHING', 'ARAHAN'].includes(qType)) {
-                const qMax = Number(q.marks) || 1;
+            const qMax = Number(q.marks) || 1;
+
+            if (qType === 'MATCHING') {
+                const matchScore = computeMatchingScore(q, a);
+                const { error: mErr } = await supabaseClient.from('submission_answers').update({
+                    marks_awarded: matchScore,
+                    is_correct: matchScore >= qMax * 0.5,
+                    graded_by_ps: true
+                }).eq('id', a.id);
+                if (mErr) throw new Error(mErr.message);
+            } else if (!['MCQ', 'ARAHAN'].includes(qType)) {
                 const inpM = document.querySelector(`#grade-answers-list .inp-grade-mark[data-id="${a.id}"]`);
                 const inpR = document.querySelector(`#grade-answers-list .inp-grade-rem[data-id="${a.id}"]`);
                 const mVal = inpM ? Math.min(qMax, Math.max(0, parseFloat(inpM.value) || 0)) : Number(a.marks_awarded || 0);
@@ -1367,7 +1409,7 @@ document.getElementById('btn-confirm-ps').addEventListener('click', async () => 
 
         if (error) throw new Error(error.message);
         document.getElementById('grade-modal').classList.add('hidden');
-        showAlert('Pengesahan PS selesai! Rekod kini menunggu verifikasi PVS.', 'success');
+        showAlert('Pengesahan PS selesai! Markah penuh termasuk Matching telah dikemas kini dan sedia untuk verifikasi PVS.', 'success');
         await loadExamSubmissions(activeGradingExam.id);
     } catch (err) {
         showAlert('Ralat pengesahan PS: ' + err.message);
@@ -1376,7 +1418,6 @@ document.getElementById('btn-confirm-ps').addEventListener('click', async () => 
     }
 });
 
-// Pengesahan Peringkat 2: PVS -> Lepaskan ke Peti e-Portfolio Pelajar!
 document.getElementById('btn-confirm-pvs').addEventListener('click', async () => {
     if (!activeGradingSub) return;
     const btn = document.getElementById('btn-confirm-pvs');
@@ -1400,9 +1441,6 @@ document.getElementById('btn-confirm-pvs').addEventListener('click', async () =>
     }
 });
 
-// ============================================================================
-// 6. PRATONTON & CETAKAN KERTAS RASMI ILKBS v3.1 (100% SAMA DENGAN VERSI PELAJAR)
-// ============================================================================
 async function openFullIlkbsPaperModal(sub, exam) {
     const [{ data: ansRows }, { data: allQs }, { data: staffRows }] = await Promise.all([
         supabaseClient.from('submission_answers').select('*, exam_questions(*)').eq('submission_id', sub.id),
@@ -1433,9 +1471,6 @@ async function openFullIlkbsPaperModal(sub, exam) {
 document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('paper-modal').classList.add('hidden'));
 document.getElementById('btn-print-paper').addEventListener('click', () => window.print());
 
-// ============================================================================
-// 7. MOD ADMIN (KUNCI AI, SESI, KURSUS & PERANAN PENGGUNA PS / PVS / ADMIN)
-// ============================================================================
 async function checkGeminiKeyStatus() {
     const k = await getGeminiApiKey();
     const el = document.getElementById('gemini-key-status');
