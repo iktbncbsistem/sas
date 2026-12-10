@@ -289,7 +289,8 @@
                         <div class="grid-2">
                             <div>
                                 <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah A: Pilih Fail Word (.docx) atau PDF/Gambar (AI)</label>
-                                <input type="file" id="word-ai-file" accept=".docx,.pdf,image/*" style="font-size: 13px;">
+                                <input type="file" <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah A: Pilih Fail Word (.doc / .docx) atau PDF/Gambar (AI)</label>
+<input type="file" id="word-ai-file" accept=".doc,.docx,.pdf,image/*" style="font-size: 13px;"> accept=".docx,.pdf,image/*" style="font-size: 13px;">
                             </div>
                             <div>
                                 <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah B: Tampal Teks Soalan dari MS Word</label>
@@ -1005,7 +1006,53 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                 statusEl.textContent = '⚠️ Sila simpan Kunci Gemini AI di Dashboard Admin untuk membaca fail PDF/Gambar.';
             }
         }
+// Pengekstrak teks untuk fail Word lama (.doc / Word 97-2003)
+        function extractTextFromLegacyDoc(arrayBuffer) {
+            const bytes = new Uint8Array(arrayBuffer);
+            const chunks = [];
 
+            // 1. Cuba ekstrak teks UTF-16LE (format utama teks dalam .doc)
+            let current = '';
+            for (let i = 0; i < bytes.length - 1; i += 2) {
+                const code = bytes[i] | (bytes[i + 1] << 8);
+                if ((code >= 32 && code <= 126) || code === 10 || code === 13 || code === 9) {
+                    current += String.fromCharCode(code);
+                } else {
+                    if (current.trim().length >= 4) chunks.push(current.trim());
+                    current = '';
+                }
+            }
+            if (current.trim().length >= 4) chunks.push(current.trim());
+
+            let text = chunks.join('\n');
+
+            // 2. Fallback ASCII jika fail .doc disimpan dalam 8-bit ANSI
+            if (text.length < 80) {
+                const asciiChunks = [];
+                let acc = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    const b = bytes[i];
+                    if ((b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9) {
+                        acc += String.fromCharCode(b);
+                    } else {
+                        if (acc.trim().length >= 5) asciiChunks.push(acc.trim());
+                        acc = '';
+                    }
+                }
+                if (acc.trim().length >= 5) asciiChunks.push(acc.trim());
+                text = asciiChunks.join('\n');
+            }
+
+            // Buang baris metadata binari Word yang tidak berkaitan
+            return text
+                .replace(/\r/g, '\n')
+                .split('\n')
+                .map((l) => l.trim())
+                .filter((l) => l.length > 1 && !/^(Root Entry|WordDocument|SummaryInformation|Table|CompObj|Microsoft Word|Normal\.dot|Times New Roman|Calibri|Tahoma|Arial)/i.test(l))
+                .join('\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+        }
         document.getElementById('word-ai-file').addEventListener('change', async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -1017,6 +1064,12 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     const buf = await file.arrayBuffer();
                     const res = await mammoth.convertToHtml({ arrayBuffer: buf });
                     const txt = mammothHtmlToText(res.value);
+                    document.getElementById('raw-word-text').value = txt;
+                    await parseQuestionsWithAiOrFallback(txt, []);
+                    } else if (file.name.toLowerCase().endsWith('.doc')) {
+                    const buf = await file.arrayBuffer();
+                    const txt = extractTextFromLegacyDoc(buf);
+                    if (!txt) throw new Error('Tiada teks dapat dibaca daripada fail .doc ini. Sila simpan sebagai .docx atau PDF.');
                     document.getElementById('raw-word-text').value = txt;
                     await parseQuestionsWithAiOrFallback(txt, []);
                 } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
