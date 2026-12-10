@@ -55,7 +55,45 @@ function maskIc(ic) {
     if (clean.length < 6) return '****';
     return `${clean.slice(0, 6)}-**-${clean.slice(-2)}`;
 }
+// Pengesahan No. Kad Pengenalan Rasmi Malaysia (12 angka: YYMMDD + Kod Negeri JPN + 4 angka)
+function validateMyKad(rawIc) {
+    const ic = String(rawIc || '').replace(/[^0-9]/g, '');
+    if (ic.length !== 12) {
+        return { ok: false, message: 'No. Kad Pengenalan mesti tepat 12 angka (format: YYMMDDPB####).' };
+    }
 
+    const yy = parseInt(ic.slice(0, 2), 10);
+    const mm = parseInt(ic.slice(2, 4), 10);
+    const dd = parseInt(ic.slice(4, 6), 10);
+    const pb = ic.slice(6, 8);
+
+    if (mm < 1 || mm > 12) {
+        return { ok: false, message: `Kod bulan tidak sah (${ic.slice(2, 4)}). Mesti antara 01 hingga 12.` };
+    }
+
+    // Semak hari sah mengikut bulan & tahun lompat
+    const currentYY = new Date().getFullYear() % 100;
+    const fullYear = yy <= currentYY ? 2000 + yy : 1900 + yy;
+    const maxDay = new Date(fullYear, mm, 0).getDate();
+    if (dd < 1 || dd > maxDay) {
+        return { ok: false, message: `Kod hari tidak sah (${ic.slice(4, 6)}) bagi bulan ${ic.slice(2, 4)}/${fullYear}.` };
+    }
+
+    // Kod Negeri / Negara Lahir Rasmi JPN
+    const validPb = new Set([
+        '01','02','03','04','05','06','07','08','09','10','11','12','13','14','15','16',
+        '21','22','23','24','25','26','27','28','29','30','31','32','33','34','35','36',
+        '37','38','39','40','41','42','43','44','45','46','47','48','49','50','51','52',
+        '53','54','55','56','57','58','59','60','61','62','63','64','65','66','67','68',
+        '71','72','74','75','76','77','78','79','82','83','84','85','86','87','88','89',
+        '90','91','92','93','98','99'
+    ]);
+    if (!validPb.has(pb)) {
+        return { ok: false, message: `Kod negeri/tempat lahir (${pb}) tidak sah mengikut peraturan JPN.` };
+    }
+
+    return { ok: true, ic };
+}
 // Pengira Automatik Markah Matching (cth: 5 betul daripada 5 pasangan x 25 markah = 25m)
 function computeMatchingScore(q, ans) {
     const maxM = Number(q?.marks) || 1;
@@ -503,15 +541,19 @@ hiddenExcel.addEventListener('change', async () => {
     showAlert(`Berjaya import ${res.count} pelajar.`, 'success');
     await loadStudents();
 });
-
 document.getElementById('btn-add-student').addEventListener('click', () => document.getElementById('student-modal').classList.remove('hidden'));
 document.getElementById('btn-close-student-modal').addEventListener('click', () => document.getElementById('student-modal').classList.add('hidden'));
 document.getElementById('add-student-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const g = groups.find((x) => x.id === activeGroupId);
     if (!g) return;
-    const ic = document.getElementById('st-ic').value.replace(/[^0-9]/g, '').trim();
-    if (ic.length !== 12) { showAlert('No. KP mesti 12 digit.'); return; }
+    const checkIc = validateMyKad(document.getElementById('st-ic').value);
+    if (!checkIc.ok) {
+        showAlert(checkIc.message);
+        window.alert(checkIc.message);
+        return;
+    }
+    const ic = checkIc.ic;
     const { error } = await supabaseClient.from('students_master').upsert({
         ic_number: ic,
         full_name: document.getElementById('st-name').value.trim().toUpperCase(),
