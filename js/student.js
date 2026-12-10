@@ -1,4 +1,4 @@
-// js/student.js (v10 - Soalan Digital + Snap Kamera Auto-Kecilkan Saiz + Rak 3 e-Portfolio)
+// js/student.js (v11 - Kertas Soalan Fizikal A4 ILKBS Penuh: Muka Depan + Helaian Soalan + Muka Belakang)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -15,14 +15,14 @@ let activePortfolioSem = 'Sem 1';
 // State Sesi Peperiksaan Aktif
 let activeExam = null;
 let examQuestions = [];
-let answersMap = {}; // { [question_id]: { selected_option, answer_text, fileDataUrl, fileMime, fileName, sizeKb, hasCanvas } }
+let answersMap = {}; // { [question_id]: { selected_option, answer_text, fileDataUrl, fileMime, fileName, sizeKb, hasCanvas, matchCount } }
 let examEndTimeMs = 0;
 let timerInterval = null;
 let examRunning = false;
 let isSubmitting = false;
 let tabSwitchCount = 0;
 let lastWarnTime = 0;
-let cameraGraceUntil = 0; // Jeda anti-curang semasa pelajar buka kamera telefon untuk snap kertas jawapan
+let cameraGraceUntil = 0;
 let antiCheatBound = false;
 
 // State Kanvas Lukisan
@@ -49,6 +49,7 @@ function showMainView(viewEl) {
     viewExam.classList.add('hidden');
     viewThankyou.classList.add('hidden');
     document.getElementById('main-student-header').classList.toggle('hidden', viewEl === viewExam);
+    document.body.classList.toggle('exam-desk-bg', viewEl === viewExam);
     viewEl.classList.remove('hidden');
 }
 
@@ -100,7 +101,6 @@ async function compressImageToDataUrl(file, maxSidePx = 1200, quality = 0.74) {
 }
 
 function activateCameraGrace() {
-    // Beri 90 saat kebal supaya apabila kamera telefon dibuka, pelajar tidak dianggap menukar tab/curang
     cameraGraceUntil = Date.now() + 90000;
 }
 
@@ -110,9 +110,8 @@ window.addEventListener('focus', () => {
     }
 });
 
-// Simpan draf tempatan (supaya tak hilang jika browser refresh)
 function getDraftStorageKey(examId, attempt) {
-    return `sas_v10_draft_${examId}_${attempt || 1}`;
+    return `sas_v11_draft_${examId}_${attempt || 1}`;
 }
 
 function saveLocalDraft() {
@@ -182,7 +181,6 @@ async function initStudent() {
     await refreshPortfolioInboxBadge();
 }
 
-// Navigasi Tab Dewan Penilaian vs Rak 3 e-Portfolio
 document.getElementById('tab-btn-hall').addEventListener('click', () => {
     document.getElementById('tab-btn-hall').classList.add('active');
     document.getElementById('tab-btn-portfolio').classList.remove('active');
@@ -292,7 +290,7 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
         p_pin: pinVal
     });
 
-    btn.disabled = false; btn.textContent = 'Mula Menjawab →';
+    btn.disabled = false; btn.textContent = 'Buka Kertas Soalan →';
 
     if (error || !data?.success) {
         errEl.textContent = data?.message || error?.message || 'Gagal memulakan penilaian.';
@@ -300,29 +298,73 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
         return;
     }
 
-    const examToStart = pendingPinExam;
+    // Lengkapkan butiran Muka Depan kertas (module_title, sub_modules, level, cover_template) jika view tidak memulangkannya
+    let fullExamMeta = { ...pendingPinExam };
+    try {
+        const { data: exMeta } = await supabaseClient
+            .from('exams')
+            .select('paper_code, title, level, subject_code, subject_name, module_title, sub_modules, duration_minutes, semester, cover_template')
+            .eq('id', pendingPinExam.id)
+            .maybeSingle();
+        if (exMeta) fullExamMeta = { ...fullExamMeta, ...exMeta };
+    } catch (_) {}
+
     pendingPinExam = null;
     document.getElementById('pin-modal').classList.add('hidden');
-    await launchDigitalExamSession(examToStart, data.questions || []);
+    await launchDigitalExamSession(fullExamMeta, data.questions || []);
 });
 
 // ============================================================================
-// 3. DEWAN PEPERIKSAAN DIGITAL (MCQ + SNAP KAMERA AUTO-COMPRESS + KANVAS)
+// 3. DEWAN PEPERIKSAAN DIGITAL (KERTAS FIZIKAL A4 ILKBS DARI MUKA DEPAN KE BELAKANG)
 // ============================================================================
+function paginateQuestionsForStudentPaper(questions) {
+    const pages = [];
+    let current = [];
+    let weight = 0;
+
+    questions.forEach((q) => {
+        const qType = q.question_type || 'MCQ';
+        const hasRealInCurrent = current.some((x) => (x.question_type || 'MCQ') !== 'ARAHAN');
+
+        if (qType === 'ARAHAN' && hasRealInCurrent) {
+            pages.push(current);
+            current = [];
+            weight = 0;
+        }
+
+        const w = qType === 'ARAHAN' ? 1.0
+            : (qType === 'MATCHING' ? 4.0
+            : (qType === 'MCQ' ? (q.image_url ? 1.8 : 1.0)
+            : (qType === 'STRUKTUR_TEKS' ? 1.3 : 2.8)));
+
+        if (weight + w > 5.2 && hasRealInCurrent) {
+            pages.push(current);
+            current = [];
+            weight = 0;
+        }
+
+        current.push(q);
+        weight += w;
+    });
+
+    if (current.length) pages.push(current);
+    return pages;
+}
+
 async function launchDigitalExamSession(exam, rawQuestions) {
     activeExam = exam;
     answersMap = {};
     tabSwitchCount = 0;
 
-    // Cuba masuk skrin penuh (kecuali tugasan)
     if (!String(exam.title || '').includes('TUGASAN')) {
         try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
     }
 
-    // Asingkan MCQ (pilihan jawapan dirawak) & Soalan Bukan MCQ (ikut urutan asal)
-    const mcqs = rawQuestions
-        .filter((q) => (q.question_type || 'MCQ') === 'MCQ')
-        .map((q) => ({
+    // Kekalkan susunan seksyen & nombor asal kertas supaya blok ARAHAN duduk tepat di atas soalannya;
+    // pilihan jawapan A/B/C/D dalam setiap MCQ tetap dirawak
+    examQuestions = [...rawQuestions]
+        .sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
+        .map((q) => ((q.question_type || 'MCQ') === 'MCQ' ? {
             ...q,
             shuffledOptions: shuffleArray([
                 { orig: 'A', text: q.option_a },
@@ -330,15 +372,8 @@ async function launchDigitalExamSession(exam, rawQuestions) {
                 { orig: 'C', text: q.option_c },
                 { orig: 'D', text: q.option_d }
             ])
-        }));
+        } : q));
 
-    const nonMcqs = rawQuestions
-        .filter((q) => (q.question_type || 'MCQ') !== 'MCQ')
-        .sort((a, b) => (a.question_no || 1) - (b.question_no || 1));
-
-    examQuestions = [...mcqs, ...nonMcqs];
-
-    // Semak jika ada draf terdahulu
     const durMs = (Number(exam.duration_minutes) || 30) * 60 * 1000;
     examEndTimeMs = Date.now() + durMs;
     try {
@@ -365,216 +400,314 @@ async function launchDigitalExamSession(exam, rawQuestions) {
 }
 
 function renderDigitalQuestions() {
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    TPL.injectPaperStyles();
+
     const container = document.getElementById('digital-questions-container');
     container.innerHTML = '';
     const displayLetters = ['A', 'B', 'C', 'D'];
 
-    examQuestions.forEach((q, idx) => {
-        const qType = q.question_type || 'MCQ';
-        const saved = answersMap[q.id] || {};
-        const card = document.createElement('div');
-        card.className = 'q-card';
-        card.id = `qcard_${q.id}`;
+    const questionSheets = paginateQuestionsForStudentPaper(examQuestions);
+    const totalPaperPages = 1 + questionSheets.length + 1; // Muka Depan + Helaian Soalan + Muka Belakang
+    const paperCode = activeExam?.paper_code || '-';
 
-        const imgHtml = q.image_url
-            ? `<div style="margin:8px 0 12px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:220px;max-width:100%;border:1px solid var(--gh-border);border-radius:8px;padding:4px;background:#fff;"></div>`
-            : '';
+    // -------------------------------------------------------------------------
+    // 1. MUKA HADAPAN KERTAS SOALAN (PAGE 1 OF X) — IKUT PELAJAR LOG MASUK
+    // -------------------------------------------------------------------------
+    const frontSheet = document.createElement('div');
+    frontSheet.className = 'ilkbs-a4-sheet';
+    frontSheet.innerHTML = TPL.renderFrontCoverHtml({
+        exam: activeExam,
+        student: studentProfile,
+        attemptNumber: Number(activeExam?.next_attempt) || 1,
+        assessmentDate: new Date(),
+        totalPages: totalPaperPages,
+        showMarks: false
+    });
+    container.appendChild(frontSheet);
 
-        const headHtml = `
-            <div class="q-head">
-                <div class="q-title">${idx + 1}. ${escapeHtml(q.question_text)}</div>
-                <span class="q-marks-pill">${q.marks || 1} Markah</span>
-            </div>
-            ${imgHtml}
-            <div id="qerr_${q.id}" class="hidden" style="color:#cf222e;background:#ffebe9;border:1px solid #ff8182;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:700;margin-bottom:10px;">
-                ⚠️ Sila pilih jawapan atau snap gambar kertas jawapan anda bagi soalan ini.
-            </div>
-        `;
+    // -------------------------------------------------------------------------
+    // 2. HELAIAN-HELAIAN SOALAN INTERAKTIF (PAGE 2 .. X-1 OF X)
+    // -------------------------------------------------------------------------
+    let displayNo = 0;
+    const postInitQueue = [];
 
-        card.innerHTML = headHtml;
-        const bodyWrap = document.createElement('div');
+    questionSheets.forEach((sheetItems, sIdx) => {
+        const pageNo = sIdx + 2;
+        const sheetEl = document.createElement('div');
+        sheetEl.className = 'ilkbs-a4-sheet';
+        sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true);
 
-        if (qType === 'MCQ') {
-            (q.shuffledOptions || []).forEach((opt, oIdx) => {
-                const optRow = document.createElement('div');
-                optRow.className = `mcq-option ${saved.selected_option === opt.orig ? 'selected' : ''}`;
-                optRow.innerHTML = `
-                    <input type="radio" name="mcq_${q.id}" ${saved.selected_option === opt.orig ? 'checked' : ''} style="margin-top:3px;">
-                    <div><strong>${displayLetters[oIdx]}.</strong> ${escapeHtml(opt.text)}</div>
-                `;
-                optRow.addEventListener('click', () => {
-                    answersMap[q.id] = { selected_option: opt.orig };
-                    saveLocalDraft();
-                    bodyWrap.querySelectorAll('.mcq-option').forEach((el) => el.classList.remove('selected'));
-                    optRow.classList.add('selected');
-                    optRow.querySelector('input').checked = true;
-                    clearQuestionError(q.id);
+        const itemsWrap = document.createElement('div');
+        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:16px;';
+
+        sheetItems.forEach((q) => {
+            const qType = q.question_type || 'MCQ';
+
+            if (qType === 'ARAHAN') {
+                const secDiv = document.createElement('div');
+                secDiv.innerHTML = TPL.renderSectionHeaderHtml(q);
+                itemsWrap.appendChild(secDiv);
+                return;
+            }
+
+            displayNo++;
+            const saved = answersMap[q.id] || {};
+            const card = document.createElement('div');
+            card.className = 'paper-q-block';
+            card.id = `qcard_${q.id}`;
+
+            const imgHtml = q.image_url
+                ? `<div style="margin:8px 0 12px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:220px;max-width:100%;border:1px solid #cbd5e1;border-radius:4px;padding:4px;background:#fff;"></div>`
+                : '';
+
+            card.innerHTML = `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+                    <div style="font-size:13.5px;line-height:1.5;white-space:pre-line;color:#000;"><strong>${displayNo}.</strong> &nbsp;${escapeHtml(q.question_text)}</div>
+                    <span style="font-size:11px;font-weight:700;color:#475569;border:1px solid #cbd5e1;padding:1px 8px;border-radius:999px;white-space:nowrap;">[${q.marks || 1} Markah]</span>
+                </div>
+                ${imgHtml}
+                <div id="qerr_${q.id}" class="hidden" style="color:#cf222e;background:#ffebe9;border:1px solid #ff8182;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:700;margin-bottom:10px;">
+                    ⚠️ Sila lengkapkan jawapan anda bagi soalan ini sebelum menghantar kertas.
+                </div>
+            `;
+
+            const bodyWrap = document.createElement('div');
+            bodyWrap.style.paddingLeft = (qType === 'MATCHING' || qType === 'LUKISAN_KANVAS') ? '0' : '20px';
+
+            if (qType === 'MCQ') {
+                (q.shuffledOptions || []).forEach((opt, oIdx) => {
+                    const isSelected = saved.selected_option === opt.orig;
+                    const optRow = document.createElement('div');
+                    optRow.className = 'st-paper-mcq-opt';
+                    optRow.style.cssText = `display:flex;align-items:flex-start;gap:10px;padding:6px 10px;border:1.5px solid ${isSelected ? '#bfdbfe' : 'transparent'};background:${isSelected ? '#f0f8ff' : 'transparent'};border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:13px;color:#000;`;
+                    optRow.innerHTML = `
+                        <span class="mcq-let-circle" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;font-weight:800;flex-shrink:0;${isSelected ? 'border:2px solid #1d4ed8;color:#1e3a8a;background:#dbeafe;' : ''}">${displayLetters[oIdx]}.</span>
+                        <span style="padding-top:1px;">${escapeHtml(opt.text)}</span>
+                    `;
+                    optRow.addEventListener('click', () => {
+                        answersMap[q.id] = { selected_option: opt.orig };
+                        saveLocalDraft();
+                        bodyWrap.querySelectorAll('.st-paper-mcq-opt').forEach((el) => {
+                            el.style.background = 'transparent';
+                            el.style.borderColor = 'transparent';
+                            const c = el.querySelector('.mcq-let-circle');
+                            c.style.border = 'none'; c.style.color = '#000'; c.style.background = 'transparent';
+                        });
+                        optRow.style.background = '#f0f8ff';
+                        optRow.style.borderColor = '#bfdbfe';
+                        const circle = optRow.querySelector('.mcq-let-circle');
+                        circle.style.border = '2px solid #1d4ed8';
+                        circle.style.color = '#1e3a8a';
+                        circle.style.background = '#dbeafe';
+                        clearQuestionError(q.id);
+                    });
+                    bodyWrap.appendChild(optRow);
                 });
-                bodyWrap.appendChild(optRow);
-            });
-} else if (qType === 'MATCHING') {
-            const leftArr = Array.isArray(q.matching_left) ? q.matching_left : [];
-            const rightArr = Array.isArray(q.matching_right) ? q.matching_right : [];
-            bodyWrap.innerHTML = `
-                <div style="font-size:12px;color:#0969da;font-weight:600;margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
-                    <span>💡 Tarik garis (drag) dari kotak kiri ke kanan, ATAU ketik kotak kiri kemudian ketik kotak kanan.</span>
-                    <button type="button" class="btn btn-sm btn-outline m-reset-btn">🗑️ Padam Semua Garis</button>
-                </div>
-                <div class="match-stage" id="match_stage_${q.id}" style="position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:42px;align-items:start;user-select:none;touch-action:none;">
-                    <svg class="match-svg" id="match_svg_${q.id}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
-                        <defs>
-                            <marker id="arr_${q.id}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                                <path d="M0,0 L0,6 L7,3 z" fill="#1d4ed8"></path>
-                            </marker>
-                        </defs>
-                    </svg>
-                    <div class="match-col-left" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
-                        ${leftArr.map((txt, i) => `
-                            <div class="match-box match-left" data-idx="${i}" data-val="${escapeHtml(txt)}"
-                                style="border:2px solid #1f2328;border-radius:8px;padding:10px 12px;background:#fff;font-size:13px;font-weight:600;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                                <span>${i + 1}. ${escapeHtml(txt)}</span>
-                                <span class="match-dot" style="width:12px;height:12px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></span>
-                            </div>
-                        `).join('')}
-                    </div>
-                    <div class="match-col-right" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
-                        ${rightArr.map((txt, i) => `
-                            <div class="match-box match-right" data-idx="${i}" data-val="${escapeHtml(txt)}"
-                                style="border:2px solid #1f2328;border-radius:6px;padding:10px 12px;background:#fff;font-size:12.5px;line-height:1.4;cursor:pointer;position:relative;display:flex;align-items:center;gap:8px;">
-                                <span class="match-dot" style="width:12px;height:12px;border-radius:50%;border:2px solid #1d4ed8;background:#fff;flex-shrink:0;"></span>
-                             
-                                <span style="white-space:pre-line;">${escapeHtml(txt)}</span>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            `;
-            
-        } else if (qType === 'LUKISAN_KANVAS') {
-            bodyWrap.innerHTML = `
-                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;background:var(--gh-bg-subtle);padding:8px;border-radius:8px;margin-bottom:8px;">
-                    <div style="display:flex;gap:5px;">
-                        <button type="button" class="btn btn-sm btn-accent c-pen-blue">🔵 Pen Biru</button>
-                        <button type="button" class="btn btn-sm btn-outline c-pen-black">⚫ Hitam</button>
-                        <button type="button" class="btn btn-sm btn-outline c-eraser">🧽 Pemadam</button>
-                    </div>
-                    <div style="display:flex;gap:5px;">
-                        <button type="button" class="btn btn-sm btn-outline c-undo">↩️ Undur</button>
-                        <button type="button" class="btn btn-sm btn-danger-outline c-clear">🗑️ Padam</button>
-                    </div>
-                </div>
-                <canvas id="draw_canvas_${q.id}" width="700" height="400" style="width:100%;border:2px solid var(--gh-border);border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;"></canvas>
-            `;
-        } else {
-            // MOD HIBRID KONVENSIONAL + DIGITAL (TULIS ATAS KERTAS FIZIKAL -> KLIK BUTANG KAMERA & AUTO-COMPRESS!)
-            const hasSnap = Boolean(saved.fileDataUrl);
-            bodyWrap.innerHTML = `
-                <div class="camera-capture-box">
-                    <div style="font-size:12.5px;color:#0a3069;font-weight:600;margin-bottom:10px;">
-                        Tulis jawapan anda pada kertas jawapan yang diberikan oleh pengajar, kemudian klik butang di bawah untuk ambil gambar:
-                    </div>
-                    <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
-                        <label class="btn-snap-camera">
-                            📷 Snap Gambar Kertas Jawapan
-                            <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
-                        </label>
-                        <label class="btn btn-outline" style="cursor:pointer;">
-                            🖼️ Pilih Galeri / PDF
-                            <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
-                        </label>
-                    </div>
-                    <div style="font-size:11px;color:var(--gh-muted);margin-top:6px;">
-                        Saiz fail gambar akan dikecilkan secara automatik (~150 KB) supaya pantas dimuat naik.
-                    </div>
 
-                    <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
-                        ${hasSnap && saved.fileMime === 'application/pdf'
-                            ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
-                            : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Pratonton Kertas Jawapan">`
-                        }
-                        <div class="snap-info-txt" style="font-size:12px;font-weight:700;color:#1a7f37;">
-                            ${hasSnap ? `✓ Gambar kertas jawapan sedia (${saved.sizeKb || 140} KB)` : ''}
+            } else if (qType === 'MATCHING') {
+                const leftArr = Array.isArray(q.matching_left) ? q.matching_left : [];
+                const rightArr = Array.isArray(q.matching_right) ? q.matching_right : [];
+                bodyWrap.innerHTML = `
+                    <div style="font-size:11.5px;color:#0969da;font-weight:700;margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+                        <span>💡 Tarik garis (drag) dari kotak kiri ke kanan, ATAU ketik kotak kiri kemudian ketik kotak kanan.</span>
+                        <button type="button" class="btn btn-sm btn-outline m-reset-btn">🗑️ Padam Semua Garis</button>
+                    </div>
+                    <div class="match-stage" id="match_stage_${q.id}" style="position:relative;display:grid;grid-template-columns:1fr 1.25fr;gap:42px;align-items:start;user-select:none;touch-action:none;">
+                        <svg class="match-svg" id="match_svg_${q.id}" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;overflow:visible;">
+                            <defs>
+                                <marker id="arr_${q.id}" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                                    <path d="M0,0 L0,6 L7,3 z" fill="#1d4ed8"></path>
+                                </marker>
+                            </defs>
+                        </svg>
+                        <div class="match-col-left" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                            ${leftArr.map((txt, i) => `
+                                <div class="match-box match-left" data-idx="${i}" data-val="${escapeHtml(txt)}"
+                                    style="border:1.8px solid #000;border-radius:10px;padding:10px 12px;background:#fff;font-size:12.5px;font-weight:600;cursor:pointer;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                    <span>${i + 1}. ${escapeHtml(txt)}</span>
+                                    <span class="match-dot" style="width:11px;height:11px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="match-col-right" style="display:flex;flex-direction:column;gap:12px;z-index:3;">
+                            ${rightArr.map((txt, i) => `
+                                <div class="match-box match-right" data-idx="${i}" data-val="${escapeHtml(txt)}"
+                                    style="border:1.8px solid #000;border-radius:4px;padding:10px 12px;background:#fff;font-size:12px;line-height:1.4;cursor:pointer;position:relative;display:flex;align-items:center;gap:8px;">
+                                    <span class="match-dot" style="width:11px;height:11px;border-radius:50%;border:2px solid #1d4ed8;background:#fff;flex-shrink:0;"></span>
+                                    <span style="white-space:pre-line;">${escapeHtml(txt)}</span>
+                                </div>
+                            `).join('')}
                         </div>
                     </div>
-                </div>
+                `;
+                postInitQueue.push(() => initMatchingWidget(q, card));
 
-                <details style="margin-top:10px;font-size:12.5px;">
-                    <summary style="cursor:pointer;color:var(--gh-muted);font-weight:600;">⌨️ Atau taip jawapan jika menggunakan PC / Tablet (Pilihan)</summary>
-                    <textarea class="allow-input opt-text-ans" rows="3" placeholder="Taip jawapan atau catatan tambahan di sini (pilihan)..." style="width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--gh-border);border-radius:8px;font-family:inherit;font-size:13.5px;">${escapeHtml(saved.answer_text || '')}</textarea>
-                </details>
-            `;
+            } else if (qType === 'STRUKTUR_TEKS') {
+                // KOTAK TAIP JAWAPAN TERUS TERBUKA (SEBIJI KERTAS ISIAN TEMPAT KOSONG / STRUKTUR PENDEK)
+                const hasSnap = Boolean(saved.fileDataUrl);
+                bodyWrap.innerHTML = `
+                    <input type="text" class="allow-input opt-text-ans" value="${escapeHtml(saved.answer_text || '')}" placeholder="Taip jawapan anda di sini..."
+                        style="width:100%;max-width:480px;box-sizing:border-box;padding:8px 12px;border:none;border-bottom:2px solid #1d4ed8;background:#f8fafc;font-family:inherit;font-size:14px;font-weight:700;color:#1e3a8a;outline:none;">
 
-            const camInp = bodyWrap.querySelector('.inp-cam-snap');
-            const galInp = bodyWrap.querySelector('.inp-gal-pick');
-            const txtInp = bodyWrap.querySelector('.opt-text-ans');
+                    <details style="margin-top:8px;font-size:11.5px;">
+                        <summary style="cursor:pointer;color:#64748b;font-weight:600;">📷 Lampirkan gambar kiraan / lakaran tambahan (Pilihan)</summary>
+                        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                            <label class="btn btn-sm btn-outline" style="cursor:pointer;">
+                                📷 Snap Kamera
+                                <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
+                            </label>
+                            <label class="btn btn-sm btn-outline" style="cursor:pointer;">
+                                🖼️ Pilih Galeri / PDF
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
+                            </label>
+                        </div>
+                        <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
+                            ${hasSnap && saved.fileMime === 'application/pdf'
+                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12px;">📄 Fail PDF: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Lampiran">`
+                            }
+                        </div>
+                    </details>
+                `;
+                bindTextAndSnapInputs(q, bodyWrap);
 
-            camInp.addEventListener('click', activateCameraGrace);
-            galInp.addEventListener('click', activateCameraGrace);
+            } else if (qType === 'LUKISAN_KANVAS') {
+                bodyWrap.innerHTML = `
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;background:var(--gh-bg-subtle);padding:8px;border-radius:8px;margin-bottom:8px;">
+                        <div style="display:flex;gap:5px;">
+                            <button type="button" class="btn btn-sm btn-accent c-pen-blue">🔵 Pen Biru</button>
+                            <button type="button" class="btn btn-sm btn-outline c-pen-black">⚫ Hitam</button>
+                            <button type="button" class="btn btn-sm btn-outline c-eraser">🧽 Pemadam</button>
+                        </div>
+                        <div style="display:flex;gap:5px;">
+                            <button type="button" class="btn btn-sm btn-outline c-undo">↩️ Undur</button>
+                            <button type="button" class="btn btn-sm btn-danger-outline c-clear">🗑️ Padam</button>
+                        </div>
+                    </div>
+                    <canvas id="draw_canvas_${q.id}" width="700" height="400" style="width:100%;border:2px solid var(--gh-border);border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;"></canvas>
+                `;
+                postInitQueue.push(() => initQuestionDrawingCanvas(q.id, card));
 
-            const handleFileSelected = async (ev) => {
-                const file = ev.target.files?.[0];
-                if (!file) return;
-                const prevBox = document.getElementById(`snapprev_${q.id}`);
-                prevBox.classList.remove('hidden');
-                prevBox.innerHTML = '<div style="font-size:12.5px;font-weight:700;color:#0969da;">⏳ Mengecilkan saiz gambar...</div>';
+            } else {
+                // TULISAN_GAMBAR (KAMERA / FAIL PDF TUGASAN)
+                const hasSnap = Boolean(saved.fileDataUrl);
+                bodyWrap.innerHTML = `
+                    <div class="camera-capture-box">
+                        <div style="font-size:12.5px;color:#0a3069;font-weight:600;margin-bottom:10px;">
+                            Ambil gambar kertas jawapan bertulis atau muat naik fail PDF tugasan anda:
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+                            <label class="btn-snap-camera">
+                                📷 Snap Gambar Kertas Jawapan
+                                <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
+                            </label>
+                            <label class="btn btn-outline" style="cursor:pointer;">
+                                🖼️ Pilih Galeri / PDF
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
+                            </label>
+                        </div>
+                        <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
+                            ${hasSnap && saved.fileMime === 'application/pdf'
+                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Pratonton Kertas Jawapan">`
+                            }
+                            <div style="font-size:12px;font-weight:700;color:#1a7f37;">
+                                ${hasSnap ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <details style="margin-top:10px;font-size:12px;">
+                        <summary style="cursor:pointer;color:var(--gh-muted);font-weight:600;">⌨️ Catatan tambahan (Pilihan)</summary>
+                        <textarea class="allow-input opt-text-ans" rows="2" placeholder="Taip catatan tambahan di sini..." style="width:100%;box-sizing:border-box;margin-top:6px;padding:8px 10px;border:1px solid var(--gh-border);border-radius:8px;font-family:inherit;font-size:13px;">${escapeHtml(saved.answer_text || '')}</textarea>
+                    </details>
+                `;
+                bindTextAndSnapInputs(q, bodyWrap);
+            }
 
-                try {
-                    const existingTxt = answersMap[q.id]?.answer_text || '';
-                    if (file.type === 'application/pdf') {
-                        if (file.size > 2000000) {
-                            window.alert('Saiz fail PDF melebihi 2 MB.');
-                            prevBox.classList.add('hidden');
-                            return;
-                        }
-                        const pdfUrl = await new Promise((res, rej) => {
-                            const r = new FileReader();
-                            r.onload = () => res(r.result);
-                            r.onerror = rej;
-                            r.readAsDataURL(file);
-                        });
-                        const kb = Math.round(file.size / 1024);
-                        answersMap[q.id] = { fileDataUrl: pdfUrl, fileMime: 'application/pdf', fileName: file.name, sizeKb: kb, answer_text: existingTxt };
-                        prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">✓ Fail PDF Dilampirkan: ${escapeHtml(file.name)} (${kb} KB)</div>`;
-                    } else {
-                        const { dataUrl, approxKb } = await compressImageToDataUrl(file, 1200, 0.74);
-                        answersMap[q.id] = { fileDataUrl: dataUrl, fileMime: 'image/jpeg', fileName: file.name, sizeKb: approxKb, answer_text: existingTxt };
-                        prevBox.innerHTML = `
-                            <img src="${dataUrl}" alt="Kertas Jawapan">
-                            <div style="font-size:12px;font-weight:700;color:#1a7f37;">✓ Gambar kertas jawapan disimpan &amp; dikecilkan (${approxKb} KB)</div>
-                        `;
-                    }
-                    saveLocalDraft();
-                    clearQuestionError(q.id);
-                } catch (err) {
-                    window.alert('Gagal memproses gambar: ' + err.message);
-                }
-            };
+            card.appendChild(bodyWrap);
+            itemsWrap.appendChild(card);
+        });
 
-            camInp.addEventListener('change', handleFileSelected);
-            galInp.addEventListener('change', handleFileSelected);
-            txtInp.addEventListener('input', () => {
-                const cur = answersMap[q.id] || {};
-                cur.answer_text = txtInp.value;
-                answersMap[q.id] = cur;
-                saveLocalDraft();
-                if (txtInp.value.trim().length > 0) clearQuestionError(q.id);
-                else updateAnswerProgress();
-            });
-        }
-
-        card.appendChild(bodyWrap);
-        container.appendChild(card);
-
-        if (qType === 'LUKISAN_KANVAS') {
-            initQuestionDrawingCanvas(q.id, card);
-        }
-
-        if (qType === 'MATCHING') {
-            initMatchingWidget(q, card);
-        }
+        sheetEl.appendChild(itemsWrap);
+        sheetEl.insertAdjacentHTML('beforeend', TPL.renderFooter());
+        container.appendChild(sheetEl);
     });
 
+    // -------------------------------------------------------------------------
+    // 3. MUKA BELAKANG KERTAS SOALAN: PENGESAHAN PS & PVS (PAGE X OF X)
+    // -------------------------------------------------------------------------
+    const backSheet = document.createElement('div');
+    backSheet.className = 'ilkbs-a4-sheet';
+    backSheet.innerHTML = TPL.renderBackCoverHtml({
+        exam: activeExam,
+        totalPages: totalPaperPages,
+        pageNo: totalPaperPages,
+        showMarks: false
+    });
+    container.appendChild(backSheet);
+
+    postInitQueue.forEach((fn) => fn());
     updateAnswerProgress();
+}
+
+function bindTextAndSnapInputs(q, bodyWrap) {
+    const camInp = bodyWrap.querySelector('.inp-cam-snap');
+    const galInp = bodyWrap.querySelector('.inp-gal-pick');
+    const txtInp = bodyWrap.querySelector('.opt-text-ans');
+
+    camInp?.addEventListener('click', activateCameraGrace);
+    galInp?.addEventListener('click', activateCameraGrace);
+
+    const handleFileSelected = async (ev) => {
+        const file = ev.target.files?.[0];
+        if (!file) return;
+        const prevBox = document.getElementById(`snapprev_${q.id}`);
+        prevBox.classList.remove('hidden');
+        prevBox.innerHTML = '<div style="font-size:12px;font-weight:700;color:#0969da;">⏳ Mengecilkan saiz gambar...</div>';
+
+        try {
+            const existingTxt = answersMap[q.id]?.answer_text || '';
+            if (file.type === 'application/pdf') {
+                if (file.size > 2000000) {
+                    window.alert('Saiz fail PDF melebihi 2 MB.');
+                    prevBox.classList.add('hidden');
+                    return;
+                }
+                const pdfUrl = await new Promise((res, rej) => {
+                    const r = new FileReader();
+                    r.onload = () => res(r.result);
+                    r.onerror = rej;
+                    r.readAsDataURL(file);
+                });
+                const kb = Math.round(file.size / 1024);
+                answersMap[q.id] = { fileDataUrl: pdfUrl, fileMime: 'application/pdf', fileName: file.name, sizeKb: kb, answer_text: existingTxt };
+                prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12px;">✓ Fail PDF Dilampirkan: ${escapeHtml(file.name)} (${kb} KB)</div>`;
+            } else {
+                const { dataUrl, approxKb } = await compressImageToDataUrl(file, 1200, 0.74);
+                answersMap[q.id] = { fileDataUrl: dataUrl, fileMime: 'image/jpeg', fileName: file.name, sizeKb: approxKb, answer_text: existingTxt };
+                prevBox.innerHTML = `
+                    <img src="${dataUrl}" alt="Kertas Jawapan">
+                    <div style="font-size:11.5px;font-weight:700;color:#1a7f37;">✓ Gambar disimpan (${approxKb} KB)</div>
+                `;
+            }
+            saveLocalDraft();
+            clearQuestionError(q.id);
+        } catch (err) {
+            window.alert('Gagal memproses fail: ' + err.message);
+        }
+    };
+
+    camInp?.addEventListener('change', handleFileSelected);
+    galInp?.addEventListener('change', handleFileSelected);
+    txtInp?.addEventListener('input', () => {
+        const cur = answersMap[q.id] || {};
+        cur.answer_text = txtInp.value;
+        answersMap[q.id] = cur;
+        saveLocalDraft();
+        if (txtInp.value.trim().length > 0) clearQuestionError(q.id);
+        else updateAnswerProgress();
+    });
 }
 
 function initQuestionDrawingCanvas(qId, cardEl) {
@@ -673,8 +806,6 @@ function initQuestionDrawingCanvas(qId, cardEl) {
     });
 }
 
-
-
 function initMatchingWidget(q, cardEl) {
     const stage = cardEl.querySelector(`#match_stage_${q.id}`);
     const svg = cardEl.querySelector(`#match_svg_${q.id}`);
@@ -720,7 +851,7 @@ function initMatchingWidget(q, cardEl) {
         leftBoxes.forEach((lb) => {
             const lVal = lb.dataset.val;
             const rVal = pairMap[lVal];
-            lb.style.borderColor = (selectedLeftBox === lb) ? '#0969da' : (rVal ? '#1d4ed8' : '#1f2328');
+            lb.style.borderColor = (selectedLeftBox === lb) ? '#0969da' : (rVal ? '#1d4ed8' : '#000');
             lb.style.background = (selectedLeftBox === lb) ? '#ddf4ff' : '#fff';
 
             if (rVal) {
@@ -735,7 +866,7 @@ function initMatchingWidget(q, cardEl) {
                     line.setAttribute('x2', p2.x - 4);
                     line.setAttribute('y2', p2.y);
                     line.setAttribute('stroke', '#1d4ed8');
-                    line.setAttribute('stroke-width', '3');
+                    line.setAttribute('stroke-width', '2.8');
                     line.setAttribute('marker-end', `url(#arr_${q.id})`);
                     svg.appendChild(line);
                 }
@@ -745,7 +876,7 @@ function initMatchingWidget(q, cardEl) {
         const usedRights = new Set(Object.values(pairMap));
         rightBoxes.forEach((rb) => {
             const used = usedRights.has(rb.dataset.val);
-            rb.style.borderColor = used ? '#1d4ed8' : '#1f2328';
+            rb.style.borderColor = used ? '#1d4ed8' : '#000';
             rb.style.background = used ? '#f0f7ff' : '#fff';
         });
     };
@@ -753,7 +884,6 @@ function initMatchingWidget(q, cardEl) {
     const connectPair = (lb, rb) => {
         const lVal = lb.dataset.val;
         const rVal = rb.dataset.val;
-        // Elak dua kotak kiri berkongsi kotak kanan yang sama
         Object.keys(pairMap).forEach((k) => { if (pairMap[k] === rVal) delete pairMap[k]; });
         pairMap[lVal] = rVal;
         selectedLeftBox = null;
@@ -761,7 +891,6 @@ function initMatchingWidget(q, cardEl) {
         drawAllLines();
     };
 
-    // Mod 1: Tarik (Drag) menggunakan tetikus, jari atau stylus pen (Pointer Events)
     leftBoxes.forEach((lb) => {
         lb.addEventListener('pointerdown', (e) => {
             e.preventDefault();
@@ -801,7 +930,6 @@ function initMatchingWidget(q, cardEl) {
         draggingLeftBox = null;
     });
 
-    // Mod 2: Ketik (Tap) kotak kanan selepas pilih kotak kiri (sangat mudah di skrin telefon)
     rightBoxes.forEach((rb) => {
         rb.addEventListener('click', () => {
             if (selectedLeftBox) connectPair(selectedLeftBox, rb);
@@ -820,9 +948,10 @@ function initMatchingWidget(q, cardEl) {
 }
 
 function isQuestionAnswered(q) {
+    const qType = q.question_type || 'MCQ';
+    if (qType === 'ARAHAN') return true;
     const a = answersMap[q.id];
     if (!a) return false;
-    const qType = q.question_type || 'MCQ';
     if (qType === 'MCQ') return Boolean(a.selected_option);
     if (qType === 'MATCHING') return (a.matchCount || 0) >= (q.matching_left?.length || 1);
     if (qType === 'LUKISAN_KANVAS') return Boolean(a.hasCanvas && a.fileDataUrl);
@@ -836,8 +965,9 @@ function clearQuestionError(qId) {
 }
 
 function updateAnswerProgress() {
-    const count = examQuestions.filter(isQuestionAnswered).length;
-    document.getElementById('answer-progress').textContent = `Dijawab: ${count} / ${examQuestions.length}`;
+    const realQs = examQuestions.filter((q) => (q.question_type || 'MCQ') !== 'ARAHAN');
+    const count = realQs.filter(isQuestionAnswered).length;
+    document.getElementById('answer-progress').textContent = `Dijawab: ${count} / ${realQs.length}`;
 }
 
 // Pemasa & Anti-Curang
@@ -876,7 +1006,7 @@ function bindAntiCheatEvents() {
     const recordViolation = () => {
         if (!examRunning || isSubmitting) return;
         if (String(activeExam?.title || '').includes('TUGASAN')) return;
-        if (Date.now() < cameraGraceUntil) return; // Abaikan semasa kamera dibuka untuk snap jawapan!
+        if (Date.now() < cameraGraceUntil) return;
         if (Date.now() - lastWarnTime < 1500) return;
         lastWarnTime = Date.now();
 
@@ -902,11 +1032,11 @@ document.getElementById('btn-resume-exam').addEventListener('click', async () =>
     try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
 });
 
-// Semak & Hantar Jawapan (Muat naik gambar mampat ke Supabase Storage -> Panggil RPC)
 document.getElementById('btn-submit-exam').addEventListener('click', async () => {
     if (!examRunning || isSubmitting) return;
     let firstMissing = null;
     examQuestions.forEach((q) => {
+        if ((q.question_type || 'MCQ') === 'ARAHAN') return;
         const ok = isQuestionAnswered(q);
         document.getElementById(`qcard_${q.id}`)?.classList.toggle('unanswered-err', !ok);
         document.getElementById(`qerr_${q.id}`)?.classList.toggle('hidden', ok);
@@ -918,7 +1048,7 @@ document.getElementById('btn-submit-exam').addEventListener('click', async () =>
         return;
     }
 
-    if (!window.confirm('Hantar semua jawapan anda sekarang? Anda tidak boleh mengubah jawapan selepas dihantar.')) return;
+    if (!window.confirm('Hantar kertas jawapan anda sekarang? Anda tidak boleh mengubah jawapan selepas dihantar.')) return;
     await submitFinalExam('NORMAL');
 });
 
@@ -930,12 +1060,14 @@ async function submitFinalExam(reason = 'NORMAL') {
 
     const btn = document.getElementById('btn-submit-exam');
     btn.disabled = true;
-    btn.textContent = 'Memuat naik gambar jawapan & menyimpan...';
+    btn.textContent = 'Menyimpan & menghantar kertas jawapan...';
 
     try {
         const itemsPayload = [];
 
         for (const q of examQuestions) {
+            if ((q.question_type || 'MCQ') === 'ARAHAN') continue;
+
             const ans = answersMap[q.id] || {};
             let uploadedUrl = null;
 
@@ -947,7 +1079,7 @@ async function submitFinalExam(reason = 'NORMAL') {
                     .from('evidens-sas')
                     .upload(filePath, blob, { contentType: ans.fileMime || 'image/jpeg', upsert: true });
 
-                if (upErr) throw new Error('Gagal memuat naik gambar kertas jawapan: ' + upErr.message);
+                if (upErr) throw new Error('Gagal memuat naik lampiran jawapan: ' + upErr.message);
                 uploadedUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(filePath).data.publicUrl;
             }
 
@@ -983,7 +1115,7 @@ async function submitFinalExam(reason = 'NORMAL') {
         if (reason === 'AUTO_HANTAR_TUKAR_SKRIN_3X') {
             tyMsg.textContent = 'Penilaian ditamatkan secara automatik kerana melebihi had 3 kali amaran keluar skrin.';
         } else if (reason === 'MASA_TAMAT') {
-            tyMsg.textContent = 'Masa menjawab telah tamat dan semua jawapan anda telah dihantar secara automatik.';
+            tyMsg.textContent = 'Masa menjawab telah tamat dan kertas jawapan anda telah dihantar secara automatik.';
         } else {
             tyMsg.textContent = 'Kertas jawapan anda telah berjaya direkodkan. Sebaik sahaja disemak oleh PS dan disahkan oleh PVS, kertas anda akan masuk ke dalam Rak 3 e-Portfolio anda.';
         }
@@ -995,7 +1127,7 @@ async function submitFinalExam(reason = 'NORMAL') {
     } finally {
         isSubmitting = false;
         btn.disabled = false;
-        btn.textContent = 'Hantar Jawapan Akhir ✓';
+        btn.textContent = 'Hantar Kertas Jawapan Akhir ✓';
     }
 }
 
@@ -1216,7 +1348,6 @@ async function loadPortfolioShelfData() {
     `;
 }
 
-// Navigasi & Log Keluar
 document.getElementById('btn-ty-home').addEventListener('click', async () => {
     showMainView(viewList);
     await loadAvailableExams();
