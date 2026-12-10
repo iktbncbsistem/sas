@@ -8,7 +8,7 @@ const globalAlert = document.getElementById('global-alert');
 let currentUserId = null;
 let userRole = 'lecturer';
 let staffProfile = { email: '', full_name: '', job_title: 'PENGAJAR SUBJEK', signature_url: '' };
-
+ 
 let refSessions = [];
 let refCourses = [];
 let groups = [];
@@ -203,25 +203,59 @@ document.getElementById('btn-save-sig-profile').addEventListener('click', async 
     const jobTitle = document.getElementById('prof-job-title').value.trim().toUpperCase();
     if (!fullName) { window.alert('Sila masukkan Nama Penuh Rasmi anda.'); return; }
 
-    let sigUrl = staffProfile.signature_url || '';
-    if (sigCanvasHasNewStroke) {
-        sigUrl = document.getElementById('sig-canvas').toDataURL('image/png');
+    const btn = document.getElementById('btn-save-sig-profile');
+    btn.disabled = true;
+    btn.textContent = '⏳ Menyimpan profil & tandatangan...';
+
+    try {
+        let sigUrl = staffProfile.signature_url || '';
+
+        if (sigCanvasHasNewStroke) {
+            const srcCanvas = document.getElementById('sig-canvas');
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = 264;
+            outCanvas.height = 90;
+            outCanvas.getContext('2d').drawImage(srcCanvas, 0, 0, outCanvas.width, outCanvas.height);
+
+            const blob = await new Promise((res) => outCanvas.toBlob(res, 'image/png'));
+            const filePath = `tandatangan/sig_${currentUserId}_${Date.now()}.png`;
+
+            const { error: upErr } = await supabaseClient.storage
+                .from('evidens-sas')
+                .upload(filePath, blob, { contentType: 'image/png', upsert: true });
+
+            if (!upErr) {
+                sigUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(filePath).data.publicUrl;
+            } else {
+                sigUrl = outCanvas.toDataURL('image/png');
+            }
+        }
+
+        if (!sigUrl) {
+            window.alert('Sila lukis Tandatangan Digital anda di dalam kotak kanvas.');
+            return;
+        }
+
+        const { error } = await supabaseClient
+            .from('profiles')
+            .update({ full_name: fullName, job_title: jobTitle, signature_url: sigUrl })
+            .eq('id', currentUserId);
+
+        if (error) throw new Error(error.message);
+
+        staffProfile.full_name = fullName;
+        staffProfile.job_title = jobTitle;
+        staffProfile.signature_url = sigUrl;
+        updateHeaderBar();
+        document.getElementById('sig-modal').classList.add('hidden');
+        showAlert('Profil, Cop Jawatan & Tandatangan Digital berjaya disimpan!', 'success');
+    } catch (err) {
+        showAlert('Gagal menyimpan profil & tandatangan: ' + err.message);
+        window.alert('Gagal menyimpan (Semak sambungan internet / DNS ke Supabase): ' + err.message);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Simpan Profil & Tandatangan';
     }
-    if (!sigUrl) { window.alert('Sila lukis Tandatangan Digital anda di dalam kotak kanvas.'); return; }
-
-    const { error } = await supabaseClient
-        .from('profiles')
-        .update({ full_name: fullName, job_title: jobTitle, signature_url: sigUrl })
-        .eq('id', currentUserId);
-
-    if (error) { showAlert('Gagal menyimpan profil & tandatangan: ' + error.message); return; }
-
-    staffProfile.full_name = fullName;
-    staffProfile.job_title = jobTitle;
-    staffProfile.signature_url = sigUrl;
-    updateHeaderBar();
-    document.getElementById('sig-modal').classList.add('hidden');
-    showAlert('Profil, Cop Jawatan & Tandatangan Digital berjaya disimpan!', 'success');
 });
 
 document.getElementById('btn-toggle-sidebar-close').addEventListener('click', () => {
