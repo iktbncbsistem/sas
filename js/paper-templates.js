@@ -182,24 +182,30 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const sub = opts.submission || null;
         const totalPages = opts.totalPages || 2;
 
-        const paperCode = exam.paper_code || '-';
-        const titleVal = exam.title || 'UJIAN TEORI 1';
-        const engSub = getEnglishSubtitle(titleVal);
+        const up = (v) => String(v ?? '').trim().toUpperCase();
+
+        const paperCode = up(exam.paper_code || '-');
+        const titleVal = up(exam.title || 'UJIAN TEORI 1');
+        const engSub = up(getEnglishSubtitle(titleVal));
         const semNum = String(exam.semester || student.semester || '1').replace(/[^0-9]/g, '') || '1';
         const attemptNo = Number(opts.attemptNumber || sub?.attempt_number || exam.next_attempt || 1);
 
-        const subModsRaw = String(exam.sub_modules || '').trim();
+        const subjectCode = up(exam.subject_code || '-');
+        const subjectName = up(exam.subject_name || '-');
+        const levelVal = up(exam.level || '1');
+        const moduleTitle = up(exam.module_title || '-');
+
+        const subModsRaw = up(exam.sub_modules || '');
         const subModsHtml = subModsRaw
             ? subModsRaw.split(/\r?\n/).map((l) => `<div>${esc(l)}</div>`).join('')
             : '-';
 
-        const candidateName = student.full_name || sub?.student_name || '[AUTO: NAMA PELAJAR LOG MASUK]';
+        const candidateName = up(student.full_name || sub?.student_name || '[AUTO: NAMA PELAJAR LOG MASUK]');
         const candidateIc = (student.ic_number || sub?.student_ic)
             ? formatMyKad(student.ic_number || sub?.student_ic)
             : '[AUTO: NO. MYKAD PELAJAR]';
-        const progCode = student.course_code || sub?.course_code || opts.programCode || '-';
+        const progCode = up(student.course_code || sub?.course_code || opts.programCode || '-');
         const dateStr = formatDateMY(sub?.submitted_at || opts.assessmentDate || new Date());
-
         const isGraded = Boolean(sub && sub.percentage !== undefined && sub.percentage !== null && opts.showMarks);
         const pct = isGraded ? Number(sub.percentage) : null;
         const passed = isGraded ? Boolean(sub.is_passed) : null;
