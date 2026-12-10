@@ -1,4 +1,4 @@
-// js/student.js (v11 - Kertas Soalan Fizikal A4 ILKBS Penuh: Muka Depan + Helaian Soalan + Muka Belakang)
+// js/student.js (v12 - Simpan Urutan Kotak Kanan Matching & Pagination Padat Tanpa Gap Besar)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -12,10 +12,9 @@ let studentProfile = null;
 let pendingPinExam = null;
 let activePortfolioSem = 'Sem 1';
 
-// State Sesi Peperiksaan Aktif
 let activeExam = null;
 let examQuestions = [];
-let answersMap = {}; // { [question_id]: { selected_option, answer_text, fileDataUrl, fileMime, fileName, sizeKb, hasCanvas, matchCount } }
+let answersMap = {};
 let examEndTimeMs = 0;
 let timerInterval = null;
 let examRunning = false;
@@ -25,7 +24,6 @@ let lastWarnTime = 0;
 let cameraGraceUntil = 0;
 let antiCheatBound = false;
 
-// State Kanvas Lukisan
 const canvasCtxMap = {};
 const canvasHistoryMap = {};
 const canvasToolMap = {};
@@ -62,9 +60,6 @@ function shuffleArray(arr) {
     return copy;
 }
 
-// ============================================================================
-// PEMAMPAT GAMBAR KAMERA PINTAR (KECILKAN 5-8MB KE ~140KB SECARA AUTOMATIK)
-// ============================================================================
 function dataUrlToBlob(dataUrl) {
     const parts = dataUrl.split(',');
     const mime = parts[0].match(/:(.*?);/)?.[1] || 'image/jpeg';
@@ -111,7 +106,7 @@ window.addEventListener('focus', () => {
 });
 
 function getDraftStorageKey(examId, attempt) {
-    return `sas_v11_draft_${examId}_${attempt || 1}`;
+    return `sas_v12_draft_${examId}_${attempt || 1}`;
 }
 
 function saveLocalDraft() {
@@ -130,9 +125,6 @@ function clearLocalDraft(exam) {
     try { localStorage.removeItem(getDraftStorageKey(exam.id, exam.next_attempt)); } catch (_) {}
 }
 
-// ============================================================================
-// 1. SEMAK SESI & IDENTITI PELAJAR
-// ============================================================================
 async function initStudent() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.replace('index.html'); return; }
@@ -196,9 +188,6 @@ document.getElementById('tab-btn-portfolio').addEventListener('click', async () 
     await loadPortfolioShelfData();
 });
 
-// ============================================================================
-// 2. SENARAI PENILAIAN & PENGESAHAN PIN SESI
-// ============================================================================
 async function loadAvailableExams() {
     const container = document.getElementById('exam-list-container');
     const { data: exams, error } = await supabaseClient
@@ -298,7 +287,6 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
         return;
     }
 
-    // Lengkapkan butiran Muka Depan kertas (module_title, sub_modules, level, cover_template) jika view tidak memulangkannya
     let fullExamMeta = { ...pendingPinExam };
     try {
         const { data: exMeta } = await supabaseClient
@@ -314,9 +302,7 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
     await launchDigitalExamSession(fullExamMeta, data.questions || []);
 });
 
-// ============================================================================
-// 3. DEWAN PEPERIKSAAN DIGITAL (KERTAS FIZIKAL A4 ILKBS DARI MUKA DEPAN KE BELAKANG)
-// ============================================================================
+// Pagination Padat: Muatkan 5 soalan Isian Tempat Kosong bersama kotak SECTION C dalam 1 muka surat tanpa gap besar
 function paginateQuestionsForStudentPaper(questions) {
     const pages = [];
     let current = [];
@@ -332,12 +318,12 @@ function paginateQuestionsForStudentPaper(questions) {
             weight = 0;
         }
 
-        const w = qType === 'ARAHAN' ? 1.0
-            : (qType === 'MATCHING' ? 4.0
-            : (qType === 'MCQ' ? (q.image_url ? 1.8 : 1.0)
-            : (qType === 'STRUKTUR_TEKS' ? 1.3 : 2.8)));
+        const w = qType === 'ARAHAN' ? 0.9
+            : (qType === 'MATCHING' ? 4.4
+            : (qType === 'MCQ' ? (q.image_url ? 1.85 : 1.0)
+            : (qType === 'STRUKTUR_TEKS' ? (q.image_url ? 1.65 : 0.78) : 2.8)));
 
-        if (weight + w > 5.2 && hasRealInCurrent) {
+        if (weight + w > 5.6 && hasRealInCurrent) {
             pages.push(current);
             current = [];
             weight = 0;
@@ -360,8 +346,6 @@ async function launchDigitalExamSession(exam, rawQuestions) {
         try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
     }
 
-    // Kekalkan susunan seksyen & nombor asal kertas supaya blok ARAHAN duduk tepat di atas soalannya;
-    // pilihan jawapan A/B/C/D dalam setiap MCQ tetap dirawak
     examQuestions = [...rawQuestions]
         .sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
         .map((q) => ((q.question_type || 'MCQ') === 'MCQ' ? {
@@ -408,12 +392,10 @@ function renderDigitalQuestions() {
     const displayLetters = ['A', 'B', 'C', 'D'];
 
     const questionSheets = paginateQuestionsForStudentPaper(examQuestions);
-    const totalPaperPages = 1 + questionSheets.length + 1; // Muka Depan + Helaian Soalan + Muka Belakang
+    const totalPaperPages = 1 + questionSheets.length + 1;
     const paperCode = activeExam?.paper_code || '-';
 
-    // -------------------------------------------------------------------------
-    // 1. MUKA HADAPAN KERTAS SOALAN (PAGE 1 OF X) — IKUT PELAJAR LOG MASUK
-    // -------------------------------------------------------------------------
+    // 1. MUKA HADAPAN KERTAS SOALAN
     const frontSheet = document.createElement('div');
     frontSheet.className = 'ilkbs-a4-sheet';
     frontSheet.innerHTML = TPL.renderFrontCoverHtml({
@@ -426,9 +408,7 @@ function renderDigitalQuestions() {
     });
     container.appendChild(frontSheet);
 
-    // -------------------------------------------------------------------------
-    // 2. HELAIAN-HELAIAN SOALAN INTERAKTIF (PAGE 2 .. X-1 OF X)
-    // -------------------------------------------------------------------------
+    // 2. HELAIAN SOALAN
     let displayNo = 0;
     const postInitQueue = [];
 
@@ -439,7 +419,7 @@ function renderDigitalQuestions() {
         sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true);
 
         const itemsWrap = document.createElement('div');
-        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:16px;';
+        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
 
         sheetItems.forEach((q) => {
             const qType = q.question_type || 'MCQ';
@@ -462,7 +442,7 @@ function renderDigitalQuestions() {
                 : '';
 
             card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;">
                     <div style="font-size:13.5px;line-height:1.5;white-space:pre-line;color:#000;"><strong>${displayNo}.</strong> &nbsp;${escapeHtml(q.question_text)}</div>
                     <span style="font-size:11px;font-weight:700;color:#475569;border:1px solid #cbd5e1;padding:1px 8px;border-radius:999px;white-space:nowrap;">[${q.marks || 1} Markah]</span>
                 </div>
@@ -480,7 +460,7 @@ function renderDigitalQuestions() {
                     const isSelected = saved.selected_option === opt.orig;
                     const optRow = document.createElement('div');
                     optRow.className = 'st-paper-mcq-opt';
-                    optRow.style.cssText = `display:flex;align-items:flex-start;gap:10px;padding:6px 10px;border:1.5px solid ${isSelected ? '#bfdbfe' : 'transparent'};background:${isSelected ? '#f0f8ff' : 'transparent'};border-radius:6px;margin-bottom:4px;cursor:pointer;font-size:13px;color:#000;`;
+                    optRow.style.cssText = `display:flex;align-items:flex-start;gap:10px;padding:5px 10px;border:1.5px solid ${isSelected ? '#bfdbfe' : 'transparent'};background:${isSelected ? '#f0f8ff' : 'transparent'};border-radius:6px;margin-bottom:3px;cursor:pointer;font-size:13px;color:#000;`;
                     optRow.innerHTML = `
                         <span class="mcq-let-circle" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:999px;font-weight:800;flex-shrink:0;${isSelected ? 'border:2px solid #1d4ed8;color:#1e3a8a;background:#dbeafe;' : ''}">${displayLetters[oIdx]}.</span>
                         <span style="padding-top:1px;">${escapeHtml(opt.text)}</span>
@@ -507,7 +487,16 @@ function renderDigitalQuestions() {
 
             } else if (qType === 'MATCHING') {
                 const leftArr = Array.isArray(q.matching_left) ? q.matching_left : [];
-                const rightArr = Array.isArray(q.matching_right) ? q.matching_right : [];
+                let rightArr = Array.isArray(q.matching_right) ? q.matching_right : [];
+                try {
+                    if (saved.answer_text) {
+                        const parsedSaved = JSON.parse(saved.answer_text);
+                        if (Array.isArray(parsedSaved?._right_order) && parsedSaved._right_order.length === rightArr.length) {
+                            rightArr = parsedSaved._right_order;
+                        }
+                    }
+                } catch (_) {}
+
                 bodyWrap.innerHTML = `
                     <div style="font-size:11.5px;color:#0969da;font-weight:700;margin-bottom:10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
                         <span>💡 Tarik garis (drag) dari kotak kiri ke kanan, ATAU ketik kotak kiri kemudian ketik kotak kanan.</span>
@@ -541,16 +530,15 @@ function renderDigitalQuestions() {
                         </div>
                     </div>
                 `;
-                postInitQueue.push(() => initMatchingWidget(q, card));
+                postInitQueue.push(() => initMatchingWidget(q, card, rightArr));
 
             } else if (qType === 'STRUKTUR_TEKS') {
-                // KOTAK TAIP JAWAPAN TERUS TERBUKA (SEBIJI KERTAS ISIAN TEMPAT KOSONG / STRUKTUR PENDEK)
                 const hasSnap = Boolean(saved.fileDataUrl);
                 bodyWrap.innerHTML = `
                     <input type="text" class="allow-input opt-text-ans" value="${escapeHtml(saved.answer_text || '')}" placeholder="Taip jawapan anda di sini..."
-                        style="width:100%;max-width:480px;box-sizing:border-box;padding:8px 12px;border:none;border-bottom:2px solid #1d4ed8;background:#f8fafc;font-family:inherit;font-size:14px;font-weight:700;color:#1e3a8a;outline:none;">
+                        style="width:100%;max-width:480px;box-sizing:border-box;padding:7px 12px;border:none;border-bottom:2px solid #1d4ed8;background:#f8fafc;font-family:inherit;font-size:14px;font-weight:700;color:#1e3a8a;outline:none;">
 
-                    <details style="margin-top:8px;font-size:11.5px;">
+                    <details style="margin-top:6px;font-size:11.5px;">
                         <summary style="cursor:pointer;color:#64748b;font-weight:600;">📷 Lampirkan gambar kiraan / lakaran tambahan (Pilihan)</summary>
                         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
                             <label class="btn btn-sm btn-outline" style="cursor:pointer;">
@@ -590,7 +578,6 @@ function renderDigitalQuestions() {
                 postInitQueue.push(() => initQuestionDrawingCanvas(q.id, card));
 
             } else {
-                // TULISAN_GAMBAR (KAMERA / FAIL PDF TUGASAN)
                 const hasSnap = Boolean(saved.fileDataUrl);
                 bodyWrap.innerHTML = `
                     <div class="camera-capture-box">
@@ -634,9 +621,7 @@ function renderDigitalQuestions() {
         container.appendChild(sheetEl);
     });
 
-    // -------------------------------------------------------------------------
-    // 3. MUKA BELAKANG KERTAS SOALAN: PENGESAHAN PS & PVS (PAGE X OF X)
-    // -------------------------------------------------------------------------
+    // 3. MUKA BELAKANG KERTAS SOALAN
     const backSheet = document.createElement('div');
     backSheet.className = 'ilkbs-a4-sheet';
     backSheet.innerHTML = TPL.renderBackCoverHtml({
@@ -806,7 +791,7 @@ function initQuestionDrawingCanvas(qId, cardEl) {
     });
 }
 
-function initMatchingWidget(q, cardEl) {
+function initMatchingWidget(q, cardEl, rightOrderShown) {
     const stage = cardEl.querySelector(`#match_stage_${q.id}`);
     const svg = cardEl.querySelector(`#match_svg_${q.id}`);
     if (!stage || !svg) return;
@@ -817,7 +802,10 @@ function initMatchingWidget(q, cardEl) {
     let pairMap = {};
     try {
         if (answersMap[q.id]?.answer_text) {
-            pairMap = JSON.parse(answersMap[q.id].answer_text) || {};
+            const rawObj = JSON.parse(answersMap[q.id].answer_text) || {};
+            Object.keys(rawObj).forEach((k) => {
+                if (k !== '_right_order') pairMap[k] = rawObj[k];
+            });
         }
     } catch (_) { pairMap = {}; }
 
@@ -834,10 +822,12 @@ function initMatchingWidget(q, cardEl) {
         };
     };
 
+    // Simpan sekali _right_order supaya PS, PVS & Cetakan nampak posisi kotak kanan 100% sama seperti yang pelajar lihat!
     const savePairs = () => {
         const count = Object.keys(pairMap).length;
+        const payloadToSave = { ...pairMap, _right_order: rightOrderShown };
         answersMap[q.id] = {
-            answer_text: JSON.stringify(pairMap),
+            answer_text: JSON.stringify(payloadToSave),
             matchCount: count,
             matchTotal: leftBoxes.length
         };
@@ -970,7 +960,6 @@ function updateAnswerProgress() {
     document.getElementById('answer-progress').textContent = `Dijawab: ${count} / ${realQs.length}`;
 }
 
-// Pemasa & Anti-Curang
 function startCountdownTimer() {
     if (timerInterval) clearInterval(timerInterval);
     const el = document.getElementById('exam-timer');
@@ -1131,9 +1120,6 @@ async function submitFinalExam(reason = 'NORMAL') {
     }
 }
 
-// ============================================================================
-// 4. RAK 3 e-PORTFOLIO PELAJAR (PASPORT, PETI DISAHKAN PVS & BUKU SELAK D1C(a))
-// ============================================================================
 function renderPassportSettingsUI() {
     if (!studentProfile) return;
     const img = document.getElementById('passport-preview-img');
