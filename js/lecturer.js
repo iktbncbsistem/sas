@@ -335,39 +335,126 @@ async function importStudentsFromFile(file, group) {
         const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
         const rawRows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
 
-        const headerRowIndex = rawRows.findIndex((row) =>
-            row.some((cell) => ['no. kad pengenalan', 'ic_number'].includes(String(cell).trim().toLowerCase()))
-        );
-        if (headerRowIndex === -1) return { ok: false, message: 'Tajuk lajur "No. Kad Pengenalan" tidak ditemui.' };
+        // Cuci aksara khas, titik & ruang kosong supaya ejaan tersasar sedikit pun tetap difahami
+        const norm = (str) => String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
-        const headers = rawRows[headerRowIndex].map((h) => String(h || '').trim().toLowerCase());
-        const dataRows = rawRows.slice(headerRowIndex + 1);
-        const getVal = (row, keys) => {
-            for (const k of keys) {
-                const idx = headers.indexOf(k);
-                if (idx !== -1 && row[idx] !== undefined && String(row[idx]).trim() !== '') return String(row[idx]).trim();
-            }
-            return '';
+        const matchIcHeader = (h) => {
+            const n = norm(h);
+            return n === 'ic' || n === 'kp' || n === 'nokp' || n === 'noic' || n === 'icno'
+                || n.includes('kadpengenalan') || n.includes('pengenalan')
+                || n.includes('mykad') || n.includes('icnumber') || n.includes('nric');
+        };
+        const matchNameHeader = (h) => {
+            const n = norm(h);
+            return (n.includes('nama') && !n.includes('kursus') && !n.includes('subjek') && !n.includes('program'))
+                || n === 'fullname' || n === 'studentname' || n === 'name' || n.includes('calon');
+        };
+        const matchMatricHeader = (h) => {
+            const n = norm(h);
+            return n.includes('matrik') || n.includes('matrix') || n.includes('matrx')
+                || n.includes('matric') || n === 'ndp' || n === 'nondp'
+                || n.includes('sourceupdated') || n.includes('tarikhdikemaskini');
+        };
+        const matchSessionHeader = (h) => {
+            const n = norm(h);
+            return n.includes('sesi') || n.includes('intake') || n === 'session';
+        };
+        const matchCourseCodeHeader = (h) => {
+            const n = norm(h);
+            return n.includes('kodkursus') || n.includes('kodprogram') || n === 'coursecode' || n === 'kod';
+        };
+        const matchCourseNameHeader = (h) => {
+            const n = norm(h);
+            return n.includes('namakursus') || n.includes('namaprogram') || n === 'coursename';
+        };
+        const matchGenderHeader = (h) => {
+            const n = norm(h);
+            return n.includes('jantina') || n.includes('gender') || n === 'sex';
+        };
+        const matchRaceHeader = (h) => {
+            const n = norm(h);
+            return n.includes('bangsa') || n.includes('kaum') || n.includes('race') || n.includes('etnik');
         };
 
+        // 1. Cari baris tajuk lajur yang mengandungi lajur IC / No. KP
+        const headerRowIndex = rawRows.findIndex((row) => row.some((cell) => matchIcHeader(cell)));
+        if (headerRowIndex === -1) {
+            return { ok: false, message: 'Lajur No. Kad Pengenalan / No. KP / IC tidak ditemui dalam fail Excel.' };
+        }
+
+        const rawHeaders = rawRows[headerRowIndex];
+        const findCol = (matcher) => rawHeaders.findIndex((h) => matcher(h));
+
+        const idxIc = findCol(matchIcHeader);
+        const idxName = findCol(matchNameHeader);
+        const idxMatric = findCol(matchMatricHeader);
+        const idxSession = findCol(matchSessionHeader);
+        const idxCourseCode = findCol(matchCourseCodeHeader);
+        const idxCourseName = findCol(matchCourseNameHeader);
+        const idxGender = findCol(matchGenderHeader);
+        const idxRace = findCol(matchRaceHeader);
+
+        const dataRows = rawRows.slice(headerRowIndex + 1);
+        const cellVal = (row, idx) => (idx !== -1 && row[idx] !== undefined ? String(row[idx]).trim() : '');
+
+        // MOD A: Fail 2-lajur (ada No. KP + No. Matrik sahaja, TIADA lajur Nama) -> Kemas kini No. Matrik sahaja!
+        if (idxName === -1 && idxMatric !== -1) {
+            const updates = [];
+            dataRows.forEach((row) => {
+                let ic = cellVal(row, idxIc).replace(/[^0-9]/g, '');
+                if (ic.length === 11) ic = '0' + ic;
+                const matric = cellVal(row, idxMatric).toUpperCase();
+                if (ic.length === 12 && matric) {
+                    updates.push({ ic, matric });
+                }
+            });
+
+            if (!updates.length) {
+                return { ok: false, message: 'Tiada pasangan No. KP & No. Matrik yang sah ditemui dalam fail Excel.' };
+            }
+
+            let updatedCount = 0;
+            for (const item of updates) {
+                const { data, error } = await supabaseClient
+                    .from('students_master')
+                    .update({ source_updated_at: item.matric })
+                    .eq('ic_number', item.ic)
+                    .select('ic_number');
+                if (error) return { ok: false, message: error.message };
+                if (data && data.length > 0) updatedCount += data.length;
+            }
+            return { ok: true, count: updatedCount, matricOnly: true };
+        }
+
+        if (idxName === -1) {
+            return { ok: false, message: 'Lajur Nama Pelajar (atau No. Matrik) tidak ditemui dalam fail Excel.' };
+        }
+
+        // MOD B: Fail Pendaftaran Penuh -> Upsert penuh (Nama automatik HURUF BESAR & kekalkan data sedia ada jika sel kosong)
+        const existingMap = new Map((allStudents || []).map((s) => [s.ic_number, s]));
         const uniqueMap = new Map();
+
         dataRows.forEach((row) => {
-            let ic = getVal(row, ['no. kad pengenalan', 'ic_number']).replace(/[^0-9]/g, '');
+            let ic = cellVal(row, idxIc).replace(/[^0-9]/g, '');
             if (ic.length === 11) ic = '0' + ic;
-            const fullName = getVal(row, ['nama pelajar', 'full_name']);
-            const courseName = getVal(row, ['nama kursus', 'course_name']) || group.course_name || '';
-            if (ic.length === 12 && fullName && courseName) {
+            const existing = existingMap.get(ic);
+
+            const fullName = (cellVal(row, idxName) || existing?.full_name || '').toUpperCase();
+            const courseName = (cellVal(row, idxCourseName) || group.course_name || existing?.course_name || '').toUpperCase();
+            const matricVal = cellVal(row, idxMatric).toUpperCase() || existing?.source_updated_at || '-';
+
+            if (ic.length === 12 && fullName) {
                 uniqueMap.set(ic, {
                     ic_number: ic,
                     full_name: fullName,
-                    intake_session: getVal(row, ['sesi pengambilan', 'intake_session']) || group.session || '-',
-                    course_code: getVal(row, ['kod kursus', 'course_code']) || group.code || '-',
-                    course_name: courseName,
-                    gender: getVal(row, ['jantina', 'gender']) || '-',
-                    race: getVal(row, ['bangsa', 'race']) || '-',
-                    source_updated_at: getVal(row, ['no. matrik', 'tarikh dikemaskini', 'source_updated_at']) || '-',
-                    semester: group.current_semester || 'Sem 1',
-                    status: 'Aktif',
+                    intake_session: cellVal(row, idxSession) || group.session || existing?.intake_session || '-',
+                    course_code: (cellVal(row, idxCourseCode) || group.code || existing?.course_code || '-').toUpperCase(),
+                    course_name: courseName || '-',
+                    gender: cellVal(row, idxGender) || existing?.gender || '-',
+                    race: cellVal(row, idxRace) || existing?.race || '-',
+                    source_updated_at: matricVal,
+                    semester: group.current_semester || existing?.semester || 'Sem 1',
+                    status: existing?.status || 'Aktif',
                     group_id: group.id
                 });
             }
@@ -538,7 +625,12 @@ hiddenExcel.addEventListener('change', async () => {
     const res = await importStudentsFromFile(file, g);
     hiddenExcel.value = '';
     if (!res.ok) { showAlert(res.message); return; }
-    showAlert(`Berjaya import ${res.count} pelajar.`, 'success');
+    showAlert(
+        res.matricOnly
+            ? `Berjaya kemas kini No. Matrik bagi ${res.count} pelajar!`
+            : `Berjaya import / kemas kini ${res.count} pelajar.`,
+        'success'
+    );
     await loadStudents();
 });
 document.getElementById('btn-add-student').addEventListener('click', () => document.getElementById('student-modal').classList.remove('hidden'));
