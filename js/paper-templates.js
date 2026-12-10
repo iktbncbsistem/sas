@@ -1,17 +1,10 @@
-// js/paper-templates.js
-// PUSAT TEMPLAT KERTAS PENILAIAN RASMI ILKBS & JPK (MUKA DEPAN, HEADER, FOOTER & MUKA BELAKANG)
-// Sebarang perubahan format versi baharu hanya perlu dikemas kini atau ditambah di dalam fail ini sahaja.
-
+// js/paper-templates.js (v12 - Bulatan Pen Biru Calon & Bulatan Telur Pen Merah Tulisan Tangan PS)
 window.SAS_PAPER_TEMPLATES = (function () {
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
 
     const TEMPLATE_LIST = [
         { id: 'UMUM_UJIAN_V31', label: 'Subjek Umum ILKBS — Ujian Teori / Peperiksaan Akhir (v3.1)' }
-        // Templat akan datang boleh ditambah terus di sini tanpa mengganggu kertas lama:
-        // { id: 'UMUM_KUIZ_V31', label: 'Subjek Umum ILKBS — Kuiz / Tugasan / OA (v3.1)' },
-        // { id: 'CORE_JPK_V1',   label: 'Core Abilities JPK (Z-009)' },
-        // { id: 'TEKNIKAL_NOSS', label: 'Subjek Teknikal NOSS (CoCU / Penilaian Pengetahuan)' }
     ];
 
     function esc(str) {
@@ -45,7 +38,19 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return '';
     }
 
-    // Suntik CSS Kertas Fizikal A4 secara automatik ke mana-mana halaman yang memanggil modul ini
+    // Bulatan Bujur Telur Pen Merah seakan goresan tangan sebenar Pengajar Subjek (PS)
+    function wrapRedHandOval(innerHtml) {
+        return `
+            <span class="ilkbs-hand-oval-red">
+                <svg viewBox="0 0 120 54" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M 12,26 C 10,8 38,3 63,4 C 92,5 113,13 112,28 C 111,43 87,50 58,50 C 28,50 8,42 11,24 C 13,14 26,8 42,7"
+                          fill="rgba(220, 38, 38, 0.04)" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="ilkbs-hand-oval-content">${innerHtml}</span>
+            </span>
+        `;
+    }
+
     function injectPaperStyles() {
         if (document.getElementById('sas-ilkbs-paper-styles')) return;
         const st = document.createElement('style');
@@ -59,7 +64,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 color: #000000;
                 font-family: Tahoma, Arial, Helvetica, sans-serif;
                 margin: 0 auto;
-                padding: 32px 44px 26px 92px; /* Ruang Jidar Fail (Gutter) 92px di Kiri */
+                padding: 32px 44px 26px 92px;
                 border-radius: 2px;
                 box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
                 box-sizing: border-box;
@@ -79,6 +84,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 padding: 7px 10px;
                 vertical-align: middle;
             }
+            /* Pen Biru Calon (Kali Pertama / Ulangan) */
             .ilkbs-pill-blue {
                 display: inline-block;
                 padding: 2px 9px;
@@ -99,6 +105,30 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 color: #1e3a8a;
                 font-weight: 900;
                 background: rgba(219, 234, 254, 0.4);
+            }
+            /* Bulatan Telur Pen Merah Tulisan Tangan PS (Lulus / Gagal / Ulang Nilai / Minimum Lulus) */
+            .ilkbs-hand-oval-red {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                padding: 5px 14px;
+                margin: -3px -4px;
+            }
+            .ilkbs-hand-oval-red svg {
+                position: absolute;
+                inset: -2px -5px;
+                width: calc(100% + 10px);
+                height: calc(100% + 4px);
+                pointer-events: none;
+                transform: rotate(-2.2deg);
+                overflow: visible;
+            }
+            .ilkbs-hand-oval-content {
+                position: relative;
+                z-index: 1;
+                font-weight: 800;
+                color: #000;
             }
             .ilkbs-sheet-footer {
                 display: flex;
@@ -145,12 +175,11 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    // Jana HTML Muka Hadapan (Boleh diguna untuk Pratonton, Semasa Pelajar Menjawab & Cetakan Selepas Semakan)
     function renderFrontCoverHtml(opts = {}) {
         injectPaperStyles();
         const exam = opts.exam || {};
         const student = opts.student || {};
-        const sub = opts.submission || null; // Jika null = belum dinilai (semasa menjawab / pratonton)
+        const sub = opts.submission || null;
         const totalPages = opts.totalPages || 2;
 
         const paperCode = exam.paper_code || '-';
@@ -174,6 +203,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const isGraded = Boolean(sub && sub.percentage !== undefined && sub.percentage !== null && opts.showMarks);
         const pct = isGraded ? Number(sub.percentage) : null;
         const passed = isGraded ? Boolean(sub.is_passed) : null;
+
+        const lulusFrontTxt = `<strong>LULUS /</strong><br><span style="font-size:11px;font-weight:400;">PASSED</span>`;
+        const gagalFrontTxt = `<strong>GAGAL /</strong><br><span style="font-size:11px;font-weight:400;">FAILED</span>`;
 
         return `
             ${renderRunningHeader(paperCode, 1, totalPages, false)}
@@ -250,7 +282,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         <span style="font-size:11.5px;">SCORE :</span>
                         <div style="margin-top:20px;font-weight:800;">
                             ${isGraded
-                                ? `<span style="color:#dc2626;font-size:16px;text-decoration:underline;">${pct} %</span>`
+                                ? `<span style="color:#dc2626;font-size:17px;border-bottom:2px solid #dc2626;padding:0 6px;">${pct} %</span>`
                                 : `_______________ %`
                             }
                         </div>
@@ -292,16 +324,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         <span style="font-size:11.5px;">/ RESULT</span>
                     </td>
                     <td style="width:12.5%;text-align:center;">
-                        ${isGraded && passed
-                            ? '<span class="ilkbs-pill-blue">LULUS /<br><span style="font-size:10px;font-weight:400;">PASSED</span></span>'
-                            : '<strong>LULUS /</strong><br><span style="font-size:11px;">PASSED</span>'
-                        }
+                        ${isGraded && passed ? wrapRedHandOval(lulusFrontTxt) : lulusFrontTxt}
                     </td>
                     <td style="width:12.5%;text-align:center;">
-                        ${isGraded && !passed
-                            ? '<span class="ilkbs-pill-blue">GAGAL /<br><span style="font-size:10px;font-weight:400;">FAILED</span></span>'
-                            : '<strong>GAGAL /</strong><br><span style="font-size:11px;">FAILED</span>'
-                        }
+                        ${isGraded && !passed ? wrapRedHandOval(gagalFrontTxt) : gagalFrontTxt}
                     </td>
                 </tr>
             </table>
@@ -310,7 +336,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    // Jana HTML Kotak Jadual Kepala Seksyen (ARAHAN)
     function renderSectionHeaderHtml(q) {
         const lines = String(q.question_text || '').trim().split(/\r?\n/);
         const headTitle = lines[0] || '';
@@ -335,7 +360,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    // Jana HTML Muka Belakang (Pengesahan PS & PVS)
     function renderBackCoverHtml(opts = {}) {
         injectPaperStyles();
         const exam = opts.exam || {};
@@ -362,7 +386,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     </td>
                     <td colspan="2" style="text-align:center;padding:12px 10px;font-size:15px;">
                         ${isGraded
-                            ? `<strong style="color:#dc2626;font-size:18px;text-decoration:underline;">${pct} %</strong>`
+                            ? `<strong style="color:#dc2626;font-size:18px;border-bottom:2px solid #dc2626;padding:0 10px;">${pct} %</strong>`
                             : `_______________________ <strong style="font-size:17px;">%</strong>`
                         }
                     </td>
@@ -370,10 +394,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 <tr>
                     <td><strong>* KEPUTUSAN /</strong> RESULT</td>
                     <td style="width:31%;text-align:center;font-weight:700;">
-                        ${isGraded && passed ? '<span class="ilkbs-pill-blue">LULUS</span>' : 'LULUS'}
+                        ${isGraded && passed ? wrapRedHandOval('LULUS') : 'LULUS'}
                     </td>
                     <td style="width:31%;text-align:center;font-weight:700;">
-                        ${isGraded && !passed ? '<span class="ilkbs-pill-blue">GAGAL</span>' : 'GAGAL'}
+                        ${isGraded && !passed ? wrapRedHandOval('GAGAL') : 'GAGAL'}
                     </td>
                 </tr>
                 <tr>
@@ -395,8 +419,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 <tr>
                     <td><strong>* ULASAN PS /</strong> PS's COMMENT</td>
                     <td colspan="2" style="text-align:center;font-weight:700;">
-                        ${isUlang ? '<span class="ilkbs-pill-blue">ULANG NILAI</span>' : 'ULANG NILAI'} /
-                        ${isMin ? '<span class="ilkbs-pill-blue">MINIMUM LULUS</span>' : 'MINIMUM LULUS'}
+                        ${isUlang ? wrapRedHandOval('ULANG NILAI') : 'ULANG NILAI'}
+                        <span style="margin:0 8px;">/</span>
+                        ${isMin ? wrapRedHandOval('MINIMUM LULUS') : 'MINIMUM LULUS'}
                     </td>
                 </tr>
                 <tr>
@@ -424,6 +449,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
     return {
         TEMPLATE_LIST,
         injectPaperStyles,
+        wrapRedHandOval,
         renderRunningHeader,
         renderFooter,
         renderFrontCoverHtml,
