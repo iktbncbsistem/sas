@@ -316,6 +316,7 @@
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-text">+ Struktur / Isian Pendek</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-canvas">+ Lukisan Kanvas</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-photo">+ Kamera / Fail PDF Tugasan</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-sort-all-mcq" style="border-color:#0969da;color:#0969da;font-weight:700;" title="Susun semua soalan MCQ mengikut taksonomi tangga & nilai angka">📐 Susun Semua MCQ</button>
                 </div>
             </div>
 
@@ -551,7 +552,57 @@
         document.getElementById('btn-add-q-canvas').addEventListener('click', () => addBlankQuestion('LUKISAN_KANVAS'));
         document.getElementById('btn-add-q-photo').addEventListener('click', () => addBlankQuestion('TULISAN_GAMBAR'));
         document.getElementById('btn-rand-pin').addEventListener('click', () => { document.getElementById('exam-pin').value = randomPin(); });
+function sortMcqOptionsByTaxonomy(q) {
+            if (!q || q.question_type !== 'MCQ') return false;
+            const currentAns = String(q.correct_answer || 'A').toUpperCase();
+            const items = [
+                { text: String(q.option_a || '').trim(), isCorrect: currentAns === 'A' },
+                { text: String(q.option_b || '').trim(), isCorrect: currentAns === 'B' },
+                { text: String(q.option_c || '').trim(), isCorrect: currentAns === 'C' },
+                { text: String(q.option_d || '').trim(), isCorrect: currentAns === 'D' }
+            ];
 
+            if (items.filter((x) => x.text).length < 2) return false;
+
+            const extractNum = (txt) => {
+                const clean = txt.replace(/,/g, '').trim();
+                const m = clean.match(/^(?:RM|USD|\$|€|£)?\s*([+-]?\d+(?:\.\d+)?)\s*(?:%|mm|cm|m|km|ml|l|g|kg|s|saat|min|minit|jam|hz|khz|mhz|ghz|kb|mb|gb|tb|v|w|a|°c)?$/i);
+                return m ? parseFloat(m[1]) : null;
+            };
+
+            const parsedNums = items.map((x) => extractNum(x.text));
+            const allNumeric = parsedNums.every((n) => n !== null && !Number.isNaN(n));
+
+            if (allNumeric) {
+                items.sort((a, b) => extractNum(a.text) - extractNum(b.text));
+            } else {
+                items.sort((a, b) => a.text.length - b.text.length);
+            }
+
+            q.option_a = items[0].text;
+            q.option_b = items[1].text;
+            q.option_c = items[2].text;
+            q.option_d = items[3].text;
+
+            const newAnsIdx = items.findIndex((x) => x.isCorrect);
+            if (newAnsIdx !== -1) {
+                q.correct_answer = ['A', 'B', 'C', 'D'][newAnsIdx];
+            }
+            return true;
+        }
+
+        document.getElementById('btn-sort-all-mcq').addEventListener('click', () => {
+            let count = 0;
+            draftQuestions.forEach((q) => {
+                if (sortMcqOptionsByTaxonomy(q)) count++;
+            });
+            if (!count) {
+                window.alert('Tiada soalan Objektif (MCQ) lengkap untuk disusun.');
+                return;
+            }
+            renderDraftQuestions();
+            showAlert(`✓ ${count} soalan MCQ telah disusun mengikut taksonomi (Menurun Tangga / Angka Kecil ke Besar).`, 'success');
+        });
         document.getElementById('btn-close-tab').addEventListener('click', () => {
             if (window.opener) window.close();
             else window.location.href = 'lecturer.html';
@@ -662,6 +713,9 @@
                             <select class="q-ans-sel" style="padding:4px 12px;border:2px solid #1a7f37;border-radius:6px;font-weight:800;background:#dafbe1;">
                                 ${['A', 'B', 'C', 'D'].map((h) => `<option value="${h}" ${q.correct_answer === h ? 'selected' : ''}>${h}</option>`).join('')}
                             </select>
+                            <button type="button" class="btn btn-sm btn-outline q-sort-mcq-btn" style="margin-left:auto;border-color:#0969da;color:#0969da;" title="Susun A-D ikut tangga (pendek ke panjang) atau nilai kecil ke besar">
+                                📐 Susun Tangga / Angka
+                            </button>
                         </div>
                     ` : (q.question_type === 'MATCHING' ? `
                         <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:8px;padding:10px;">
@@ -830,6 +884,9 @@
                     card.querySelector('.q-opt-c').addEventListener('input', (ev) => { q.option_c = ev.target.value; });
                     card.querySelector('.q-opt-d').addEventListener('input', (ev) => { q.option_d = ev.target.value; });
                     card.querySelector('.q-ans-sel').addEventListener('change', (ev) => { q.correct_answer = ev.target.value; });
+                    card.querySelector('.q-sort-mcq-btn').addEventListener('click', () => {
+                        if (sortMcqOptionsByTaxonomy(q)) renderDraftQuestions();
+                    });
                 } else if (q.question_type === 'MATCHING') {
                     card.querySelector('.q-shuffle-cb').addEventListener('change', (ev) => {
                         q.shuffle_matching = ev.target.checked;
