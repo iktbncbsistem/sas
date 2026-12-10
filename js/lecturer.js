@@ -1225,8 +1225,10 @@ async function openGradingModal(sub, exam, mode) {
     // Pastikan markah Matching dikira semula secara automatik berdasarkan pasangan betul
     activeGradingAnswers = (ansRows || [])
         .map((a) => {
-            if ((a.exam_questions?.question_type || 'MCQ') === 'MATCHING') {
+           if ((a.exam_questions?.question_type || 'MCQ') === 'MATCHING') {
                 a.marks_awarded = computeMatchingScore(a.exam_questions, a);
+            } else if ((a.exam_questions?.question_type || 'MCQ') === 'STRUKTUR_TEKS' && !a.graded_by_ps) {
+                a.marks_awarded = computeShortTextScore(a.exam_questions, a);
             }
             return a;
         })
