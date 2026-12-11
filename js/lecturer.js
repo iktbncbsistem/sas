@@ -346,9 +346,12 @@ document.getElementById('btn-open-sig-modal').addEventListener('click', async ()
     const dl = document.getElementById('ref-subjects-datalist');
     if (dl) {
         dl.innerHTML = '';
-        const { data: exSubs } = await supabaseClient.from('exams').select('subject_code, subject_name');
+        const [{ data: catSubs }, { data: exSubs }] = await Promise.all([
+            supabaseClient.from('program_subjects').select('subject_code, subject_name').order('subject_code'),
+            supabaseClient.from('exams').select('subject_code, subject_name')
+        ]);
         const seen = new Set();
-        (exSubs || []).forEach((x) => {
+        [...(catSubs || []), ...(exSubs || [])].forEach((x) => {
             const lbl = `${x.subject_code || ''} ${x.subject_name || ''}`.trim();
             if (lbl && !seen.has(lbl)) {
                 seen.add(lbl);
