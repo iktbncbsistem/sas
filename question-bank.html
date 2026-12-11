@@ -1155,8 +1155,8 @@
                         <div class="form-group">
                             <label>Mod Susun Atur Cetakan</label>
                             <select id="tpl-layout-mode">
-                                <option value="INLINE_HEADER">Soalan Terus Di Bawah Kepala (Tugasan/Kuiz)</option>
-                                <option value="SEPARATE_COVER">Muka Depan Berasingan Penuh (Ujian/PA)</option>
+                                <option value="SEPARATE_COVER">Muka Depan Penuh — Soalan Mula di Muka Surat 2</option>
+                                <option value="INLINE_HEADER">Soalan Sambung Terus di Muka Surat 1 (Kuiz Ringkas)</option>
                             </select>
                         </div>
                     </div>
@@ -1368,11 +1368,23 @@
 
         function getBuiltInCaTahap1Template() {
             const frontHtml = `
+<table class="jpk-top-running-hdr">
+    <tr>
+        <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+        <td style="width:42%;text-align:center;font-weight:700;">{{KOD_KERTAS}}</td>
+        <td style="width:28%;font-size:9.5pt;line-height:1.25;">
+            <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> :</div>
+            <div style="display:flex;justify-content:space-between;max-width:125px;"><span><strong>Drpd /</strong> <em class="jpk-en">of</em></span><span>: {{JUMLAH_MUKA_SURAT}}</span></div>
+        </td>
+    </tr>
+</table>
 <table class="jpk-hdr-table">
     <tr>
         <td colspan="3" class="jpk-top-banner">
             <div class="jpk-banner-flex">
-                <img src="${JPK_LOGO_DATA_URI}" alt="Logo JPK" class="jpk-logo-img">
+                <div class="jpk-logo-col">
+                    <img src="${JPK_LOGO_DATA_URI}" alt="Logo JPK" class="jpk-logo-img">
+                </div>
                 <div class="jpk-agency-text">
                     <div class="jpk-agency-lines">
                         JABATAN PEMBANGUNAN KEMAHIRAN<br>
@@ -1382,52 +1394,57 @@
                         62530 PUTRAJAYA
                     </div>
                     <div class="jpk-doc-title">KERTAS TUGASAN</div>
-                    <div class="jpk-doc-subtitle">(ASSIGNMENT SHEET)</div>
+                    <div class="jpk-doc-subtitle">(<em class="jpk-en">ASSIGNMENT SHEET</em>)</div>
                 </div>
             </div>
         </td>
     </tr>
     <tr>
-        <td class="jpk-lbl-col">KOD DAN NAMA PROGRAM /<br><em>PROGRAM’S CODE AND NAME</em></td>
+        <td class="jpk-lbl-col"><strong>KOD DAN NAMA<br>PROGRAM /</strong><br><em class="jpk-en">PROGRAM’S CODE AND<br>NAME</em></td>
         <td colspan="2" class="jpk-val-col">{{PROGRAM_NOSS}}</td>
     </tr>
     <tr>
-        <td class="jpk-lbl-col">TAHAP / <em>LEVEL</em></td>
+        <td class="jpk-lbl-col"><strong>TAHAP /</strong> <em class="jpk-en">LEVEL</em></td>
         <td colspan="2" class="jpk-val-col">{{TAHAP}}</td>
     </tr>
     <tr>
-        <td class="jpk-lbl-col">NO. DAN TAJUK KEBOLEHAN TERAS /<br><em>CORE ABILITY NO. AND TITLE</em></td>
+        <td class="jpk-lbl-col"><strong>NO. DAN TAJUK<br>KEBOLEHAN TERAS /</strong><br><em class="jpk-en">CORE ABILITY NO. AND<br>TITLE</em></td>
         <td colspan="2" class="jpk-val-col">{{NO_TAJUK_CA}}</td>
     </tr>
     <tr>
-        <td class="jpk-lbl-col">NO. DAN PENYATAAN KEBOLEHAN /<br><em>ABILITY NO. AND STATEMENT</em></td>
-        <td colspan="2" class="jpk-val-col" style="white-space:pre-line;">{{PENYATAAN_KEBOLEHAN}}</td>
+        <td class="jpk-lbl-col"><strong>NO. DAN PENYATAAN<br>KEBOLEHAN /</strong><br><em class="jpk-en">ABILITY NO. AND<br>STATEMENT</em></td>
+        <td colspan="2" class="jpk-val-col" style="font-weight:400;">{{PENYATAAN_KEBOLEHAN_HTML}}</td>
     </tr>
     <tr>
-        <td class="jpk-lbl-col">NO. KOD / <em>CODE NO.</em></td>
-        <td class="jpk-val-col" style="width:42%;">{{KOD_KERTAS}}</td>
-        <td class="jpk-val-col" style="width:24%;white-space:nowrap;">Muka Surat / <em>Page</em> : 1 Drpd / <em>Of</em> {{JUMLAH_MUKA_SURAT}}</td>
+        <td class="jpk-lbl-col"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+        <td class="jpk-val-col" style="width:38.4%;">{{KOD_KERTAS}}</td>
+        <td style="width:30%;font-size:10pt;line-height:1.35;">
+            <div style="display:flex;justify-content:space-between;"><span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em>:</span><span>1</span></div>
+            <div style="display:flex;justify-content:space-between;"><span><strong>Drpd /</strong> <em class="jpk-en">Of</em></span><span>{{JUMLAH_MUKA_SURAT}}</span></div>
+        </td>
     </tr>
 </table>
 <div class="jpk-intro-block">
-    <div class="jpk-field-line"><strong>TAJUK / <em>TITLE</em> :</strong> {{TAJUK_PENILAIAN}}</div>
+    <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> <strong>: {{TAJUK_PENILAIAN}}</strong></div>
     <div class="jpk-field-block">
-        <div><strong>TUJUAN / <em>PURPOSE</em> :</strong></div>
-        <div style="margin-top:3px;text-align:justify;">{{TUJUAN}}</div>
+        <div><strong>TUJUAN /</strong> <em class="jpk-en">PURPOSE</em> <strong>:</strong></div>
+        <div class="jpk-purpose-text">{{TUJUAN}}</div>
     </div>
     <div class="jpk-field-block">
-        <div><strong>ARAHAN / <em>INSTRUCTION</em> :</strong></div>
-        <div style="margin-top:3px;text-align:justify;">{{ARAHAN}}</div>
+        <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
+        <div class="jpk-instr-text">{{ARAHAN}}</div>
     </div>
-    <div style="margin-top:12px;margin-bottom:6px;"><strong>SOALAN / <em>QUESTION</em> :</strong></div>
 </div>`;
 
             const runningHdr = `
-<table class="jpk-running-hdr">
+<table class="jpk-top-running-hdr">
     <tr>
-        <td style="width:34%;font-weight:700;">NO. KOD / <em>CODE NO.</em></td>
-        <td style="width:42%;">{{KOD_KERTAS}}</td>
-        <td style="width:24%;white-space:nowrap;">Muka Surat / <em>Page</em> : <span class="pg-num"></span></td>
+        <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+        <td style="width:42%;text-align:center;font-weight:700;">{{KOD_KERTAS}}</td>
+        <td style="width:28%;font-size:9.5pt;line-height:1.25;">
+            <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> : {{NO_MUKA_SURAT}}</div>
+            <div style="display:flex;justify-content:space-between;max-width:125px;"><span><strong>Drpd /</strong> <em class="jpk-en">of</em></span><span>: {{JUMLAH_MUKA_SURAT}}</span></div>
+        </td>
     </tr>
 </table>`;
 
@@ -1439,22 +1456,45 @@
                 level_tag: 'TAHAP 1',
                 subject_code_match: 'NCS 1111',
                 doc_ref_no: 'Z-009-1:2015',
-                layout_mode: 'INLINE_HEADER',
+                layout_mode: 'SEPARATE_COVER',
                 default_meta: {
                     program_noss: 'Z-009-1: 2015 KEBOLEHAN TERAS',
                     tahap: 'SATU (1)',
                     ca_title: 'CA01 ASAS KOMUNIKASI PEKERJAAN',
-                    ability_statement: '01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN (INGGERIS / BAHASA KEBANGSAAN dll)\n01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN\n01.03 FAHAMI BAHAN-BAHAN BACAAN',
+                    ability_statement: '01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN\n(INGGERIS / BAHASA KEBANGSAAN dll)\n01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN\n01.03 FAHAMI BAHAN-BAHAN BACAAN',
                     paper_code_sample: 'Z-009-1:2015-M01/T(1/3)',
                     title_sample: 'BAHASA DI TEMPAT KERJA',
-                    purpose: 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian di tempat kerja.',
-                    instruction: 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan Z-009-1:2015-M01/P(1/3).'
+                    purpose: 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian ditempat kerja.',
+                    instruction: 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan Z-009-1:2015-M01/P(1/3)',
+                    sample_total_pages: '5'
                 },
                 front_html: frontHtml.trim(),
                 running_header_html: runningHdr.trim(),
                 back_html: '',
                 is_active: true
             };
+        }
+
+        function formatCaStatementsHtml(rawText) {
+            const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+            if (!lines.length) return '';
+            let firstCodeBold = true;
+            return lines.map((line, idx) => {
+                const isCodeLine = /^\d{2}\.\d{2}\b/.test(line);
+                const isSubParen = line.startsWith('(');
+                if (isCodeLine && idx > 0) firstCodeBold = false;
+                const weightStyle = firstCodeBold ? 'font-weight:700;' : 'font-weight:400;';
+                if (isSubParen) {
+                    return `<div style="padding-left:38px;margin-bottom:4px;${weightStyle}">${escapeHtml(line)}</div>`;
+                }
+                if (isCodeLine) {
+                    const m = line.match(/^(\d{2}\.\d{2})\s+(.*)$/);
+                    if (m) {
+                        return `<div style="display:flex;gap:8px;margin-bottom:4px;${weightStyle}"><span style="min-width:30px;">${escapeHtml(m[1])}</span><span style="flex:1;">${escapeHtml(m[2])}</span></div>`;
+                    }
+                }
+                return `<div style="margin-bottom:4px;${weightStyle}">${escapeHtml(line)}</div>`;
+            }).join('');
         }
 
         async function loadPaperTemplates() {
@@ -1465,17 +1505,27 @@
                 .order('assessment_type', { ascending: true });
 
             if (error) {
-                // Fallback dalam memori supaya templat Core Abilities Tahap 1 tetap boleh diuji walaupun SQL belum dijalankan
                 const fallbackTpl = { id: 'local-ca-t1', ...getBuiltInCaTahap1Template() };
                 paperTemplates = [fallbackTpl];
             } else {
                 paperTemplates = data || [];
-                // Jika jadual sudah wujud tetapi masih kosong & pengguna ialah Admin, auto-daftar templat Core Abilities Tahap 1
-                if (paperTemplates.length === 0 && userRole === 'admin') {
-                    const seedRow = { ...getBuiltInCaTahap1Template(), created_by: currentUserId };
-                    const ins = await supabaseClient.from('paper_templates').upsert(seedRow, { onConflict: 'template_code' }).select();
-                    if (!ins.error && ins.data?.length) {
-                        paperTemplates = ins.data;
+                if (userRole === 'admin') {
+                    const existingCa = paperTemplates.find((t) => t.template_code === 'TPL-D-TUGASAN-T1');
+                    const needsUpgrade = !existingCa ||
+                        existingCa.layout_mode !== 'SEPARATE_COVER' ||
+                        String(existingCa.front_html || '').includes('SOALAN /') ||
+                        !String(existingCa.front_html || '').includes('jpk-top-running-hdr');
+                    if (needsUpgrade) {
+                        const seedRow = { ...getBuiltInCaTahap1Template(), created_by: currentUserId };
+                        const ins = await supabaseClient.from('paper_templates').upsert(seedRow, { onConflict: 'template_code' }).select();
+                        if (!ins.error) {
+                            const refreshed = await supabaseClient
+                                .from('paper_templates')
+                                .select('*')
+                                .order('component_key', { ascending: true })
+                                .order('assessment_type', { ascending: true });
+                            if (!refreshed.error && refreshed.data) paperTemplates = refreshed.data;
+                        }
                     }
                 }
             }
@@ -1527,13 +1577,10 @@
             );
 
             let best = null;
-            // 1. Padanan tepat kod subjek (cth: NCS 1111)
             best = candidates.find((t) => t.subject_code_match && t.subject_code_match.trim().toUpperCase() === subjCode);
-            // 2. Padanan tahap NOSS (cth: Z-009-1 -> TAHAP 1)
             if (!best && cocuStr.includes('Z-009-1')) {
                 best = candidates.find((t) => String(t.level_tag || '').toUpperCase().includes('1'));
             }
-            // 3. Padanan umum komponen + jenis penilaian
             if (!best && candidates.length) {
                 best = candidates.find((t) => !t.subject_code_match) || candidates[0];
             }
@@ -1582,7 +1629,7 @@
                     codeInp.value = dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)';
                 }
                 const titleInp = document.getElementById('exp-title');
-                if (titleInp && titleInp.value === 'UJIAN TEORI 1') {
+                if (titleInp && ['UJIAN TEORI 1', 'KUIZ 1', 'PEPERIKSAAN AKHIR'].includes(titleInp.value)) {
                     titleInp.value = dm.title_sample || 'BAHASA DI TEMPAT KERJA';
                 }
             } else {
@@ -1635,7 +1682,7 @@
                 showToast('Sila jalankan skrip SQL cipta jadual paper_templates di Supabase dahulu: ' + error.message, false);
                 return;
             }
-            showToast('✓ Templat Rasmi Kertas Tugasan Core Abilities Tahap 1 (TPL-D-TUGASAN-T1) berjaya didaftarkan!');
+            showToast('✓ Templat Rasmi Kertas Tugasan Core Abilities Tahap 1 (TPL-D-TUGASAN-T1) berjaya dikemas kini!');
             await loadPaperTemplates();
         });
 
@@ -1696,7 +1743,7 @@
                     <td><strong style="color:var(--gh-accent);">${escapeHtml(t.template_code)}</strong></td>
                     <td>
                         <div style="font-weight:600;">${escapeHtml(t.template_name)}</div>
-                        <div style="font-size:11px;color:var(--gh-muted);">${t.layout_mode === 'INLINE_HEADER' ? 'Soalan sambung terus di Muka 1' : 'Muka depan berasingan'}</div>
+                        <div style="font-size:11px;color:var(--gh-muted);">${t.layout_mode === 'INLINE_HEADER' ? 'Soalan sambung di Muka 1' : 'Muka depan penuh (Soalan di Muka 2)'}</div>
                     </td>
                     <td>${renderComponentBadge(t.component_key)}</td>
                     <td><span class="status-pill comp-d">${escapeHtml(t.assessment_type)}</span></td>
@@ -1704,7 +1751,7 @@
                     <td><span class="status-pill status-active">${isLocal ? '● Pratonton' : '● Berkuatkuasa'}</span></td>
                     <td>
                         <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                            <button type="button" class="btn btn-sm btn-outline btn-prev-tpl">👁️ Pratonton A4</button>
+                            <button type="button" class="btn btn-sm btn-outline btn-prev-tpl">👁️ Pratonton Muka Depan</button>
                             ${userRole === 'admin' && !isLocal ? `
                                 <button type="button" class="btn btn-sm btn-outline btn-edit-tpl">Edit</button>
                                 <button type="button" class="btn btn-sm btn-danger-outline btn-del-tpl">Padam</button>
@@ -1722,7 +1769,7 @@
                         document.getElementById('tpl-comp-key').value = t.component_key || 'A';
                         document.getElementById('tpl-assess-type').value = t.assessment_type || 'UJIAN TEORI';
                         document.getElementById('tpl-subj-match').value = t.subject_code_match || '';
-                        document.getElementById('tpl-layout-mode').value = t.layout_mode || 'INLINE_HEADER';
+                        document.getElementById('tpl-layout-mode').value = t.layout_mode || 'SEPARATE_COVER';
                         document.getElementById('tpl-front-html').value = t.front_html || '';
                         document.getElementById('tpl-back-html').value = t.back_html || '';
                         document.getElementById('tpl-form-heading').textContent = `Edit Templat: ${t.template_code}`;
@@ -1738,14 +1785,17 @@
             });
         }
 
-        // Enjin Pratonton & Cetakan Kertas A4 Rasmi (Muka Depan + Soalan + Muka Belakang)
+        // Enjin Pratonton & Cetakan Kertas A4 Rasmi
+        // - Jika dibuka dari Pustaka Templat (forcedTemplate != null): papar Muka Depan Templat sahaja (tanpa soalan terlajak)
+        // - Jika dibuka dari Fasa 5 (forcedTemplate == null): Muka 1 = Muka Depan Penuh, Muka 2+ = Soalan Terpilih
         function openA4PrintPreview(forcedTemplate = null) {
-            const tplId = forcedTemplate ? forcedTemplate.id : (document.getElementById('exp-template-id')?.value || '');
+            const isLibraryPreview = Boolean(forcedTemplate);
+            const tplId = isLibraryPreview ? forcedTemplate.id : (document.getElementById('exp-template-id')?.value || '');
             const tpl = forcedTemplate || paperTemplates.find((t) => t.id === tplId) || getBuiltInCaTahap1Template();
             const dm = tpl.default_meta || {};
 
             const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
-            const sampleQuestions = picked.length ? picked : [
+            const questionsToRender = isLibraryPreview ? [] : (picked.length ? picked : [
                 {
                     question_type: 'MCQ',
                     question_text: 'Di Malaysia, bahasa yang sering digunakan sebagai bahasa kerja ialah',
@@ -1757,20 +1807,49 @@
                     question_text: 'Sentiasa gunakan bahasa _______________ di tempat kerja dan elakkan kata _______________ kerana tidak profesional.',
                     marks: 3
                 }
-            ];
+            ]);
 
-            const estPages = Math.max(1, Math.ceil((sampleQuestions.length + 3) / 5));
-            const totalMarks = sampleQuestions.reduce((s, q) => s + (Number(q.marks) || 1), 0);
+            const isSeparateCover = (tpl.layout_mode || 'SEPARATE_COVER') === 'SEPARATE_COVER';
+            const qPagesCount = questionsToRender.length ? Math.max(1, Math.ceil(questionsToRender.length / 4)) : 0;
+            const estPages = isLibraryPreview
+                ? (dm.sample_total_pages || '5')
+                : String((isSeparateCover ? 1 : 0) + Math.max(1, qPagesCount) + (tpl.back_html ? 1 : 0));
+
+            const totalMarks = questionsToRender.reduce((s, q) => s + (Number(q.marks) || 1), 0);
+
+            const rawAbilityStmt = isLibraryPreview
+                ? (dm.ability_statement || '')
+                : (document.getElementById('ca-ability-stmt')?.value || dm.ability_statement || '');
+
+            const rawPurpose = isLibraryPreview
+                ? (dm.purpose || '')
+                : (document.getElementById('ca-purpose')?.value || dm.purpose || '');
+
+            // Tebalkan frasa pembuka Tujuan mengikut format rasmi JPK ("Kertas Tugasan ini bertujuan ... pelatih mengenai")
+            let purposeFormatted = escapeHtml(rawPurpose);
+            purposeFormatted = purposeFormatted.replace(
+                /^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i,
+                '<strong>$1</strong>'
+            );
+
+            const paperCodeVal = isLibraryPreview
+                ? (dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)')
+                : (document.getElementById('exp-paper-code')?.value || dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)');
+
+            const paperTitleVal = isLibraryPreview
+                ? (dm.title_sample || 'BAHASA DI TEMPAT KERJA')
+                : (document.getElementById('exp-title')?.value || dm.title_sample || 'BAHASA DI TEMPAT KERJA');
 
             const replacements = {
-                '{{PROGRAM_NOSS}}': escapeHtml(document.getElementById('ca-prog-noss')?.value || dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS'),
-                '{{TAHAP}}': escapeHtml(document.getElementById('ca-level')?.value || dm.tahap || 'SATU (1)'),
-                '{{NO_TAJUK_CA}}': escapeHtml(document.getElementById('ca-ability-title')?.value || dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN'),
-                '{{PENYATAAN_KEBOLEHAN}}': escapeHtml(document.getElementById('ca-ability-stmt')?.value || dm.ability_statement || ''),
-                '{{KOD_KERTAS}}': escapeHtml(document.getElementById('exp-paper-code')?.value || dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)'),
-                '{{TAJUK_PENILAIAN}}': escapeHtml(document.getElementById('exp-title')?.value || dm.title_sample || 'BAHASA DI TEMPAT KERJA'),
-                '{{TUJUAN}}': escapeHtml(document.getElementById('ca-purpose')?.value || dm.purpose || ''),
-                '{{ARAHAN}}': escapeHtml(document.getElementById('ca-instruction')?.value || dm.instruction || ''),
+                '{{PROGRAM_NOSS}}': escapeHtml(isLibraryPreview ? (dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS') : (document.getElementById('ca-prog-noss')?.value || dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS')),
+                '{{TAHAP}}': escapeHtml(isLibraryPreview ? (dm.tahap || 'SATU (1)') : (document.getElementById('ca-level')?.value || dm.tahap || 'SATU (1)')),
+                '{{NO_TAJUK_CA}}': escapeHtml(isLibraryPreview ? (dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN') : (document.getElementById('ca-ability-title')?.value || dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN')),
+                '{{PENYATAAN_KEBOLEHAN}}': escapeHtml(rawAbilityStmt),
+                '{{PENYATAAN_KEBOLEHAN_HTML}}': formatCaStatementsHtml(rawAbilityStmt),
+                '{{KOD_KERTAS}}': escapeHtml(paperCodeVal),
+                '{{TAJUK_PENILAIAN}}': escapeHtml(paperTitleVal),
+                '{{TUJUAN}}': purposeFormatted,
+                '{{ARAHAN}}': escapeHtml(isLibraryPreview ? (dm.instruction || '') : (document.getElementById('ca-instruction')?.value || dm.instruction || '')),
                 '{{KOD_KURSUS}}': escapeHtml(activeSubject?.course_code || 'SAE 03'),
                 '{{SEMESTER}}': escapeHtml(activeSubject?.semester || 'Sem 1'),
                 '{{KOD_SUBJEK}}': escapeHtml(activeSubject?.subject_code || 'NCS 1111'),
@@ -1780,14 +1859,20 @@
                 '{{JUMLAH_MUKA_SURAT}}': String(estPages)
             };
 
-            let frontRendered = tpl.front_html || '';
-            let backRendered = tpl.back_html || '';
-            Object.entries(replacements).forEach(([k, v]) => {
-                frontRendered = frontRendered.split(k).join(v);
-                backRendered = backRendered.split(k).join(v);
-            });
+            const applyTags = (str, pageNo = 1) => {
+                let out = String(str || '');
+                Object.entries(replacements).forEach(([k, v]) => {
+                    out = out.split(k).join(v);
+                });
+                out = out.split('{{NO_MUKA_SURAT}}').join(String(pageNo));
+                return out;
+            };
 
-            const qHtml = sampleQuestions.map((q, i) => {
+            const frontRendered = applyTags(tpl.front_html, 1);
+            const backRendered = applyTags(tpl.back_html, Number(estPages) || 2);
+            const page2HdrRendered = applyTags(tpl.running_header_html || '', 2);
+
+            const qHtml = questionsToRender.map((q, i) => {
                 const mLbl = `(${q.marks || 1} markah)`;
                 if (q.question_type === 'MCQ') {
                     return `<div class="a4-q-item">
@@ -1808,7 +1893,38 @@
                 </div>`;
             }).join('');
 
-            const pageBreakIfSeparate = tpl.layout_mode === 'SEPARATE_COVER' ? '<div style="page-break-after:always;"></div>' : '';
+            let sheetsHtml = '';
+            if (isLibraryPreview) {
+                sheetsHtml = `<div class="a4-sheet">${frontRendered}</div>`;
+                if (backRendered.trim()) {
+                    sheetsHtml += `<div class="a4-sheet a4-page-break">${backRendered}</div>`;
+                }
+            } else if (isSeparateCover) {
+                // Muka 1: Muka Depan Penuh (berhenti selepas ARAHAN / INSTRUCTION)
+                sheetsHtml = `<div class="a4-sheet">${frontRendered}</div>`;
+                // Muka 2+: Halaman Soalan Berasingan
+                sheetsHtml += `
+                <div class="a4-sheet a4-page-break">
+                    ${page2HdrRendered}
+                    <div style="margin-top:14px;margin-bottom:14px;font-size:11pt;">
+                        <strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> <strong>:</strong>
+                    </div>
+                    <div class="a4-questions-wrap">${qHtml}</div>
+                    ${(!tpl.back_html) ? '<div style="text-align:center;font-weight:700;margin-top:28px;font-size:10.5pt;">- KERTAS SOALAN TAMAT -</div>' : ''}
+                </div>`;
+                if (backRendered.trim()) {
+                    sheetsHtml += `<div class="a4-sheet a4-page-break">${backRendered}</div>`;
+                }
+            } else {
+                // Mod INLINE_HEADER (contohnya untuk Kuiz ringkas 1 halaman)
+                sheetsHtml = `
+                <div class="a4-sheet">
+                    ${frontRendered}
+                    <div style="margin-top:12px;margin-bottom:10px;"><strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> <strong>:</strong></div>
+                    <div class="a4-questions-wrap">${qHtml}</div>
+                    ${backRendered ? '<div style="margin-top:24px;page-break-inside:avoid;">' + backRendered + '</div>' : ''}
+                </div>`;
+            }
 
             const win = window.open('', '_blank');
             if (!win) { window.alert('Sila benarkan pop-up pelayar untuk membuka pratonton cetakan A4.'); return; }
@@ -1818,31 +1934,37 @@
 <meta charset="UTF-8">
 <title>Pratonton A4 — ${replacements['{{KOD_KERTAS}}']}</title>
 <style>
-    @page { size: A4 portrait; margin: 18mm 18mm 18mm 18mm; }
+    @page { size: A4 portrait; margin: 15mm 18mm 18mm 18mm; }
     body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #000; margin: 0; background: #e5e7eb; line-height: 1.42; }
     .print-toolbar { position: sticky; top: 0; background: #1f2328; color: #fff; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 50; }
     .print-toolbar button { background: #1f883d; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
-    .a4-sheet { width: 210mm; min-height: 297mm; margin: 18px auto; background: #fff; padding: 18mm; box-sizing: border-box; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+    .a4-sheet { width: 210mm; min-height: 297mm; margin: 18px auto; background: #fff; padding: 14mm 18mm 18mm 18mm; box-sizing: border-box; box-shadow: 0 6px 24px rgba(0,0,0,0.18); position: relative; }
+    .a4-page-break { page-break-before: always; }
     @media print {
         body { background: #fff; }
         .print-toolbar { display: none !important; }
         .a4-sheet { width: 100%; min-height: auto; margin: 0; padding: 0; box-shadow: none; }
     }
-    .jpk-hdr-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt; }
-    .jpk-hdr-table td { border: 1px solid #000; padding: 6px 9px; vertical-align: middle; }
-    .jpk-top-banner { padding: 10px 12px !important; }
-    .jpk-banner-flex { display: flex; align-items: center; gap: 14px; }
-    .jpk-logo-img { width: 74px; height: auto; flex-shrink: 0; }
-    .jpk-agency-text { flex: 1; text-align: center; padding-right: 40px; }
-    .jpk-agency-lines { font-size: 10pt; font-weight: 700; line-height: 1.3; }
-    .jpk-doc-title { font-size: 16pt; font-weight: 700; margin-top: 8px; letter-spacing: 0.3px; }
-    .jpk-doc-subtitle { font-size: 11pt; font-weight: 700; font-style: italic; }
-    .jpk-lbl-col { width: 35%; font-weight: 700; }
-    .jpk-val-col { font-weight: 700; }
-    .jpk-intro-block { margin-top: 10px; font-size: 11pt; }
-    .jpk-field-line { margin-bottom: 10px; }
-    .jpk-field-block { margin-bottom: 10px; }
-    .a4-q-item { margin-bottom: 14px; page-break-inside: avoid; }
+    .jpk-en { font-style: italic; font-weight: 400; }
+    .jpk-top-running-hdr { width: calc(100% + 8mm); margin: 0 -4mm 2px -4mm; border-collapse: collapse; font-size: 10pt; color: #6b7280; }
+    .jpk-top-running-hdr td { border: 1px solid #9ca3af; padding: 4px 8px; vertical-align: middle; }
+    .jpk-hdr-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5pt; }
+    .jpk-hdr-table td { border: 1px solid #000; padding: 7px 10px; vertical-align: middle; }
+    .jpk-top-banner { padding: 12px 10px !important; }
+    .jpk-banner-flex { display: flex; align-items: center; }
+    .jpk-logo-col { width: 31.6%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+    .jpk-logo-img { width: 78px; height: auto; }
+    .jpk-agency-text { width: 68.4%; text-align: left; padding-left: 4px; }
+    .jpk-agency-lines { font-size: 10.5pt; font-weight: 700; line-height: 1.28; }
+    .jpk-doc-title { font-size: 16.5pt; font-weight: 700; margin-top: 12px; letter-spacing: 0.2px; line-height: 1.15; }
+    .jpk-doc-subtitle { font-size: 11pt; font-weight: 400; margin-top: 2px; }
+    .jpk-lbl-col { width: 31.6%; line-height: 1.32; }
+    .jpk-val-col { font-weight: 700; line-height: 1.38; }
+    .jpk-intro-block { margin-top: 26px; font-size: 11pt; }
+    .jpk-field-line { margin-bottom: 28px; }
+    .jpk-field-block { margin-bottom: 30px; }
+    .jpk-purpose-text, .jpk-instr-text { margin-top: 6px; line-height: 1.5; text-align: left; }
+    .a4-q-item { margin-bottom: 16px; page-break-inside: avoid; }
     .a4-q-row { display: flex; gap: 8px; align-items: flex-start; }
     .a4-q-no { min-width: 22px; font-weight: 400; }
     .a4-q-body { flex: 1; white-space: pre-line; text-align: justify; }
@@ -1854,19 +1976,12 @@
 <body>
     <div class="print-toolbar">
         <div>
-            <strong>📑 Pratonton Templat: ${escapeHtml(tpl.template_code)}</strong>
-            <span style="font-size:12px;color:#cbd5e1;margin-left:10px;">${picked.length ? picked.length + ' soalan dipilih' : 'Mod Contoh Pratonton (2 soalan sampel)'}</span>
+            <strong>📑 ${isLibraryPreview ? 'Pratonton Muka Depan Templat' : 'Pratonton Kertas Penilaian A4'}: ${escapeHtml(tpl.template_code)}</strong>
+            <span style="font-size:12px;color:#cbd5e1;margin-left:10px;">${isLibraryPreview ? 'Muka Depan Rasmi Berkuatkuasa (Tanpa Soalan)' : (picked.length ? picked.length + ' soalan pada Muka Surat 2+' : 'Contoh Muka Depan + Soalan di Muka Surat 2')}</span>
         </div>
         <button onclick="window.print()">🖨️ Cetak / Simpan PDF A4</button>
     </div>
-    <div class="a4-sheet">
-        ${frontRendered}
-        ${pageBreakIfSeparate}
-        <div class="a4-questions-wrap">
-            ${qHtml}
-        </div>
-        ${backRendered ? '<div style="margin-top:24px;page-break-inside:avoid;">' + backRendered + '</div>' : ''}
-    </div>
+    ${sheetsHtml}
 </body>
 </html>`);
             win.document.close();
