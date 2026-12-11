@@ -1083,9 +1083,10 @@
                     <label>Skema Jawapan / Rubrik</label>
                     <textarea id="mq-rubric" rows="2" placeholder="Kata kunci jawapan betul atau rubrik pemarkahan..."></textarea>
                 </div>
-                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
                     <button type="button" id="btn-cancel-manual-q" class="btn btn-outline">Batal</button>
-                    <button type="submit" id="btn-mq-submit" class="btn btn-primary">💾 Simpan</button>
+                    <button type="button" id="btn-mq-save-only" class="btn btn-accent">💾 Simpan</button>
+                    <button type="submit" id="btn-mq-submit" class="btn btn-primary">💾 Simpan ke Bank Soalan</button>
                 </div>
             </form>
         </div>
@@ -2349,9 +2350,11 @@
         document.getElementById('btn-close-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
         document.getElementById('btn-cancel-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
 
-        document.getElementById('form-manual-q').addEventListener('submit', async (e) => {
-            e.preventDefault();
+        async function saveManualQuestion(forceBankShare = false) {
             if (!activeSubject) return;
+            const formEl = document.getElementById('form-manual-q');
+            if (!formEl.reportValidity()) return;
+
             const editId = document.getElementById('mq-edit-id').value;
             const qType = document.getElementById('mq-type').value;
             let row = {
@@ -2369,7 +2372,7 @@
                 correct_answer: qType === 'MCQ' ? document.getElementById('mq-correct').value : 'A',
                 marks: parseFloat(document.getElementById('mq-marks').value) || 1,
                 rubric: qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
-                is_shared: document.getElementById('mq-shared').value === 'true'
+                is_shared: forceBankShare ? true : (document.getElementById('mq-shared').value === 'true')
             };
 
             if (editId) {
@@ -2381,7 +2384,7 @@
                 }
                 if (upd.error) { showToast(upd.error.message, false); return; }
                 document.getElementById('modal-manual-q').classList.add('hidden');
-                showToast('✓ Skema jawapan & butiran soalan berjaya dikemas kini!');
+                showToast(forceBankShare ? '✓ Soalan berjaya disimpan & dikongsi ke Bank Soalan!' : '✓ Perubahan soalan & skema jawapan berjaya disimpan!');
                 await loadQuestionsForActiveSubject();
                 return;
             }
@@ -2391,8 +2394,14 @@
             const { error } = await safeInsertQuestionBank(row);
             if (error) { showToast(error.message, false); return; }
             document.getElementById('modal-manual-q').classList.add('hidden');
-            showToast('Soalan berjaya disimpan ke dalam Bank Soalan!');
+            showToast(forceBankShare ? '✓ Soalan berjaya disimpan ke dalam Bank Soalan!' : '✓ Soalan berjaya disimpan!');
             await loadQuestionsForActiveSubject();
+        }
+
+        document.getElementById('btn-mq-save-only').addEventListener('click', () => saveManualQuestion(false));
+        document.getElementById('form-manual-q').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await saveManualQuestion(true);
         });
 
         // Padankan Fail Skema Jawapan Rasmi (AI) kepada Soalan Terpapar
