@@ -36,7 +36,7 @@
 
         /* HEADER GITHUB (SERAGAM 100% DENGAN LECTURER.HTML) */
         .gh-header { background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border); padding: 12px 20px; }
-        .gh-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .gh-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; max-width: 1360px; margin: 0 auto; }
         .gh-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; flex-wrap: wrap; }
         .gh-brand svg, .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
         .gh-brand .org-link { color: var(--gh-accent); text-decoration: none; font-weight: 500; }
@@ -289,10 +289,6 @@
                     <span id="role-badge" class="gh-pill">PS</span>
                 </div>
                 <div class="gh-user-bar">
-                    <span id="user-display-name" style="font-weight: 600; color: var(--gh-text);"></span>
-                    <span id="user-email"></span>
-                    <button type="button" class="btn btn-sm btn-outline" data-view="view-analytics">📊 Analisis Bank</button>
-                    <button type="button" class="btn btn-sm btn-outline" data-view="view-profile" title="Urus Profil Pengajar & Senarai Subjek Diajar">👤 Profil Pengajar &amp; Subjek</button>
                     <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
                     <button id="btn-logout" class="btn btn-sm btn-danger-outline" type="button">Log Keluar</button>
                 </div>
@@ -1171,8 +1167,8 @@
 
             const emailStr = prof.email || session.user.email || '';
             const fullName = (prof.full_name || '').toUpperCase();
-            document.getElementById('user-display-name').textContent = fullName;
-            document.getElementById('user-email').textContent = emailStr ? `(${emailStr})` : '';
+            const dispEl = document.getElementById('user-display-name'); if (dispEl) dispEl.textContent = fullName;
+            const emailEl = document.getElementById('user-email'); if (emailEl) emailEl.textContent = emailStr ? `(${emailStr})` : '';
 
             const roleBadge = document.getElementById('role-badge');
             if (userRole === 'admin') {
@@ -2292,7 +2288,7 @@ Pulangkan JSON sahaja:
 
             staffProfile.full_name = newName;
             staffProfile.assigned_subjects = [...draftAssignedSubjects];
-            document.getElementById('user-display-name').textContent = newName;
+            const dispEl2 = document.getElementById('user-display-name'); if (dispEl2) dispEl2.textContent = newName;
 
             const pillBox = document.getElementById('lecturer-assigned-pills');
             if (pillBox) {
