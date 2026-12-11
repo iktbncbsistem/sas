@@ -2861,8 +2861,14 @@ Pulangkan JSON sahaja:
                     instruction: document.getElementById('ca-instruction')?.value?.trim() || ''
                 };
 
+                const selectedGroup = groups.find((g) => String(g.id) === String(groupId));
+                const resolvedCourseCode = selectedGroup?.course_code || selectedGroup?.code || activeSubject.course_code || '';
+                const matchedCourse = courses.find((c) => String(c.code || '').toUpperCase() === String(resolvedCourseCode).toUpperCase());
+                const resolvedCourseName = (selectedGroup?.course_name || matchedCourse?.name || resolvedCourseCode || activeSubject.subject_name || 'UMUM').trim();
+
                 const baseExamPayload = {
                     group_id: groupId,
+                    course_name: resolvedCourseName,
                     title: document.getElementById('exp-title').value.trim().toUpperCase(),
                     paper_code: document.getElementById('exp-paper-code').value.trim().toUpperCase(),
                     subject_code: activeSubject.subject_code,
