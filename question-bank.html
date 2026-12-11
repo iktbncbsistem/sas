@@ -337,7 +337,10 @@
                         <div id="admin-import-card" class="panel hidden">
                             <div class="panel-header">
                                 <h2>☁️ Fasa 1: Import Excel Kurikulum (Admin Sahaja)</h2>
-                                <button type="button" id="btn-open-add-subject" class="btn btn-sm btn-outline">+ Tambah Subjek</button>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat (<span class="tpl-count-lbl">0</span>)</button>
+                                    <button type="button" id="btn-open-add-subject" class="btn btn-sm btn-outline">+ Tambah Subjek</button>
+                                </div>
                             </div>
                             <div class="panel-body">
                                 <div class="import-grid">
@@ -378,7 +381,10 @@
                         <div id="lecturer-info-card" class="panel hidden">
                             <div class="panel-header">
                                 <h2>👤 Subjek Pengajar &amp; Akses Katalog</h2>
-                                <button type="button" class="btn btn-sm btn-outline" data-view="view-profile">Urus Profil &amp; Subjek →</button>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat (<span class="tpl-count-lbl">0</span>)</button>
+                                    <button type="button" class="btn btn-sm btn-outline" data-view="view-profile">Urus Profil &amp; Subjek →</button>
+                                </div>
                             </div>
                             <div class="panel-body">
                                 <p style="margin-top: 0; font-size: 13px; color: var(--gh-muted);">
@@ -713,23 +719,80 @@
                         <!-- JANA KERTAS RASMI -->
                         <div class="panel">
                             <div class="panel-header">
-                                <h2>🚀 Fasa 5: Jana Kertas Digital &amp; Buka Studio Soalan</h2>
+                                <h2>🚀 Fasa 5: Jana Kertas Digital &amp; Templat Rasmi</h2>
+                                <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat</button>
                             </div>
                             <form id="form-export-paper" class="panel-body">
-                                <div class="form-group">
-                                    <label>Pilih Kumpulan Pelajar Sasaran *</label>
-                                    <select id="exp-group-id" required></select>
+                                <div style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 10px;">
+                                    <div class="form-group">
+                                        <label>Pilih Kumpulan Pelajar Sasaran *</label>
+                                        <select id="exp-group-id" required></select>
+                                    </div>
+                                    <div class="form-group">
+                                        <label>Jenis Penilaian *</label>
+                                        <select id="exp-assessment-type" required>
+                                            <option value="UJIAN TEORI">Ujian Teori</option>
+                                            <option value="KUIZ">Kuiz</option>
+                                            <option value="TUGASAN">Kertas Tugasan (Assignment)</option>
+                                            <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                                        </select>
+                                    </div>
                                 </div>
+
+                                <div class="form-group" style="background: var(--gh-bg-subtle); border: 1px solid var(--gh-border); border-radius: 6px; padding: 9px 11px;">
+                                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;gap:6px;">
+                                        <label style="margin:0;">Templat Muka Depan &amp; Format Rasmi</label>
+                                        <span id="tpl-match-status" class="status-pill comp-c">⚡ Auto-Padan</span>
+                                    </div>
+                                    <select id="exp-template-id">
+                                        <option value="">-- Tiada Templat Khusus (Format Standard SAS) --</option>
+                                    </select>
+                                </div>
+
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                                     <div class="form-group">
-                                        <label>Tajuk Penilaian *</label>
+                                        <label id="lbl-exp-title">Tajuk Penilaian / Tajuk Tugasan *</label>
                                         <input type="text" id="exp-title" value="UJIAN TEORI 1" required style="text-transform: uppercase;">
                                     </div>
                                     <div class="form-group">
-                                        <label>Kod Kertas (Paper Code)</label>
-                                        <input type="text" id="exp-paper-code" placeholder="cth: SAE2112/UT1/2026" style="text-transform: uppercase;">
+                                        <label id="lbl-exp-code">No. Kod / Kod Kertas</label>
+                                        <input type="text" id="exp-paper-code" placeholder="cth: Z-009-1:2015-M01/T(1/3)" style="text-transform: uppercase;">
                                     </div>
                                 </div>
+
+                                <!-- MEDAN KHUSUS TEMPLAT JPK CORE ABILITIES (MUNCUL AUTOMATIK BILA TEMPLAT CA DIPILIH) -->
+                                <div id="ca-template-fields" class="hidden" style="background:#f0f8ff;border:1px solid #80ccff;border-radius:6px;padding:10px 12px;margin-bottom:11px;">
+                                    <div style="font-size:12px;font-weight:700;color:#0969da;margin-bottom:8px;">
+                                        🏛️ Maklumat Kepala Kertas Tugasan JPK (Core Abilities)
+                                    </div>
+                                    <div style="display:grid;grid-template-columns:1.4fr 0.6fr;gap:8px;">
+                                        <div class="form-group" style="margin-bottom:8px;">
+                                            <label style="font-size:11.5px;">Kod &amp; Nama Program NOSS</label>
+                                            <input type="text" id="ca-prog-noss" value="Z-009-1: 2015 KEBOLEHAN TERAS">
+                                        </div>
+                                        <div class="form-group" style="margin-bottom:8px;">
+                                            <label style="font-size:11.5px;">Tahap / Level</label>
+                                            <input type="text" id="ca-level" value="SATU (1)">
+                                        </div>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:8px;">
+                                        <label style="font-size:11.5px;">No. dan Tajuk Kebolehan Teras (Core Ability No. &amp; Title)</label>
+                                        <input type="text" id="ca-ability-title" placeholder="cth: CA01 ASAS KOMUNIKASI PEKERJAAN">
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:8px;">
+                                        <label style="font-size:11.5px;">No. dan Penyataan Kebolehan (Satu penyataan setiap baris)</label>
+                                        <textarea id="ca-ability-stmt" rows="3" placeholder="01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN&#10;01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN"></textarea>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:8px;">
+                                        <label style="font-size:11.5px;">Tujuan / Purpose</label>
+                                        <textarea id="ca-purpose" rows="2"></textarea>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:2px;">
+                                        <label style="font-size:11.5px;">Arahan / Instruction</label>
+                                        <textarea id="ca-instruction" rows="2"></textarea>
+                                    </div>
+                                </div>
+
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                                     <div class="form-group">
                                         <label>Tempoh Masa (Minit)</label>
@@ -740,9 +803,14 @@
                                         <input type="number" id="exp-pass-mark" value="50" min="1" max="100" required>
                                     </div>
                                 </div>
-                                <button type="submit" id="btn-confirm-export-paper" class="btn btn-primary" style="width: 100%; margin-top: 4px;">
-                                    ✅ Cipta Set Kertas Lengkap &amp; Buka Studio Soalan ↗
-                                </button>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
+                                    <button type="button" id="btn-preview-a4-paper" class="btn btn-outline" style="flex:1;">
+                                        🖨️ Pratonton / Cetak Kertas A4
+                                    </button>
+                                    <button type="submit" id="btn-confirm-export-paper" class="btn btn-primary" style="flex:1.4;">
+                                        ✅ Cipta Set Kertas &amp; Buka Studio ↗
+                                    </button>
+                                </div>
                             </form>
                         </div>
                     </div>
@@ -1024,6 +1092,110 @@
         </div>
     </div>
 
+
+    <!-- MODAL E: PUSTAKA TEMPLAT MUKA DEPAN & BELAKANG PENILAIAN -->
+    <div id="modal-template-library" class="modal-backdrop hidden">
+        <div class="modal-box" style="max-width: 920px;">
+            <div class="panel-header">
+                <h3>📑 Pustaka Templat Kertas Penilaian Berkuatkuasa</h3>
+                <button type="button" id="btn-close-tpl-library" class="btn btn-sm btn-outline">Tutup</button>
+            </div>
+            <div class="panel-body">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+                    <div style="font-size:12.5px;color:var(--gh-muted);">
+                        Sistem memanggil <strong>ID Templat</strong> secara automatik di Fasa 5 berdasarkan gabungan <strong>Komponen Subjek (A/C/D/E) + Jenis Penilaian</strong>.
+                    </div>
+                    <div id="tpl-admin-actions" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" id="btn-seed-ca-t1" class="btn btn-sm btn-accent">⚡ Pasang Templat Rasmi: Tugasan Core Abilities Tahap 1 (JPK)</button>
+                        <button type="button" id="btn-toggle-new-tpl-form" class="btn btn-sm btn-primary">+ Daftar Templat Baharu</button>
+                    </div>
+                </div>
+
+                <!-- BORANG DAFTAR / EDIT TEMPLAT (ADMIN SAHAJA) -->
+                <form id="form-save-template" class="hidden" style="background:var(--gh-bg-subtle);border:1px solid var(--gh-border);border-radius:6px;padding:12px;margin-bottom:14px;">
+                    <input type="hidden" id="tpl-edit-id">
+                    <div style="font-weight:700;font-size:13px;margin-bottom:10px;" id="tpl-form-heading">+ Daftar Templat Rasmi Baharu</div>
+                    <div style="display:grid;grid-template-columns:160px 1fr 150px;gap:10px;">
+                        <div class="form-group">
+                            <label>Kod ID Templat *</label>
+                            <input type="text" id="tpl-code" placeholder="cth: TPL-E-KUIZ" required style="text-transform:uppercase;">
+                        </div>
+                        <div class="form-group">
+                            <label>Nama Templat *</label>
+                            <input type="text" id="tpl-name" placeholder="cth: TEMPLAT KUIZ SUBJEK UMUM ILKBS" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Tahap / Sasaran</label>
+                            <input type="text" id="tpl-level-tag" value="SEMUA" placeholder="cth: TAHAP 1">
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 160px 1fr;gap:10px;">
+                        <div class="form-group">
+                            <label>Komponen Subjek *</label>
+                            <select id="tpl-comp-key" required>
+                                <option value="A">A. Subjek Teknikal</option>
+                                <option value="D">D. Core Abilities</option>
+                                <option value="E">E. Subjek Umum &amp; Bina Insan</option>
+                                <option value="C">C. Pendedahan Industri</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Jenis Penilaian *</label>
+                            <select id="tpl-assess-type" required>
+                                <option value="KUIZ">Kuiz</option>
+                                <option value="UJIAN TEORI">Ujian Teori</option>
+                                <option value="TUGASAN">Kertas Tugasan</option>
+                                <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Kod Subjek Khusus</label>
+                            <input type="text" id="tpl-subj-match" placeholder="cth: NCS 1111 (Pilihan)" style="text-transform:uppercase;">
+                        </div>
+                        <div class="form-group">
+                            <label>Mod Susun Atur Cetakan</label>
+                            <select id="tpl-layout-mode">
+                                <option value="INLINE_HEADER">Soalan Terus Di Bawah Kepala (Tugasan/Kuiz)</option>
+                                <option value="SEPARATE_COVER">Muka Depan Berasingan Penuh (Ujian/PA)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>HTML Muka Depan / Kepala Kertas (Tag disokong: {{KOD_KURSUS}}, {{SEMESTER}}, {{KOD_SUBJEK}}, {{NAMA_SUBJEK}}, {{KOD_KERTAS}}, {{TAJUK_PENILAIAN}}, {{MASA}}, {{JUMLAH_MARKAH}}, {{JUMLAH_MUKA_SURAT}})</label>
+                        <textarea id="tpl-front-html" rows="5" placeholder="Masukkan struktur HTML jadual muka depan..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>HTML Muka Belakang / Pengesahan (Pilihan — Kosongkan jika tiada kulit belakang)</label>
+                        <textarea id="tpl-back-html" rows="3" placeholder="Masukkan struktur HTML jadual pemarkahan / pengesahan belakang..."></textarea>
+                    </div>
+                    <div style="display:flex;justify-content:flex-end;gap:8px;">
+                        <button type="button" id="btn-cancel-tpl-form" class="btn btn-sm btn-outline">Batal</button>
+                        <button type="submit" class="btn btn-sm btn-primary">💾 Simpan Templat ke Pustaka</button>
+                    </div>
+                </form>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Kod Templat</th>
+                                <th>Nama Templat Berkuatkuasa</th>
+                                <th>Komponen</th>
+                                <th>Jenis Penilaian</th>
+                                <th>Padanan Subjek</th>
+                                <th>Status</th>
+                                <th>Tindakan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tpl-library-tbody">
+                            <tr><td colspan="7" style="text-align:center;padding:20px;color:var(--gh-muted);">Memuatkan pustaka templat...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script src="js/supabase-config.js"></script>
     <script>
         let currentUserId = null;
@@ -1187,6 +1359,521 @@
             window.location.replace('index.html');
         });
 
+
+        // =====================================================================
+        // PUSTAKA TEMPLAT KERTAS PENILAIAN RASMI (paper_templates)
+        // =====================================================================
+        let paperTemplates = [];
+        const JPK_LOGO_DATA_URI = "data:image/jpeg;base64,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";
+
+        function getBuiltInCaTahap1Template() {
+            const frontHtml = `
+<table class="jpk-hdr-table">
+    <tr>
+        <td colspan="3" class="jpk-top-banner">
+            <div class="jpk-banner-flex">
+                <img src="${JPK_LOGO_DATA_URI}" alt="Logo JPK" class="jpk-logo-img">
+                <div class="jpk-agency-text">
+                    <div class="jpk-agency-lines">
+                        JABATAN PEMBANGUNAN KEMAHIRAN<br>
+                        KEMENTERIAN SUMBER MANUSIA<br>
+                        ARAS 7 &amp; 8 BLOK D4, KOMPLEK D<br>
+                        PUSAT PENTADBIRAN KERAJAAN PERSEKUTUAN<br>
+                        62530 PUTRAJAYA
+                    </div>
+                    <div class="jpk-doc-title">KERTAS TUGASAN</div>
+                    <div class="jpk-doc-subtitle">(ASSIGNMENT SHEET)</div>
+                </div>
+            </div>
+        </td>
+    </tr>
+    <tr>
+        <td class="jpk-lbl-col">KOD DAN NAMA PROGRAM /<br><em>PROGRAM’S CODE AND NAME</em></td>
+        <td colspan="2" class="jpk-val-col">{{PROGRAM_NOSS}}</td>
+    </tr>
+    <tr>
+        <td class="jpk-lbl-col">TAHAP / <em>LEVEL</em></td>
+        <td colspan="2" class="jpk-val-col">{{TAHAP}}</td>
+    </tr>
+    <tr>
+        <td class="jpk-lbl-col">NO. DAN TAJUK KEBOLEHAN TERAS /<br><em>CORE ABILITY NO. AND TITLE</em></td>
+        <td colspan="2" class="jpk-val-col">{{NO_TAJUK_CA}}</td>
+    </tr>
+    <tr>
+        <td class="jpk-lbl-col">NO. DAN PENYATAAN KEBOLEHAN /<br><em>ABILITY NO. AND STATEMENT</em></td>
+        <td colspan="2" class="jpk-val-col" style="white-space:pre-line;">{{PENYATAAN_KEBOLEHAN}}</td>
+    </tr>
+    <tr>
+        <td class="jpk-lbl-col">NO. KOD / <em>CODE NO.</em></td>
+        <td class="jpk-val-col" style="width:42%;">{{KOD_KERTAS}}</td>
+        <td class="jpk-val-col" style="width:24%;white-space:nowrap;">Muka Surat / <em>Page</em> : 1 Drpd / <em>Of</em> {{JUMLAH_MUKA_SURAT}}</td>
+    </tr>
+</table>
+<div class="jpk-intro-block">
+    <div class="jpk-field-line"><strong>TAJUK / <em>TITLE</em> :</strong> {{TAJUK_PENILAIAN}}</div>
+    <div class="jpk-field-block">
+        <div><strong>TUJUAN / <em>PURPOSE</em> :</strong></div>
+        <div style="margin-top:3px;text-align:justify;">{{TUJUAN}}</div>
+    </div>
+    <div class="jpk-field-block">
+        <div><strong>ARAHAN / <em>INSTRUCTION</em> :</strong></div>
+        <div style="margin-top:3px;text-align:justify;">{{ARAHAN}}</div>
+    </div>
+    <div style="margin-top:12px;margin-bottom:6px;"><strong>SOALAN / <em>QUESTION</em> :</strong></div>
+</div>`;
+
+            const runningHdr = `
+<table class="jpk-running-hdr">
+    <tr>
+        <td style="width:34%;font-weight:700;">NO. KOD / <em>CODE NO.</em></td>
+        <td style="width:42%;">{{KOD_KERTAS}}</td>
+        <td style="width:24%;white-space:nowrap;">Muka Surat / <em>Page</em> : <span class="pg-num"></span></td>
+    </tr>
+</table>`;
+
+            return {
+                template_code: 'TPL-D-TUGASAN-T1',
+                template_name: 'KERTAS TUGASAN CORE ABILITIES TAHAP 1 (JPK Z-009-1:2015)',
+                component_key: 'D',
+                assessment_type: 'TUGASAN',
+                level_tag: 'TAHAP 1',
+                subject_code_match: 'NCS 1111',
+                doc_ref_no: 'Z-009-1:2015',
+                layout_mode: 'INLINE_HEADER',
+                default_meta: {
+                    program_noss: 'Z-009-1: 2015 KEBOLEHAN TERAS',
+                    tahap: 'SATU (1)',
+                    ca_title: 'CA01 ASAS KOMUNIKASI PEKERJAAN',
+                    ability_statement: '01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN (INGGERIS / BAHASA KEBANGSAAN dll)\n01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN\n01.03 FAHAMI BAHAN-BAHAN BACAAN',
+                    paper_code_sample: 'Z-009-1:2015-M01/T(1/3)',
+                    title_sample: 'BAHASA DI TEMPAT KERJA',
+                    purpose: 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian di tempat kerja.',
+                    instruction: 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan Z-009-1:2015-M01/P(1/3).'
+                },
+                front_html: frontHtml.trim(),
+                running_header_html: runningHdr.trim(),
+                back_html: '',
+                is_active: true
+            };
+        }
+
+        async function loadPaperTemplates() {
+            const { data, error } = await supabaseClient
+                .from('paper_templates')
+                .select('*')
+                .order('component_key', { ascending: true })
+                .order('assessment_type', { ascending: true });
+
+            if (error) {
+                // Fallback dalam memori supaya templat Core Abilities Tahap 1 tetap boleh diuji walaupun SQL belum dijalankan
+                const fallbackTpl = { id: 'local-ca-t1', ...getBuiltInCaTahap1Template() };
+                paperTemplates = [fallbackTpl];
+            } else {
+                paperTemplates = data || [];
+                // Jika jadual sudah wujud tetapi masih kosong & pengguna ialah Admin, auto-daftar templat Core Abilities Tahap 1
+                if (paperTemplates.length === 0 && userRole === 'admin') {
+                    const seedRow = { ...getBuiltInCaTahap1Template(), created_by: currentUserId };
+                    const ins = await supabaseClient.from('paper_templates').upsert(seedRow, { onConflict: 'template_code' }).select();
+                    if (!ins.error && ins.data?.length) {
+                        paperTemplates = ins.data;
+                    }
+                }
+            }
+
+            document.querySelectorAll('.tpl-count-lbl').forEach((el) => { el.textContent = paperTemplates.length; });
+            populateTemplateDropdown();
+            renderTemplateLibraryTable();
+            autoMatchPaperTemplate();
+        }
+
+        function populateTemplateDropdown() {
+            const sel = document.getElementById('exp-template-id');
+            if (!sel) return;
+            const prev = sel.value;
+            sel.innerHTML = '<option value="">-- Tiada Templat Khusus (Format Standard SAS) --</option>';
+            paperTemplates.filter((t) => t.is_active !== false).forEach((t) => {
+                const opt = document.createElement('option');
+                opt.value = t.id;
+                opt.textContent = `[${t.template_code}] ${t.template_name}`;
+                sel.appendChild(opt);
+            });
+            if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+                sel.value = prev;
+            }
+        }
+
+        function getActiveSubjectComponentKey() {
+            if (!activeSubject) return 'A';
+            const rawCat = activeSubject.subject_category || (
+                activeSubject.subject_code.startsWith('NCS') ? 'D' : (activeSubject.subject_code.startsWith('U') ? 'E' : 'A')
+            );
+            return classifyComponentKey(rawCat);
+        }
+
+        function autoMatchPaperTemplate() {
+            const sel = document.getElementById('exp-template-id');
+            const badge = document.getElementById('tpl-match-status');
+            if (!sel) return;
+
+            const assessType = document.getElementById('exp-assessment-type')?.value || 'UJIAN TEORI';
+            const compKey = getActiveSubjectComponentKey();
+            const subjCode = String(activeSubject?.subject_code || '').trim().toUpperCase();
+            const cocuStr = String(activeSubject?.cocu_note || '').toUpperCase();
+
+            const candidates = paperTemplates.filter((t) =>
+                t.is_active !== false &&
+                String(t.component_key || '').toUpperCase() === compKey &&
+                String(t.assessment_type || '').toUpperCase() === assessType
+            );
+
+            let best = null;
+            // 1. Padanan tepat kod subjek (cth: NCS 1111)
+            best = candidates.find((t) => t.subject_code_match && t.subject_code_match.trim().toUpperCase() === subjCode);
+            // 2. Padanan tahap NOSS (cth: Z-009-1 -> TAHAP 1)
+            if (!best && cocuStr.includes('Z-009-1')) {
+                best = candidates.find((t) => String(t.level_tag || '').toUpperCase().includes('1'));
+            }
+            // 3. Padanan umum komponen + jenis penilaian
+            if (!best && candidates.length) {
+                best = candidates.find((t) => !t.subject_code_match) || candidates[0];
+            }
+
+            if (best) {
+                sel.value = best.id;
+                if (badge) {
+                    badge.className = 'status-pill comp-c';
+                    badge.textContent = `⚡ Auto-Padan: ${best.template_code}`;
+                }
+            } else {
+                sel.value = '';
+                if (badge) {
+                    badge.className = 'status-pill comp-d';
+                    badge.textContent = `Tiada templat (${compKey} + ${assessType})`;
+                }
+            }
+            syncTemplateMetaFields();
+        }
+
+        function syncTemplateMetaFields() {
+            const tplId = document.getElementById('exp-template-id')?.value || '';
+            const tpl = paperTemplates.find((t) => t.id === tplId);
+            const caBox = document.getElementById('ca-template-fields');
+            if (!caBox) return;
+
+            if (tpl && String(tpl.component_key).toUpperCase() === 'D') {
+                caBox.classList.remove('hidden');
+                const dm = tpl.default_meta || {};
+                document.getElementById('ca-prog-noss').value = dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS';
+                document.getElementById('ca-level').value = dm.tahap || 'SATU (1)';
+                if (!document.getElementById('ca-ability-title').value) {
+                    document.getElementById('ca-ability-title').value = dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN';
+                }
+                if (!document.getElementById('ca-ability-stmt').value) {
+                    document.getElementById('ca-ability-stmt').value = dm.ability_statement || '';
+                }
+                if (!document.getElementById('ca-purpose').value) {
+                    document.getElementById('ca-purpose').value = dm.purpose || '';
+                }
+                if (!document.getElementById('ca-instruction').value) {
+                    document.getElementById('ca-instruction').value = dm.instruction || '';
+                }
+                const codeInp = document.getElementById('exp-paper-code');
+                if (codeInp && (!codeInp.value || codeInp.value.includes('/UT1/'))) {
+                    codeInp.value = dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)';
+                }
+                const titleInp = document.getElementById('exp-title');
+                if (titleInp && titleInp.value === 'UJIAN TEORI 1') {
+                    titleInp.value = dm.title_sample || 'BAHASA DI TEMPAT KERJA';
+                }
+            } else {
+                caBox.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('exp-assessment-type')?.addEventListener('change', (e) => {
+            const val = e.target.value;
+            const titleInp = document.getElementById('exp-title');
+            if (titleInp && ['UJIAN TEORI 1', 'KUIZ 1', 'PEPERIKSAAN AKHIR', 'BAHASA DI TEMPAT KERJA'].includes(titleInp.value)) {
+                if (val === 'KUIZ') titleInp.value = 'KUIZ 1';
+                else if (val === 'UJIAN TEORI') titleInp.value = 'UJIAN TEORI 1';
+                else if (val === 'PEPERIKSAAN AKHIR') titleInp.value = 'PEPERIKSAAN AKHIR';
+            }
+            autoMatchPaperTemplate();
+        });
+
+        document.getElementById('exp-template-id')?.addEventListener('change', () => {
+            const badge = document.getElementById('tpl-match-status');
+            if (badge) {
+                badge.className = 'status-pill comp-a';
+                badge.textContent = 'Pilihan Manual';
+            }
+            syncTemplateMetaFields();
+        });
+
+        // Buka / Tutup Modal Pustaka Templat
+        document.querySelectorAll('.btn-open-tpl-library').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.getElementById('tpl-admin-actions').classList.toggle('hidden', userRole !== 'admin');
+                renderTemplateLibraryTable();
+                document.getElementById('modal-template-library').classList.remove('hidden');
+            });
+        });
+        document.getElementById('btn-close-tpl-library')?.addEventListener('click', () => {
+            document.getElementById('modal-template-library').classList.add('hidden');
+        });
+
+        document.getElementById('btn-seed-ca-t1')?.addEventListener('click', async () => {
+            if (userRole !== 'admin') return;
+            const btn = document.getElementById('btn-seed-ca-t1');
+            btn.disabled = true;
+            btn.textContent = '⏳ Memasang...';
+            const row = { ...getBuiltInCaTahap1Template(), created_by: currentUserId };
+            const { error } = await supabaseClient.from('paper_templates').upsert(row, { onConflict: 'template_code' });
+            btn.disabled = false;
+            btn.textContent = '⚡ Pasang Templat Rasmi: Tugasan Core Abilities Tahap 1 (JPK)';
+            if (error) {
+                showToast('Sila jalankan skrip SQL cipta jadual paper_templates di Supabase dahulu: ' + error.message, false);
+                return;
+            }
+            showToast('✓ Templat Rasmi Kertas Tugasan Core Abilities Tahap 1 (TPL-D-TUGASAN-T1) berjaya didaftarkan!');
+            await loadPaperTemplates();
+        });
+
+        document.getElementById('btn-toggle-new-tpl-form')?.addEventListener('click', () => {
+            const fm = document.getElementById('form-save-template');
+            fm.reset();
+            document.getElementById('tpl-edit-id').value = '';
+            document.getElementById('tpl-form-heading').textContent = '+ Daftar Templat Rasmi Baharu';
+            fm.classList.toggle('hidden');
+        });
+        document.getElementById('btn-cancel-tpl-form')?.addEventListener('click', () => {
+            document.getElementById('form-save-template').classList.add('hidden');
+        });
+
+        document.getElementById('form-save-template')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (userRole !== 'admin') return;
+            const editId = document.getElementById('tpl-edit-id').value;
+            const payload = {
+                template_code: document.getElementById('tpl-code').value.trim().toUpperCase(),
+                template_name: document.getElementById('tpl-name').value.trim().toUpperCase(),
+                level_tag: document.getElementById('tpl-level-tag').value.trim().toUpperCase() || 'SEMUA',
+                component_key: document.getElementById('tpl-comp-key').value,
+                assessment_type: document.getElementById('tpl-assess-type').value,
+                subject_code_match: document.getElementById('tpl-subj-match').value.trim().toUpperCase(),
+                layout_mode: document.getElementById('tpl-layout-mode').value,
+                front_html: document.getElementById('tpl-front-html').value,
+                back_html: document.getElementById('tpl-back-html').value,
+                is_active: true,
+                created_by: currentUserId
+            };
+
+            const res = editId
+                ? await supabaseClient.from('paper_templates').update(payload).eq('id', editId)
+                : await supabaseClient.from('paper_templates').upsert(payload, { onConflict: 'template_code' });
+
+            if (res.error) {
+                showToast('Ralat menyimpan templat: ' + res.error.message, false);
+                return;
+            }
+            document.getElementById('form-save-template').classList.add('hidden');
+            showToast(`✓ Templat ${payload.template_code} berjaya disimpan ke Pustaka!`);
+            await loadPaperTemplates();
+        });
+
+        function renderTemplateLibraryTable() {
+            const tbody = document.getElementById('tpl-library-tbody');
+            if (!tbody) return;
+            if (!paperTemplates.length) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--gh-muted);">Tiada templat berdaftar. Klik butang pasang templat Core Abilities Tahap 1 di atas.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = '';
+            paperTemplates.forEach((t) => {
+                const tr = document.createElement('tr');
+                const isLocal = String(t.id).startsWith('local-');
+                tr.innerHTML = `
+                    <td><strong style="color:var(--gh-accent);">${escapeHtml(t.template_code)}</strong></td>
+                    <td>
+                        <div style="font-weight:600;">${escapeHtml(t.template_name)}</div>
+                        <div style="font-size:11px;color:var(--gh-muted);">${t.layout_mode === 'INLINE_HEADER' ? 'Soalan sambung terus di Muka 1' : 'Muka depan berasingan'}</div>
+                    </td>
+                    <td>${renderComponentBadge(t.component_key)}</td>
+                    <td><span class="status-pill comp-d">${escapeHtml(t.assessment_type)}</span></td>
+                    <td>${escapeHtml(t.subject_code_match || t.level_tag || 'Semua')}</td>
+                    <td><span class="status-pill status-active">${isLocal ? '● Pratonton' : '● Berkuatkuasa'}</span></td>
+                    <td>
+                        <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-sm btn-outline btn-prev-tpl">👁️ Pratonton A4</button>
+                            ${userRole === 'admin' && !isLocal ? `
+                                <button type="button" class="btn btn-sm btn-outline btn-edit-tpl">Edit</button>
+                                <button type="button" class="btn btn-sm btn-danger-outline btn-del-tpl">Padam</button>
+                            ` : ''}
+                        </div>
+                    </td>
+                `;
+                tr.querySelector('.btn-prev-tpl').addEventListener('click', () => openA4PrintPreview(t));
+                if (userRole === 'admin' && !isLocal) {
+                    tr.querySelector('.btn-edit-tpl').addEventListener('click', () => {
+                        document.getElementById('tpl-edit-id').value = t.id;
+                        document.getElementById('tpl-code').value = t.template_code;
+                        document.getElementById('tpl-name').value = t.template_name;
+                        document.getElementById('tpl-level-tag').value = t.level_tag || 'SEMUA';
+                        document.getElementById('tpl-comp-key').value = t.component_key || 'A';
+                        document.getElementById('tpl-assess-type').value = t.assessment_type || 'UJIAN TEORI';
+                        document.getElementById('tpl-subj-match').value = t.subject_code_match || '';
+                        document.getElementById('tpl-layout-mode').value = t.layout_mode || 'INLINE_HEADER';
+                        document.getElementById('tpl-front-html').value = t.front_html || '';
+                        document.getElementById('tpl-back-html').value = t.back_html || '';
+                        document.getElementById('tpl-form-heading').textContent = `Edit Templat: ${t.template_code}`;
+                        document.getElementById('form-save-template').classList.remove('hidden');
+                    });
+                    tr.querySelector('.btn-del-tpl').addEventListener('click', async () => {
+                        if (!window.confirm(`Padam templat ${t.template_code} daripada pustaka?`)) return;
+                        await supabaseClient.from('paper_templates').delete().eq('id', t.id);
+                        await loadPaperTemplates();
+                    });
+                }
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Enjin Pratonton & Cetakan Kertas A4 Rasmi (Muka Depan + Soalan + Muka Belakang)
+        function openA4PrintPreview(forcedTemplate = null) {
+            const tplId = forcedTemplate ? forcedTemplate.id : (document.getElementById('exp-template-id')?.value || '');
+            const tpl = forcedTemplate || paperTemplates.find((t) => t.id === tplId) || getBuiltInCaTahap1Template();
+            const dm = tpl.default_meta || {};
+
+            const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
+            const sampleQuestions = picked.length ? picked : [
+                {
+                    question_type: 'MCQ',
+                    question_text: 'Di Malaysia, bahasa yang sering digunakan sebagai bahasa kerja ialah',
+                    option_a: 'Bahasa Jerman', option_b: 'Bahasa Perancis', option_c: 'Bahasa Sepanyol', option_d: 'Bahasa Kebangsaan',
+                    marks: 1
+                },
+                {
+                    question_type: 'STRUKTUR_TEKS',
+                    question_text: 'Sentiasa gunakan bahasa _______________ di tempat kerja dan elakkan kata _______________ kerana tidak profesional.',
+                    marks: 3
+                }
+            ];
+
+            const estPages = Math.max(1, Math.ceil((sampleQuestions.length + 3) / 5));
+            const totalMarks = sampleQuestions.reduce((s, q) => s + (Number(q.marks) || 1), 0);
+
+            const replacements = {
+                '{{PROGRAM_NOSS}}': escapeHtml(document.getElementById('ca-prog-noss')?.value || dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS'),
+                '{{TAHAP}}': escapeHtml(document.getElementById('ca-level')?.value || dm.tahap || 'SATU (1)'),
+                '{{NO_TAJUK_CA}}': escapeHtml(document.getElementById('ca-ability-title')?.value || dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN'),
+                '{{PENYATAAN_KEBOLEHAN}}': escapeHtml(document.getElementById('ca-ability-stmt')?.value || dm.ability_statement || ''),
+                '{{KOD_KERTAS}}': escapeHtml(document.getElementById('exp-paper-code')?.value || dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)'),
+                '{{TAJUK_PENILAIAN}}': escapeHtml(document.getElementById('exp-title')?.value || dm.title_sample || 'BAHASA DI TEMPAT KERJA'),
+                '{{TUJUAN}}': escapeHtml(document.getElementById('ca-purpose')?.value || dm.purpose || ''),
+                '{{ARAHAN}}': escapeHtml(document.getElementById('ca-instruction')?.value || dm.instruction || ''),
+                '{{KOD_KURSUS}}': escapeHtml(activeSubject?.course_code || 'SAE 03'),
+                '{{SEMESTER}}': escapeHtml(activeSubject?.semester || 'Sem 1'),
+                '{{KOD_SUBJEK}}': escapeHtml(activeSubject?.subject_code || 'NCS 1111'),
+                '{{NAMA_SUBJEK}}': escapeHtml(activeSubject?.subject_name || 'CORE ABILITIES 1'),
+                '{{MASA}}': escapeHtml((document.getElementById('exp-duration')?.value || '45') + ' MINIT'),
+                '{{JUMLAH_MARKAH}}': String(totalMarks),
+                '{{JUMLAH_MUKA_SURAT}}': String(estPages)
+            };
+
+            let frontRendered = tpl.front_html || '';
+            let backRendered = tpl.back_html || '';
+            Object.entries(replacements).forEach(([k, v]) => {
+                frontRendered = frontRendered.split(k).join(v);
+                backRendered = backRendered.split(k).join(v);
+            });
+
+            const qHtml = sampleQuestions.map((q, i) => {
+                const mLbl = `(${q.marks || 1} markah)`;
+                if (q.question_type === 'MCQ') {
+                    return `<div class="a4-q-item">
+                        <div class="a4-q-row"><span class="a4-q-no">${i + 1}.</span><div class="a4-q-body">${escapeHtml(q.question_text)}</div></div>
+                        <div class="a4-opts">
+                            <div>A. ${escapeHtml(q.option_a || '')}</div>
+                            <div>B. ${escapeHtml(q.option_b || '')}</div>
+                            <div>C. ${escapeHtml(q.option_c || '')}</div>
+                            <div>D. ${escapeHtml(q.option_d || '')}</div>
+                        </div>
+                        <div class="a4-mark-right">${mLbl}</div>
+                    </div>`;
+                }
+                return `<div class="a4-q-item">
+                    <div class="a4-q-row"><span class="a4-q-no">${i + 1}.</span><div class="a4-q-body">${escapeHtml(q.question_text)}</div></div>
+                    <div class="a4-lines"><div></div><div></div></div>
+                    <div class="a4-mark-right">${mLbl}</div>
+                </div>`;
+            }).join('');
+
+            const pageBreakIfSeparate = tpl.layout_mode === 'SEPARATE_COVER' ? '<div style="page-break-after:always;"></div>' : '';
+
+            const win = window.open('', '_blank');
+            if (!win) { window.alert('Sila benarkan pop-up pelayar untuk membuka pratonton cetakan A4.'); return; }
+            win.document.write(`<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<title>Pratonton A4 — ${replacements['{{KOD_KERTAS}}']}</title>
+<style>
+    @page { size: A4 portrait; margin: 18mm 18mm 18mm 18mm; }
+    body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #000; margin: 0; background: #e5e7eb; line-height: 1.42; }
+    .print-toolbar { position: sticky; top: 0; background: #1f2328; color: #fff; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; z-index: 50; }
+    .print-toolbar button { background: #1f883d; color: #fff; border: none; padding: 7px 16px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .a4-sheet { width: 210mm; min-height: 297mm; margin: 18px auto; background: #fff; padding: 18mm; box-sizing: border-box; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+    @media print {
+        body { background: #fff; }
+        .print-toolbar { display: none !important; }
+        .a4-sheet { width: 100%; min-height: auto; margin: 0; padding: 0; box-shadow: none; }
+    }
+    .jpk-hdr-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 10.5pt; }
+    .jpk-hdr-table td { border: 1px solid #000; padding: 6px 9px; vertical-align: middle; }
+    .jpk-top-banner { padding: 10px 12px !important; }
+    .jpk-banner-flex { display: flex; align-items: center; gap: 14px; }
+    .jpk-logo-img { width: 74px; height: auto; flex-shrink: 0; }
+    .jpk-agency-text { flex: 1; text-align: center; padding-right: 40px; }
+    .jpk-agency-lines { font-size: 10pt; font-weight: 700; line-height: 1.3; }
+    .jpk-doc-title { font-size: 16pt; font-weight: 700; margin-top: 8px; letter-spacing: 0.3px; }
+    .jpk-doc-subtitle { font-size: 11pt; font-weight: 700; font-style: italic; }
+    .jpk-lbl-col { width: 35%; font-weight: 700; }
+    .jpk-val-col { font-weight: 700; }
+    .jpk-intro-block { margin-top: 10px; font-size: 11pt; }
+    .jpk-field-line { margin-bottom: 10px; }
+    .jpk-field-block { margin-bottom: 10px; }
+    .a4-q-item { margin-bottom: 14px; page-break-inside: avoid; }
+    .a4-q-row { display: flex; gap: 8px; align-items: flex-start; }
+    .a4-q-no { min-width: 22px; font-weight: 400; }
+    .a4-q-body { flex: 1; white-space: pre-line; text-align: justify; }
+    .a4-opts { margin-left: 30px; margin-top: 5px; display: flex; flex-direction: column; gap: 3px; }
+    .a4-lines div { border-bottom: 1px dotted #333; height: 22px; margin-left: 30px; }
+    .a4-mark-right { text-align: right; font-size: 10.5pt; margin-top: 3px; }
+</style>
+</head>
+<body>
+    <div class="print-toolbar">
+        <div>
+            <strong>📑 Pratonton Templat: ${escapeHtml(tpl.template_code)}</strong>
+            <span style="font-size:12px;color:#cbd5e1;margin-left:10px;">${picked.length ? picked.length + ' soalan dipilih' : 'Mod Contoh Pratonton (2 soalan sampel)'}</span>
+        </div>
+        <button onclick="window.print()">🖨️ Cetak / Simpan PDF A4</button>
+    </div>
+    <div class="a4-sheet">
+        ${frontRendered}
+        ${pageBreakIfSeparate}
+        <div class="a4-questions-wrap">
+            ${qHtml}
+        </div>
+        ${backRendered ? '<div style="margin-top:24px;page-break-inside:avoid;">' + backRendered + '</div>' : ''}
+    </div>
+</body>
+</html>`);
+            win.document.close();
+        }
+
+        document.getElementById('btn-preview-a4-paper')?.addEventListener('click', () => openA4PrintPreview(null));
+
         // Init Aplikasi
         async function initApp() {
             const { data: { session } } = await supabaseClient.auth.getSession();
@@ -1242,6 +1929,7 @@
 
             await loadCoursesAndGroups();
             await loadCatalogSubjects();
+            await loadPaperTemplates();
         }
 
         async function loadCoursesAndGroups() {
@@ -1680,6 +2368,7 @@
             document.getElementById('btn-open-manual-q').disabled = false;
             document.getElementById('builder-active-subj').textContent = `${subj.subject_code} — ${subj.subject_name} (${subj.course_code} • ${subj.semester})`;
             document.getElementById('exp-paper-code').value = `${subj.subject_code.replace(/\s+/g, '')}/UT1/${new Date().getFullYear()}`;
+            autoMatchPaperTemplate();
             await loadQuestionsForActiveSubject();
         }
 
@@ -2157,26 +2846,56 @@ Pulangkan JSON sahaja:
                 const randPin = String(Math.floor(100000 + Math.random() * 900000));
                 const topicsCovered = [...new Set(picked.map((q) => q.topic).filter(Boolean))].join(', ');
 
-                const { data: newExam, error: exErr } = await supabaseClient
+                const rawTplId = document.getElementById('exp-template-id')?.value || '';
+                const validTplId = rawTplId && !rawTplId.startsWith('local-') ? rawTplId : null;
+                const assessType = document.getElementById('exp-assessment-type')?.value || 'UJIAN TEORI';
+                const paperMetaObj = {
+                    assessment_type: assessType,
+                    program_noss: document.getElementById('ca-prog-noss')?.value?.trim() || '',
+                    tahap: document.getElementById('ca-level')?.value?.trim() || '',
+                    ca_title: document.getElementById('ca-ability-title')?.value?.trim() || '',
+                    ability_statement: document.getElementById('ca-ability-stmt')?.value?.trim() || '',
+                    purpose: document.getElementById('ca-purpose')?.value?.trim() || '',
+                    instruction: document.getElementById('ca-instruction')?.value?.trim() || ''
+                };
+
+                const baseExamPayload = {
+                    group_id: groupId,
+                    title: document.getElementById('exp-title').value.trim().toUpperCase(),
+                    paper_code: document.getElementById('exp-paper-code').value.trim().toUpperCase(),
+                    subject_code: activeSubject.subject_code,
+                    subject_name: activeSubject.subject_name,
+                    module_title: paperMetaObj.ca_title || topicsCovered || activeSubject.cocu_note || activeSubject.subject_name,
+                    semester: activeSubject.semester || 'Sem 1',
+                    duration_minutes: parseInt(document.getElementById('exp-duration').value, 10) || 45,
+                    pass_mark: parseFloat(document.getElementById('exp-pass-mark').value) || 50,
+                    total_questions: picked.length,
+                    total_marks: totalMarks,
+                    session_pin: randPin,
+                    is_active: false,
+                    created_by: currentUserId
+                };
+
+                let examRes = await supabaseClient
                     .from('exams')
                     .insert({
-                        group_id: groupId,
-                        title: document.getElementById('exp-title').value.trim().toUpperCase(),
-                        paper_code: document.getElementById('exp-paper-code').value.trim().toUpperCase(),
-                        subject_code: activeSubject.subject_code,
-                        subject_name: activeSubject.subject_name,
-                        module_title: topicsCovered || activeSubject.cocu_note || activeSubject.subject_name,
-                        semester: activeSubject.semester || 'Sem 1',
-                        duration_minutes: parseInt(document.getElementById('exp-duration').value, 10) || 45,
-                        pass_mark: parseFloat(document.getElementById('exp-pass-mark').value) || 50,
-                        total_questions: picked.length,
-                        total_marks: totalMarks,
-                        session_pin: randPin,
-                        is_active: false,
-                        created_by: currentUserId
+                        ...baseExamPayload,
+                        template_id: validTplId,
+                        assessment_type: assessType,
+                        paper_meta: paperMetaObj
                     })
                     .select()
                     .single();
+
+                if (examRes.error && (
+                    examRes.error.message.includes('template_id') ||
+                    examRes.error.message.includes('assessment_type') ||
+                    examRes.error.message.includes('paper_meta')
+                )) {
+                    examRes = await supabaseClient.from('exams').insert(baseExamPayload).select().single();
+                }
+
+                const { data: newExam, error: exErr } = examRes;
 
                 if (exErr) throw new Error(exErr.message);
 
