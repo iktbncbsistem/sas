@@ -91,7 +91,7 @@
             font-size: 11.5px; color: var(--gh-muted);
         }
 
-        .gh-main { flex: 1; min-width: 0; padding: 18px 24px 64px; background: #fff; }
+        .gh-main { flex: 1; min-width: 0; max-width: 1360px; margin: 0 auto; width: 100%; padding: 18px 24px 64px; background: #fff; }
 
         /* TAB BAR GITHUB */
         .gh-nav { display: flex; gap: 6px; border-bottom: 1px solid var(--gh-border); margin-bottom: 16px; overflow-x: auto; }
@@ -291,6 +291,7 @@
                 <div class="gh-user-bar">
                     <span id="user-display-name" style="font-weight: 600; color: var(--gh-text);"></span>
                     <span id="user-email"></span>
+                    <button type="button" class="btn btn-sm btn-outline" data-view="view-analytics">📊 Analisis Bank</button>
                     <a href="lecturer.html?open_profile=1" class="btn btn-sm btn-outline" title="Buka Profil Pengajar & Senarai Subjek Diajar di Dashboard">👤 Profil Pengajar &amp; Subjek</a>
                     <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
                     <button id="btn-logout" class="btn btn-sm btn-danger-outline" type="button">Log Keluar</button>
@@ -299,54 +300,17 @@
         </header>
 
         <div class="app-layout">
-            <!-- SIDEBAR KIRI TEMA GITHUB -->
-            <aside class="gh-sidebar">
-                <div class="sidebar-header">Modul Bank Soalan</div>
-                <nav class="sidebar-nav">
-                    <a href="lecturer.html" class="side-link">
-                        <span>🏠</span> <span>Dashboard Pelajar &amp; PIN</span>
-                    </a>
-                    <button type="button" class="side-link active" data-view="view-catalog">
-                        <span>📖</span> <span>Katalog Subjek</span>
-                        <span id="nav-count-catalog" class="count-counter">0</span>
-                    </button>
-                    <button type="button" class="side-link" data-view="view-qbank">
-                        <span>🗄️</span> <span>Bank Soalan</span>
-                        <span id="nav-count-qbank" class="count-counter">0</span>
-                    </button>
-                    <button type="button" class="side-link" data-view="view-builder">
-                        <span>📝</span> <span>Pembentukan Set &amp; AI</span>
-                        <span id="nav-count-set" class="count-counter">0</span>
-                    </button>
-                    <button type="button" class="side-link" data-view="view-analytics">
-                        <span>📊</span> <span>Analisis Bank</span>
-                    </button>
-                    <div style="border-top:1px solid var(--gh-border);margin:8px 0;"></div>
-                    <a href="lecturer.html?open_profile=1" class="side-link">
-                        <span>👤</span> <span>Profil Pengajar &amp; Subjek</span>
-                    </a>
-                </nav>
-                <div class="sidebar-foot">
-                    Struktur Kurikulum ILKBS • SAS
-                </div>
-            </aside>
+            
 
             <!-- KANDUNGAN UTAMA KANAN -->
             <main class="gh-main">
-                <!-- BAR TAB HORIZONTAL GITHUB -->
-                <nav class="gh-nav">
-                    <button type="button" class="tab-btn active" data-view="view-catalog">📖 1. Katalog Subjek</button>
-                    <a href="lecturer.html?open_profile=1" class="tab-btn">👤 2. Pemetaan Profil Pengajar</a>
-                    <button type="button" class="tab-btn" data-view="view-qbank">🗄️ 3. Bank Soalan</button>
-                    <button type="button" class="tab-btn" data-view="view-builder">🤖 4. Pembentukan Set &amp; AI</button>
-                    <button type="button" class="tab-btn" data-view="view-analytics">📊 Analisis Koleksi</button>
-                </nav>
+                
 
                 <!-- STEPPER ALIRAN KERJA 1 - 5 -->
                 <div class="gh-stepper">
                     <div class="step-item active" data-step-view="view-catalog">
                         <span class="step-num">1</span>
-                        <div class="step-txt">Katalog Subjek<span class="step-sub">Import &amp; Daftar</span></div>
+                        <div class="step-txt">Katalog Subjek <span id="nav-count-catalog" class="count-counter">0</span><span class="step-sub">Import &amp; Daftar</span></div>
                     </div>
                     <div class="step-item" id="step-2-profile">
                         <span class="step-num">2</span>
@@ -354,11 +318,11 @@
                     </div>
                     <div class="step-item" data-step-view="view-qbank">
                         <span class="step-num">3</span>
-                        <div class="step-txt">Bank Soalan<span class="step-sub">Ikut Tajuk &amp; CoCU</span></div>
+                        <div class="step-txt">Bank Soalan <span id="nav-count-qbank" class="count-counter">0</span><span class="step-sub">Ikut Tajuk &amp; CoCU</span></div>
                     </div>
                     <div class="step-item" data-step-view="view-builder">
                         <span class="step-num">4</span>
-                        <div class="step-txt">Pembentukan Set<span class="step-sub">Manual &amp; Ejen AI</span></div>
+                        <div class="step-txt">Pembentukan Set <span id="nav-count-set" class="count-counter">0</span><span class="step-sub">Manual &amp; Ejen AI</span></div>
                     </div>
                     <div class="step-item" id="step-5-studio">
                         <span class="step-num">5</span>
