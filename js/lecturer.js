@@ -211,13 +211,15 @@ async function initLecturer() {
     if (userRole === 'admin') {
         await checkGeminiKeyStatus();
     }
+    // Auto-buka modal Profil Pengajar jika datang dari pautan ?open_profile=1
+    if (new URLSearchParams(window.location.search).get('open_profile') === '1') {
+        document.getElementById('btn-open-sig-modal')?.click();
+    }
 }
-
 function updateHeaderBar() {
     document.getElementById('lecturer-display-name').textContent = staffProfile.full_name || '';
     document.getElementById('lecturer-email').textContent = `(${staffProfile.email})`;
 }
-
 // ============================================================================
 // PROFIL PENGAJAR, TAG SUBJEK DIAJAR & TANDATANGAN DIGITAL
 // ============================================================================
