@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bank Soalan Pintar & Katalog Subjek Program | SAS</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+        :root {
+            --bg: #f6f8fa;
+            --card: #ffffff;
+            --border: #d0d7de;
+            --text: #1f2328;
+            --muted: #656d76;
+            --green: #1f883d;
+            --green-hover: #1a7f37;
+            --blue: #0969da;
+            --purple: #8250df;
+            --danger: #cf222e;
+            --warn-bg: #fff8c5;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0; background: var(--bg); color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            font-size: 13.5px; line-height: 1.45;
+        }
+        .hidden { display: none !important; }
+
+        /* Header */
+        .topbar {
+            background: #1f2328; color: #fff; padding: 12px 22px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+        }
+        .topbar-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; }
+        .role-pill {
+            font-size: 11.5px; padding: 2px 9px; border-radius: 999px;
+            background: #30363d; color: #93c5fd; font-weight: 700;
+        }
+
+        /* Layout 2-Panel */
+        .workspace {
+            display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 54px);
+        }
+        @media (max-width: 920px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+
+        /* Sidebar Katalog Program -> Semester -> Subjek */
+        .catalog-sidebar {
+            background: #ffffff; border-right: 1px solid var(--border); padding: 16px;
+            display: flex; flex-direction: column; gap: 12px;
+        }
+        .sec-label { font-size: 11.5px; font-weight: 800; text-transform: uppercase; color: var(--muted); letter-spacing: 0.4px; }
+
+        select, input[type="text"], input[type="number"], textarea {
+            width: 100%; padding: 7px 10px; border: 1px solid var(--border);
+            border-radius: 6px; font-size: 13px; font-family: inherit; background: #fff;
+        }
+
+        .sem-pills { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+        .sem-btn {
+            padding: 6px 4px; font-size: 12px; font-weight: 700; border: 1px solid var(--border);
+            border-radius: 6px; background: var(--bg); cursor: pointer; text-align: center;
+        }
+        .sem-btn.active { background: var(--blue); color: #fff; border-color: var(--blue); }
+
+        .subject-list { display: flex; flex-direction: column; gap: 6px; max-height: 48vh; overflow-y: auto; }
+        .subj-card {
+            border: 1px solid var(--border); border-radius: 7px; padding: 9px 11px;
+            background: #fff; cursor: pointer; text-align: left; transition: all 0.15s;
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+        }
+        .subj-card:hover { background: #f0f6fc; border-color: #80ccff; }
+        .subj-card.active { background: #ddf4ff; border-color: var(--blue); box-shadow: 0 1px 4px rgba(9,105,218,0.15); }
+        .subj-code { font-weight: 800; color: var(--blue); font-size: 12.5px; }
+        .subj-name { font-size: 12px; color: var(--text); font-weight: 600; margin-top: 2px; }
+
+        .admin-box {
+            background: #fbefff; border: 1px solid #d8b9ff; border-radius: 8px; padding: 11px;
+        }
+
+        /* Main Area */
+        .main-stage { padding: 18px 22px 60px; display: flex; flex-direction: column; gap: 16px; }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            padding: 6px 13px; font-size: 12.5px; font-weight: 600; border-radius: 6px;
+            border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer;
+            white-space: nowrap;
+        }
+        .btn:hover:not(:disabled) { background: #f3f4f6; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-sm { padding: 4px 9px; font-size: 11.5px; }
+        .btn-green { background: var(--green); color: #fff; border-color: var(--green); }
+        .btn-green:hover:not(:disabled) { background: var(--green-hover); }
+        .btn-blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+        .btn-purple { background: var(--purple); color: #fff; border-color: var(--purple); }
+        .btn-danger { color: var(--danger); border-color: #ffcecb; background: #fff5f5; }
+
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .card-head {
+            background: #f6f8fa; padding: 11px 16px; border-bottom: 1px solid var(--border);
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .card-head h2, .card-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+        .card-body { padding: 15px 16px; }
+
+        /* Bar Penapis Tajuk & Jenis */
+        .filter-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        /* Senarai Soalan Bank */
+        .q-item {
+            border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+            margin-bottom: 10px; background: #fff; display: flex; gap: 12px; align-items: flex-start;
+        }
+        .q-item.selected { border-color: var(--blue); background: #f0f8ff; }
+        .q-badges { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+        .pill {
+            font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px;
+            border: 1px solid var(--border); background: #f6f8fa; color: var(--muted);
+        }
+        .pill-topic { background: #ddf4ff; color: #0969da; border-color: #80ccff; }
+        .pill-cat { background: #fff8c5; color: #9a6700; border-color: #eac54f; }
+        .pill-type { background: #fbefff; color: #8250df; border-color: #d8b9ff; }
+
+        /* Bakul & Ejen AI */
+        .ai-agent-banner {
+            background: linear-gradient(135deg, #fdf4ff 0%, #eff6ff 100%);
+            border: 1.5px solid #d8b9ff; border-radius: 8px; padding: 14px 16px;
+        }
+
+        .cart-bar {
+            position: sticky; bottom: 12px; z-index: 40;
+            background: #1f2328; color: #fff; border-radius: 10px; padding: 12px 18px;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.28);
+        }
+
+        .alert { padding: 10px 14px; border-radius: 6px; font-weight: 600; font-size: 12.5px; }
+        .alert-ok { background: #dafbe1; color: #1a7f37; border: 1px solid #82e596; }
+        .alert-err { background: #ffebe9; color: #cf222e; border: 1px solid #ff8182; }
+
+        /* Modal */
+        .modal-bg {
+            position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6);
+            display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 90;
+        }
+        .modal-win {
+            background: #fff; border-radius: 8px; width: 100%; max-width: 740px;
+            max-height: 92vh; overflow-y: auto; border: 1px solid var(--border);
+        }
+        .form-row { margin-bottom: 10px; }
+        .form-row label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+    <div id="guard-msg" style="padding:48px;text-align:center;color:#656d76;">
+        Menyemak akses Bank Soalan & Katalog Subjek...
+    </div>
+
+    <div id="qb-app" class="hidden">
+        <!-- TOPBAR -->
+        <header class="topbar">
+            <div class="topbar-title">
+                <span>📚 Bank Soalan Pintar &amp; Katalog Subjek Program</span>
+                <span id="user-role-badge" class="role-pill">PS</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:12.5px;">
+                <span id="user-name-label"></span>
+                <a href="lecturer.html" class="btn btn-sm" style="text-decoration:none;">← Kembali ke Dashboard</a>
+            </div>
+        </header>
+
+        <div class="workspace">
+            <!-- SIDEBAR KIRI: PROGRAM -> SEMESTER -> SENARAI SUBJEK -->
+            <aside class="catalog-sidebar">
+                <div>
+                    <div class="sec-label" style="margin-bottom:5px;">1. Pilih Program / Kursus</div>
+                    <select id="sel-program">
+                        <option value="">-- Memuatkan Program --</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="sec-label" style="margin-bottom:5px;">2. Pilih Semester</div>
+                    <div class="sem-pills" id="sem-buttons">
+                        <button type="button" class="sem-btn active" data-sem="Sem 1">Sem 1</button>
+                        <button type="button" class="sem-btn" data-sem="Sem 2">Sem 2</button>
+                        <button type="button" class="sem-btn" data-sem="Sem 3">Sem 3</button>
+                        <button type="button" class="sem-btn" data-sem="Sem 4">Sem 4</button>
+                        <button type="button" class="sem-btn" data-sem="Sem 5">Sem 5</button>
+                        <button type="button" class="sem-btn" data-sem="Sem 6">Sem 6</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <span class="sec-label">3. Senarai Subjek</span>
+                        <span id="subj-count-pill" class="pill">0 subjek</span>
+                    </div>
+                    <div id="subject-list-box" class="subject-list">
+                        <div style="color:var(--muted);font-size:12px;padding:8px;">Pilih program di atas.</div>
+                    </div>
+                </div>
+
+                <!-- KOTAK KHAS ADMIN SAHAJA: URUS SENARAI SUBJEK PROGRAM -->
+                <div id="admin-subject-manager" class="admin-box hidden">
+                    <div style="font-size:12px;font-weight:800;color:#6b21a8;margin-bottom:8px;">
+                        🔐 Tetapan Admin: Tambah Subjek ke Program &amp; Semester Ini
+                    </div>
+                    <form id="form-add-prog-subject" style="display:flex;flex-direction:column;gap:7px;">
+                        <input type="text" id="inp-subj-code" placeholder="Kod Subjek (cth: USK 3311)" required style="text-transform:uppercase;">
+                        <input type="text" id="inp-subj-name" placeholder="Nama Subjek (cth: SAINS KEJURUTERAAN 1)" required style="text-transform:uppercase;">
+                        <button type="submit" class="btn btn-purple btn-sm">+ Simpan Subjek ke Katalog</button>
+                    </form>
+                    <div style="border-top:1px dashed #d8b9ff;margin-top:9px;padding-top:8px;">
+                        <label style="font-size:11px;font-weight:700;color:#6b21a8;display:block;margin-bottom:4px;">
+                            Atau Import Pukal Excel Subjek (Lajur: Kod Kursus, Semester, Kod Subjek, Nama Subjek)
+                        </label>
+                        <input type="file" id="inp-excel-subjects" accept=".xlsx,.xls,.csv" style="font-size:11px;margin-bottom:5px;">
+                        <button type="button" id="btn-import-excel-subjects" class="btn btn-sm" style="width:100%;">📥 Import Excel Katalog Subjek</button>
+                    </div>
+                </div>
+
+                <div id="lecturer-readonly-note" class="hidden" style="font-size:11.5px;color:var(--muted);background:#f6f8fa;padding:8px 10px;border-radius:6px;border:1px solid var(--border);">
+                    ℹ️ Senarai subjek program ditetapkan oleh <strong>Admin</strong>. Anda boleh memuat naik soalan &amp; membina kertas penilaian bagi subjek yang anda ajar.
+                </div>
+            </aside>
+
+            <!-- PANEL UTAMA KANAN: BANK SOALAN & EJEN AI -->
+            <main class="main-stage">
+                <div id="toast-box" class="alert hidden"></div>
+
+                <!-- KEPALA SUBJEK AKTIF -->
+                <div class="card">
+                    <div class="card-head">
+                        <div>
+                            <div style="font-size:11.5px;color:var(--muted);font-weight:700;" id="active-prog-sem-crumb">Sila pilih subjek di sebelah kiri</div>
+                            <h2 id="active-subject-heading" style="font-size:16px;margin-top:2px;">Belum Ada Subjek Dipilih</h2>
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                            <button type="button" id="btn-open-upload-ai" class="btn btn-purple" disabled>📄 Upload Fail Soalan (Word / PDF / Gambar AI)</button>
+                            <button type="button" id="btn-open-manual-q" class="btn btn-green" disabled>+ Tambah Soalan Manual</button>
+                        </div>
+                    </div>
+
+                    <!-- EJEN AI PEMBINA SET SOALAN LENGKAP -->
+                    <div class="card-body">
+                        <div class="ai-agent-banner">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                <strong style="color:#6b21a8;font-size:13.5px;">🤖 Ejen AI Pembina Set Soalan Lengkap (Daripada Bank Soalan / Jana Tambahan)</strong>
+                                <span style="font-size:11.5px;color:#475569;">Patuh Taksonomi Tangga &amp; Format Rasmi ILKBS</span>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:start;">
+                                <textarea id="ai-blueprint-prompt" rows="2" placeholder="Contoh arahan kepada Ejen AI: Pilih dan susun set Ujian Teori 1 mengandungi 10 soalan Objektif (MCQ) daripada Tajuk 1 & Tajuk 2 serta 2 soalan Struktur (10 markah). Jika soalan dalam bank tidak mencukupi, bantu lengkapkan mengikut sukatan subjek ini."></textarea>
+                                <button type="button" id="btn-run-ai-agent" class="btn btn-purple" style="height:54px;padding:0 16px;" disabled>✨ Jana Set Soalan dengan AI</button>
+                            </div>
+                            <div id="ai-agent-status" style="font-size:12px;color:#6b21a8;margin-top:6px;font-weight:600;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SENARAI & PENAPIS BANK SOALAN -->
+                <div class="card">
+                    <div class="card-head">
+                        <h3>🗂️ Koleksi Soalan Dalam Bank (<span id="qbank-total-count">0</span> soalan)</h3>
+                        <div style="display:flex;gap:6px;">
+                            <button type="button" id="btn-select-all-filtered" class="btn btn-sm">☑️ Pilih Semua Terpapar</button>
+                            <button type="button" id="btn-clear-selection" class="btn btn-sm">Kosongkan Pilihan</button>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="filter-grid">
+                            <div>
+                                <label style="font-size:11.5px;font-weight:700;">Tapis Tajuk / Modul</label>
+                                <select id="flt-topic"><option value="">Semua Tajuk</option></select>
+                            </div>
+                            <div>
+                                <label style="font-size:11.5px;font-weight:700;">Tapis Sub-Tajuk</label>
+                                <select id="flt-subtopic"><option value="">Semua Sub-Tajuk</option></select>
+                            </div>
+                            <div>
+                                <label style="font-size:11.5px;font-weight:700;">Jenis Penilaian</label>
+                                <select id="flt-category">
+                                    <option value="">Semua Penilaian</option>
+                                    <option value="KUIZ">Kuiz</option>
+                                    <option value="UJIAN TEORI">Ujian Teori</option>
+                                    <option value="TUGASAN">Tugasan / Kerja Kursus</option>
+                                    <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="font-size:11.5px;font-weight:700;">Bentuk Soalan</label>
+                                <select id="flt-qtype">
+                                    <option value="">Semua Bentuk</option>
+                                    <option value="MCQ">Objektif (A/B/C/D)</option>
+                                    <option value="MATCHING">Padanan Garis</option>
+                                    <option value="STRUKTUR_TEKS">Struktur / Isian</option>
+                                    <option value="LUKISAN_KANVAS">Lukisan Kanvas</option>
+                                    <option value="TULISAN_GAMBAR">Muat Naik Gambar/PDF</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label style="font-size:11.5px;font-weight:700;">Carian Kata Kunci</label>
+                                <input type="text" id="flt-keyword" placeholder="Cari teks soalan...">
+                            </div>
+                        </div>
+
+                        <div id="qbank-list-container">
+                            <div style="text-align:center;padding:28px;color:var(--muted);">
+                                Pilih subjek di panel kiri untuk melihat atau memuat naik soalan ke dalam Bank Soalan.
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- BAR TERAPUNG: BINA KERTAS SOALAN DARIPADA PILIHAN / SET AI -->
+                <div id="paper-cart-bar" class="cart-bar hidden">
+                    <div>
+                        <div style="font-size:13.5px;font-weight:800;color:#ffd33d;">
+                            📋 <span id="cart-q-count">0</span> Soalan Dipilih untuk Dijadikan Set Kertas Lengkap (Jumlah: <span id="cart-total-marks">0</span> Markah)
+                        </div>
+                        <div style="font-size:11.5px;color:#cbd5e1;">
+                            Susunan pilihan MCQ akan disemak mengikut taksonomi tangga &amp; sedia dibuka di Studio Kertas Digital.
+                        </div>
+                    </div>
+                    <div style="display:flex;gap:8px;">
+                        <button type="button" id="btn-open-export-paper" class="btn btn-green">🚀 Jadikan Set Kertas Penilaian Lengkap →</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- MODAL 1: TAMBAH / EDIT SOALAN MANUAL KE BANK SOALAN -->
+    <div id="modal-manual-q" class="modal-bg hidden">
+        <div class="modal-win">
+            <div class="card-head">
+                <h3 id="manual-q-title">+ Simpan Soalan ke Bank Soalan</h3>
+                <button type="button" id="btn-close-manual-q" class="btn btn-sm">✕ Tutup</button>
+            </div>
+            <form id="form-manual-q" class="card-body">
+                <input type="hidden" id="mq-id">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-row">
+                        <label>Tajuk / Modul Utama *</label>
+                        <input type="text" id="mq-topic" list="dl-topics" placeholder="cth: TAJUK 1: ASAS KESELAMATAN BENGKEL" required>
+                        <datalist id="dl-topics"></datalist>
+                    </div>
+                    <div class="form-row">
+                        <label>Sub-Tajuk (Pilihan)</label>
+                        <input type="text" id="mq-subtopic" placeholder="cth: 1.2 Peralatan Perlindungan Diri (PPE)">
+                    </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:10px;">
+                    <div class="form-row">
+                        <label>Sesuai Untuk Jenis Penilaian</label>
+                        <select id="mq-category">
+                            <option value="UJIAN TEORI">Ujian Teori</option>
+                            <option value="KUIZ">Kuiz</option>
+                            <option value="TUGASAN">Tugasan</option>
+                            <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Bentuk Soalan *</label>
+                        <select id="mq-type">
+                            <option value="MCQ">Objektif (A / B / C / D)</option>
+                            <option value="STRUKTUR_TEKS">Struktur / Isian Pendek</option>
+                            <option value="LUKISAN_KANVAS">Lukisan Kanvas</option>
+                            <option value="TULISAN_GAMBAR">Kamera / Fail PDF Tugasan</option>
+                        </select>
+                    </div>
+                    <div class="form-row">
+                        <label>Markah *</label>
+                        <input type="number" id="mq-marks" value="1" min="0.5" step="0.5" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label>Teks Soalan *</label>
+                    <textarea id="mq-text" rows="3" required placeholder="Taip pernyataan soalan di sini..."></textarea>
+                </div>
+
+                <div id="mq-mcq-fields">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                        <label style="font-size:12px;font-weight:700;margin:0;">Pilihan Jawapan MCQ</label>
+                        <button type="button" id="btn-mq-taxonomy" class="btn btn-sm" style="color:var(--blue);border-color:var(--blue);">📐 Susun Tangga / Angka</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                        <input type="text" id="mq-opt-a" placeholder="Pilihan A">
+                        <input type="text" id="mq-opt-b" placeholder="Pilihan B">
+                        <input type="text" id="mq-opt-c" placeholder="Pilihan C">
+                        <input type="text" id="mq-opt-d" placeholder="Pilihan D">
+                    </div>
+                    <div class="form-row">
+                        <label>Jawapan Betul</label>
+                        <select id="mq-correct" style="max-width:140px;font-weight:800;background:#dafbe1;">
+                            <option value="A">A</option><option value="B">B</option>
+                            <option value="C">C</option><option value="D">D</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="mq-rubric-field" class="form-row hidden">
+                    <label>Skema Jawapan / Rubrik Pemarkahan</label>
+                    <textarea id="mq-rubric" rows="2" placeholder="Masukkan kata kunci jawapan betul atau rubrik untuk rujukan PS & AI..."></textarea>
+                </div>
+
+                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+                    <button type="button" id="btn-cancel-manual-q" class="btn">Batal</button>
+                    <button type="submit" id="btn-save-manual-q" class="btn btn-green">💾 Simpan ke Bank Soalan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: UPLOAD PUKAL SOALAN (WORD / PDF / GAMBAR) KE BANK SOALAN DENGAN AI -->
+    <div id="modal-upload-ai" class="modal-bg hidden">
+        <div class="modal-win">
+            <div class="card-head">
+                <h3>📄 Upload &amp; Ekstrak Soalan ke Bank Soalan (AI)</h3>
+                <button type="button" id="btn-close-upload-ai" class="btn btn-sm">✕ Tutup</button>
+            </div>
+            <div class="card-body">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">
+                    <div class="form-row">
+                        <label>Tajuk / Modul Lalai *</label>
+                        <input type="text" id="up-topic" placeholder="cth: TAJUK 1: PENGENALAN" value="TAJUK 1">
+                    </div>
+                    <div class="form-row">
+                        <label>Sub-Tajuk (Pilihan)</label>
+                        <input type="text" id="up-subtopic" placeholder="cth: 1.1 Konsep Asas">
+                    </div>
+                    <div class="form-row">
+                        <label>Kategori Penilaian</label>
+                        <select id="up-category">
+                            <option value="UJIAN TEORI">Ujian Teori</option>
+                            <option value="KUIZ">Kuiz</option>
+                            <option value="TUGASAN">Tugasan</option>
+                            <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label>Pilih Fail Kertas Soalan (.docx, .pdf, atau gambar .png/.jpg)</label>
+                    <input type="file" id="up-file-input" accept=".docx,.pdf,image/*">
+                </div>
+                <div class="form-row">
+                    <label>Atau Tampal Teks Soalan Mentah Di Sini:</label>
+                    <textarea id="up-raw-text" rows="5" placeholder="Tampal soalan dari Word/PDF jika mahu..."></textarea>
+                </div>
+                <div id="up-ai-status" style="font-size:12.5px;font-weight:700;color:var(--purple);margin-bottom:10px;"></div>
+
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="button" id="btn-process-upload-ai" class="btn btn-purple">🤖 Ekstrak &amp; Simpan Semua ke Bank Soalan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 3: JADIKAN SET KERTAS PENILAIAN LENGKAP KE KUMPULAN PELAJAR -->
+    <div id="modal-export-paper" class="modal-bg hidden">
+        <div class="modal-win" style="max-width:560px;">
+            <div class="card-head">
+                <h3>🚀 Jana Set Kertas Penilaian Lengkap</h3>
+                <button type="button" id="btn-close-export-paper" class="btn btn-sm">✕ Tutup</button>
+            </div>
+            <form id="form-export-paper" class="card-body">
+                <div class="form-row">
+                    <label>Pilih Kumpulan Pelajar Sasaran *</label>
+                    <select id="exp-group-id" required></select>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-row">
+                        <label>Tajuk Penilaian *</label>
+                        <input type="text" id="exp-title" value="UJIAN TEORI 1" required style="text-transform:uppercase;">
+                    </div>
+                    <div class="form-row">
+                        <label>Kod Kertas (Paper Code)</label>
+                        <input type="text" id="exp-paper-code" placeholder="cth: SAE03/UT1/2026" style="text-transform:uppercase;">
+                    </div>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                    <div class="form-row">
+                        <label>Tempoh Masa (Minit)</label>
+                        <input type="number" id="exp-duration" value="45" min="10" required>
+                    </div>
+                    <div class="form-row">
+                        <label>Markah Lulus Minimum (%)</label>
+                        <input type="number" id="exp-pass-mark" value="50" min="1" max="100" required>
+                    </div>
+                </div>
+                <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:6px;padding:10px;font-size:12px;margin-bottom:12px;">
+                    Sistem akan mencipta kertas penilaian lengkap (termasuk Kepala Seksyen Bahagian A / Bahagian B secara automatik) dan terus membuka <strong>Studio Kertas Soalan Digital (`exam-builder.html`)</strong> untuk semakan akhir anda.
+                </div>
+                <div style="display:flex;justify-content:flex-end;gap:8px;">
+                    <button type="submit" id="btn-confirm-export-paper" class="btn btn-green">✅ Cipta Kertas &amp; Buka Studio Soalan ↗</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/supabase-config.js"></script>
+    <script>
+        let currentUserId = null;
+        let userRole = 'lecturer';
+        let staffProfile = null;
+
+        let courses = [];
+        let programSubjects = [];
+        let activeCourseCode = '';
+        let activeSemester = 'Sem 1';
+        let activeSubject = null; // { subject_code, subject_name }
+
+        let bankQuestions = [];
+        let filteredQuestions = [];
+        let selectedQIds = new Set();
+        let aiGeneratedExtras = []; // Soalan tambahan atau arahan seksyen yang dijana AI
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function showToast(msg, ok = true) {
+            const box = document.getElementById('toast-box');
+            box.textContent = msg;
+            box.className = `alert ${ok ? 'alert-ok' : 'alert-err'}`;
+            box.classList.remove('hidden');
+            setTimeout(() => box.classList.add('hidden'), 5000);
+        }
+
+        function extractSubjectCode(label) {
+            const clean = String(label || '').trim().toUpperCase();
+            const m = clean.match(/^([A-Z]{2,5}\s*\d{3,5})/);
+            return m ? m[1].replace(/\s+/g, ' ') : clean;
+        }
+
+        // Taksonomi Menurun Tangga & Nilai Angka Kecil ke Besar
+        function sortMcqTaxonomy(q) {
+            if (!q || q.question_type !== 'MCQ') return q;
+            const ans = String(q.correct_answer || 'A').toUpperCase();
+            const items = [
+                { text: String(q.option_a || '').trim(), ok: ans === 'A' },
+                { text: String(q.option_b || '').trim(), ok: ans === 'B' },
+                { text: String(q.option_c || '').trim(), ok: ans === 'C' },
+                { text: String(q.option_d || '').trim(), ok: ans === 'D' }
+            ];
+            if (items.filter((x) => x.text).length < 2) return q;
+
+            const extractNum = (txt) => {
+                const clean = txt.replace(/,/g, '').trim();
+                const m = clean.match(/^(?:RM|USD|\$)?\s*([+-]?\d+(?:\.\d+)?)\s*(?:%|mm|cm|m|km|ml|l|g|kg|s|min|jam|hz|khz|mhz|ghz|kb|mb|gb|tb|v|w|a|°c)?$/i);
+                return m ? parseFloat(m[1]) : null;
+            };
+            const nums = items.map((x) => extractNum(x.text));
+            if (nums.every((n) => n !== null && !Number.isNaN(n))) {
+                items.sort((a, b) => extractNum(a.text) - extractNum(b.text));
+            } else {
+                items.sort((a, b) => a.text.length - b.text.length);
+            }
+            q.option_a = items[0].text;
+            q.option_b = items[1].text;
+            q.option_c = items[2].text;
+            q.option_d = items[3].text;
+            const idx = items.findIndex((x) => x.ok);
+            if (idx !== -1) q.correct_answer = ['A', 'B', 'C', 'D'][idx];
+            return q;
+        }
+
+        async function getGeminiApiKey() {
+            const { data } = await supabaseClient.from('ai_settings').select('value').eq('key', 'gemini_api_key').maybeSingle();
+            return data?.value?.trim() || '';
+        }
+
+        async function callGeminiJson(apiKey, parts) {
+            const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'];
+            let lastErr = '';
+            for (const m of models) {
+                const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts }],
+                        generationConfig: { responseMimeType: 'application/json', temperature: 0.2, maxOutputTokens: 8192 }
+                    })
+                });
+                const d = await res.json();
+                if (res.ok && d.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    return JSON.parse(d.candidates[0].content.parts[0].text);
+                }
+                lastErr = d.error?.message || `HTTP ${res.status}`;
+            }
+            throw new Error(lastErr);
+        }
+
+        async function initApp() {
+            const { data: { session } } = await supabaseClient.auth.getSession();
+            if (!session) { window.location.replace('index.html'); return; }
+            currentUserId = session.user.id;
+
+            const { data: prof } = await supabaseClient
+                .from('profiles')
+                .select('role, email, full_name, assigned_subjects')
+                .eq('id', currentUserId)
+                .single();
+
+            if (!prof || !['admin', 'lecturer', 'pvs'].includes(prof.role)) {
+                window.location.replace('index.html');
+                return;
+            }
+
+            userRole = prof.role;
+            staffProfile = prof;
+
+            document.getElementById('user-role-badge').textContent =
+                userRole === 'admin' ? 'ADMIN (Kawalan Penuh Katalog)' : (userRole === 'pvs' ? 'PVS' : 'PENGAJAR (PS)');
+            document.getElementById('user-name-label').textContent = prof.full_name || prof.email;
+
+            if (userRole === 'admin') {
+                document.getElementById('admin-subject-manager').classList.remove('hidden');
+            } else {
+                document.getElementById('lecturer-readonly-note').classList.remove('hidden');
+            }
+
+            document.getElementById('guard-msg').classList.add('hidden');
+            document.getElementById('qb-app').classList.remove('hidden');
+
+            await loadProgramsAndGroups();
+            await loadProgramSubjects();
+        }
+
+        async function loadProgramsAndGroups() {
+            const [{ data: cRows }, { data: gRows }] = await Promise.all([
+                supabaseClient.from('ref_courses').select('*').order('code'),
+                supabaseClient.from('groups').select('*').eq('status', 'active').order('session', { ascending: false })
+            ]);
+
+            courses = cRows || [];
+            const selProg = document.getElementById('sel-program');
+            selProg.innerHTML = '';
+
+            if (!courses.length) {
+                selProg.innerHTML = '<option value="">Tiada kursus (Tambah di Tetapan Admin)</option>';
+            } else {
+                courses.forEach((c) => {
+                    const o = document.createElement('option');
+                    o.value = c.code;
+                    o.textContent = `${c.code} — ${c.name}`;
+                    selProg.appendChild(o);
+                });
+                activeCourseCode = courses[0].code;
+            }
+
+            const expGroup = document.getElementById('exp-group-id');
+            expGroup.innerHTML = '<option value="">-- Pilih Kumpulan Pelajar --</option>';
+            (gRows || []).forEach((g) => {
+                const o = document.createElement('option');
+                o.value = g.id;
+                o.textContent = `${g.code} • Sesi ${g.session} (${g.current_semester || 'Sem 1'}) — ${g.course_name || ''}`;
+                expGroup.appendChild(o);
+            });
+        }
+
+        async function loadProgramSubjects() {
+            const { data, error } = await supabaseClient
+                .from('program_subjects')
+                .select('*')
+                .order('subject_code', { ascending: true });
+
+            if (error) {
+                showToast('Sila jalankan skrip SQL jadual program_subjects & question_bank di Supabase terlebih dahulu.', false);
+                return;
+            }
+            programSubjects = data || [];
+            renderSubjectSidebar();
+        }
+
+        function renderSubjectSidebar() {
+            const box = document.getElementById('subject-list-box');
+            box.innerHTML = '';
+
+            let list = programSubjects.filter((s) =>
+                s.course_code === activeCourseCode && s.semester === activeSemester
+            );
+
+            // Jika pengajar telah menetapkan subjek diajar dalam profil, utamakan/tapis subjeknya jika perlu
+            document.getElementById('subj-count-pill').textContent = `${list.length} subjek`;
+
+            if (!list.length) {
+                box.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:10px;border:1px dashed var(--border);border-radius:6px;">
+                    Tiada subjek didaftarkan bagi <strong>${escapeHtml(activeCourseCode || '-')} (${escapeHtml(activeSemester)})</strong>.
+                    ${userRole === 'admin' ? '<br><br>Gunakan borang ungu di bawah untuk menambah senarai subjek.' : ''}
+                </div>`;
+                return;
+            }
+
+            list.forEach((s) => {
+                const isAct = activeSubject && activeSubject.subject_code === s.subject_code;
+                const div = document.createElement('div');
+                div.className = `subj-card ${isAct ? 'active' : ''}`;
+                div.innerHTML = `
+                    <div style="flex:1;">
+                        <div class="subj-code">${escapeHtml(s.subject_code)}</div>
+                        <div class="subj-name">${escapeHtml(s.subject_name)}</div>
+                    </div>
+                    ${userRole === 'admin' ? `<button type="button" class="btn btn-sm btn-danger del-subj-btn" title="Padam subjek dari semester ini">✕</button>` : ''}
+                `;
+                div.addEventListener('click', (e) => {
+                    if (e.target.closest('.del-subj-btn')) return;
+                    selectSubject(s);
+                });
+                if (userRole === 'admin') {
+                    div.querySelector('.del-subj-btn').addEventListener('click', async (e) => {
+                        e.stopPropagation();
+                        if (!window.confirm(`Padam subjek ${s.subject_code} daripada ${s.course_code} (${s.semester})?`)) return;
+                        await supabaseClient.from('program_subjects').delete().eq('id', s.id);
+                        if (activeSubject?.id === s.id) activeSubject = null;
+                        await loadProgramSubjects();
+                    });
+                }
+                box.appendChild(div);
+            });
+        }
+
+        async function selectSubject(subj) {
+            activeSubject = subj;
+            selectedQIds.clear();
+            aiGeneratedExtras = [];
+            renderSubjectSidebar();
+
+            document.getElementById('active-prog-sem-crumb').textContent =
+                `Program: ${subj.course_code}  •  ${subj.semester}`;
+            document.getElementById('active-subject-heading').textContent =
+                `${subj.subject_code} — ${subj.subject_name}`;
+
+            document.getElementById('btn-open-upload-ai').disabled = false;
+            document.getElementById('btn-open-manual-q').disabled = false;
+            document.getElementById('btn-run-ai-agent').disabled = false;
+
+            await loadQuestionsForActiveSubject();
+        }
+
+        // Penukaran Program & Semester
+        document.getElementById('sel-program').addEventListener('change', (e) => {
+            activeCourseCode = e.target.value;
+            renderSubjectSidebar();
+        });
+
+        document.querySelectorAll('#sem-buttons .sem-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#sem-buttons .sem-btn').forEach((b) => b.classList.remove('active'));
+                btn.classList.add('active');
+                activeSemester = btn.dataset.sem;
+                renderSubjectSidebar();
+            });
+        });
+
+        // ADMIN SAHAJA: Tambah Subjek & Import Excel Subjek
+        document.getElementById('form-add-prog-subject').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (userRole !== 'admin' || !activeCourseCode) return;
+            const code = document.getElementById('inp-subj-code').value.trim().toUpperCase();
+            const name = document.getElementById('inp-subj-name').value.trim().toUpperCase();
+            if (!code || !name) return;
+
+            const { error } = await supabaseClient.from('program_subjects').upsert({
+                course_code: activeCourseCode,
+                semester: activeSemester,
+                subject_code: code,
+                subject_name: name
+            }, { onConflict: 'course_code,semester,subject_code' });
+
+            if (error) { showToast(error.message, false); return; }
+            document.getElementById('form-add-prog-subject').reset();
+            showToast(`Subjek ${code} ditambah ke ${activeCourseCode} (${activeSemester}).`);
+            await loadProgramSubjects();
+        });
+
+        document.getElementById('btn-import-excel-subjects').addEventListener('click', async () => {
+            if (userRole !== 'admin') return;
+            const file = document.getElementById('inp-excel-subjects').files[0];
+            if (!file) { window.alert('Sila pilih fail Excel senarai subjek terlebih dahulu.'); return; }
+
+            const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+            const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+            const payload = [];
+
+            rows.forEach((r) => {
+                const keys = Object.keys(r);
+                const getVal = (kw) => {
+                    const k = keys.find((x) => x.toLowerCase().replace(/[^a-z0-9]/g, '').includes(kw));
+                    return k ? String(r[k]).trim() : '';
+                };
+                const cCode = (getVal('kodkursus') || getVal('program') || activeCourseCode).toUpperCase();
+                let sem = getVal('semester') || getVal('sem') || activeSemester;
+                if (/^[1-6]$/.test(sem)) sem = `Sem ${sem}`;
+                const sCode = (getVal('kodsubjek') || getVal('subjectcode')).toUpperCase();
+                const sName = (getVal('namasubjek') || getVal('subjectname') || getVal('subjek')).toUpperCase();
+                if (cCode && sCode && sName) {
+                    payload.push({ course_code: cCode, semester: sem, subject_code: sCode, subject_name: sName });
+                }
+            });
+
+            if (!payload.length) {
+                showToast('Tiada baris sah ditemui. Pastikan ada lajur Kod Subjek & Nama Subjek.', false);
+                return;
+            }
+            const { error } = await supabaseClient
+                .from('program_subjects')
+                .upsert(payload, { onConflict: 'course_code,semester,subject_code' });
+            if (error) { showToast(error.message, false); return; }
+            document.getElementById('inp-excel-subjects').value = '';
+            showToast(`Berjaya import ${payload.length} subjek ke dalam katalog!`);
+            await loadProgramSubjects();
+        });
+
+        // =====================================================================
+        // MUAT & TAPIS SOALAN DALAM BANK MENGIKUT TAJUK / SUB-TAJUK
+        // =====================================================================
+        async function loadQuestionsForActiveSubject() {
+            if (!activeSubject) return;
+            const { data, error } = await supabaseClient
+                .from('question_bank')
+                .select('*')
+                .eq('subject_code', activeSubject.subject_code)
+                .order('topic', { ascending: true })
+                .order('created_at', { ascending: false });
+
+            if (error) { showToast(error.message, false); return; }
+            bankQuestions = data || [];
+            populateTopicFilters();
+            applyQuestionFilters();
+        }
+
+        function populateTopicFilters() {
+            const topics = [...new Set(bankQuestions.map((q) => q.topic).filter(Boolean))].sort();
+            const subtopics = [...new Set(bankQuestions.map((q) => q.subtopic).filter(Boolean))].sort();
+
+            const tSel = document.getElementById('flt-topic');
+            tSel.innerHTML = '<option value="">Semua Tajuk (' + topics.length + ')</option>';
+            const dl = document.getElementById('dl-topics');
+            dl.innerHTML = '';
+            topics.forEach((t) => {
+                const o = document.createElement('option'); o.value = t; o.textContent = t; tSel.appendChild(o);
+                const d = document.createElement('option'); d.value = t; dl.appendChild(d);
+            });
+
+            const stSel = document.getElementById('flt-subtopic');
+            stSel.innerHTML = '<option value="">Semua Sub-Tajuk</option>';
+            subtopics.forEach((st) => {
+                const o = document.createElement('option'); o.value = st; o.textContent = st; stSel.appendChild(o);
+            });
+        }
+
+        function applyQuestionFilters() {
+            const ft = document.getElementById('flt-topic').value;
+            const fst = document.getElementById('flt-subtopic').value;
+            const fcat = document.getElementById('flt-category').value;
+            const fqtype = document.getElementById('flt-qtype').value;
+            const fkw = document.getElementById('flt-keyword').value.trim().toLowerCase();
+
+            filteredQuestions = bankQuestions.filter((q) => {
+                if (ft && q.topic !== ft) return false;
+                if (fst && q.subtopic !== fst) return false;
+                if (fcat && q.assessment_category !== fcat) return false;
+                if (fqtype && q.question_type !== fqtype) return false;
+                if (fkw && !(q.question_text || '').toLowerCase().includes(fkw)) return false;
+                return true;
+            });
+
+            document.getElementById('qbank-total-count').textContent = filteredQuestions.length;
+            renderQuestionBankList();
+            updateCartBar();
+        }
+
+        ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype'].forEach((id) =>
+            document.getElementById(id).addEventListener('change', applyQuestionFilters)
+        );
+        document.getElementById('flt-keyword').addEventListener('input', applyQuestionFilters);
+
+        function renderQuestionBankList() {
+            const box = document.getElementById('qbank-list-container');
+            box.innerHTML = '';
+
+            if (!filteredQuestions.length) {
+                box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted);">
+                    Tiada soalan ditemui bagi subjek ini. Klik <strong>"+ Tambah Soalan Manual"</strong> atau <strong>"📄 Upload Fail Soalan"</strong> di atas.
+                </div>`;
+                return;
+            }
+
+            filteredQuestions.forEach((q, idx) => {
+                const checked = selectedQIds.has(q.id);
+                const canDelete = userRole === 'admin' || q.created_by === currentUserId;
+                const div = document.createElement('div');
+                div.className = `q-item ${checked ? 'selected' : ''}`;
+
+                const mcqHtml = q.question_type === 'MCQ'
+                    ? `<div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:12px;color:#334155;">
+                        ${['A', 'B', 'C', 'D'].map((L) => {
+                            const isAns = String(q.correct_answer || 'A').toUpperCase() === L;
+                            return `<div style="${isAns ? 'color:#1a7f37;font-weight:800;' : ''}">${L}. ${escapeHtml(q['option_' + L.toLowerCase()] || '')} ${isAns ? '✓' : ''}</div>`;
+                        }).join('')}
+                       </div>`
+                    : (q.rubric ? `<div style="margin-top:5px;font-size:12px;color:#1a7f37;"><strong>Skema:</strong> ${escapeHtml(q.rubric)}</div>` : '');
+
+                div.innerHTML = `
+                    <input type="checkbox" class="q-cb" style="margin-top:4px;transform:scale(1.2);cursor:pointer;" ${checked ? 'checked' : ''}>
+                    <div style="flex:1;">
+                        <div class="q-badges">
+                            <span class="pill pill-topic">📁 ${escapeHtml(q.topic || 'Umum')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
+                            <span class="pill pill-cat">${escapeHtml(q.assessment_category || 'UMUM')}</span>
+                            <span class="pill pill-type">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
+                        </div>
+                        <div style="font-weight:600;white-space:pre-line;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
+                        ${mcqHtml}
+                    </div>
+                    <div style="display:flex;gap:5px;">
+                        ${canDelete ? `<button type="button" class="btn btn-sm btn-danger btn-del-q">Padam</button>` : ''}
+                    </div>
+                `;
+
+                div.querySelector('.q-cb').addEventListener('change', (e) => {
+                    if (e.target.checked) selectedQIds.add(q.id);
+                    else selectedQIds.delete(q.id);
+                    div.classList.toggle('selected', e.target.checked);
+                    updateCartBar();
+                });
+
+                if (canDelete) {
+                    div.querySelector('.btn-del-q').addEventListener('click', async () => {
+                        if (!window.confirm('Padam soalan ini daripada Bank Soalan?')) return;
+                        await supabaseClient.from('question_bank').delete().eq('id', q.id);
+                        selectedQIds.delete(q.id);
+                        await loadQuestionsForActiveSubject();
+                    });
+                }
+
+                box.appendChild(div);
+            });
+        }
+
+        document.getElementById('btn-select-all-filtered').addEventListener('click', () => {
+            filteredQuestions.forEach((q) => selectedQIds.add(q.id));
+            renderQuestionBankList();
+            updateCartBar();
+        });
+
+        document.getElementById('btn-clear-selection').addEventListener('click', () => {
+            selectedQIds.clear();
+            aiGeneratedExtras = [];
+            renderQuestionBankList();
+            updateCartBar();
+        });
+
+        function updateCartBar() {
+            const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
+            const realExtras = aiGeneratedExtras.filter((q) => q.question_type !== 'ARAHAN');
+            const totalCount = picked.length + realExtras.length;
+            const totalMarks = [...picked, ...realExtras].reduce((s, q) => s + (Number(q.marks) || 1), 0);
+
+            document.getElementById('cart-q-count').textContent = totalCount;
+            document.getElementById('cart-total-marks').textContent = totalMarks;
+            document.getElementById('paper-cart-bar').classList.toggle('hidden', totalCount === 0);
+        }
+
+        // =====================================================================
+        // TAMBAH SOALAN MANUAL KE BANK SOALAN
+        // =====================================================================
+        document.getElementById('mq-type').addEventListener('change', (e) => {
+            const isMcq = e.target.value === 'MCQ';
+            document.getElementById('mq-mcq-fields').classList.toggle('hidden', !isMcq);
+            document.getElementById('mq-rubric-field').classList.toggle('hidden', isMcq);
+            document.getElementById('mq-marks').value = isMcq ? 1 : 5;
+        });
+
+        document.getElementById('btn-mq-taxonomy').addEventListener('click', () => {
+            const temp = sortMcqTaxonomy({
+                question_type: 'MCQ',
+                option_a: document.getElementById('mq-opt-a').value,
+                option_b: document.getElementById('mq-opt-b').value,
+                option_c: document.getElementById('mq-opt-c').value,
+                option_d: document.getElementById('mq-opt-d').value,
+                correct_answer: document.getElementById('mq-correct').value
+            });
+            document.getElementById('mq-opt-a').value = temp.option_a;
+            document.getElementById('mq-opt-b').value = temp.option_b;
+            document.getElementById('mq-opt-c').value = temp.option_c;
+            document.getElementById('mq-opt-d').value = temp.option_d;
+            document.getElementById('mq-correct').value = temp.correct_answer;
+        });
+
+        document.getElementById('btn-open-manual-q').addEventListener('click', () => {
+            document.getElementById('form-manual-q').reset();
+            document.getElementById('mq-mcq-fields').classList.remove('hidden');
+            document.getElementById('mq-rubric-field').classList.add('hidden');
+            document.getElementById('modal-manual-q').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
+        document.getElementById('btn-cancel-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
+
+        document.getElementById('form-manual-q').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!activeSubject) return;
+            const qType = document.getElementById('mq-type').value;
+            let item = {
+                subject_code: activeSubject.subject_code,
+                subject_name: activeSubject.subject_name,
+                topic: document.getElementById('mq-topic').value.trim().toUpperCase(),
+                subtopic: document.getElementById('mq-subtopic').value.trim(),
+                assessment_category: document.getElementById('mq-category').value,
+                question_type: qType,
+                question_text: document.getElementById('mq-text').value.trim(),
+                option_a: qType === 'MCQ' ? document.getElementById('mq-opt-a').value.trim() : '',
+                option_b: qType === 'MCQ' ? document.getElementById('mq-opt-b').value.trim() : '',
+                option_c: qType === 'MCQ' ? document.getElementById('mq-opt-c').value.trim() : '',
+                option_d: qType === 'MCQ' ? document.getElementById('mq-opt-d').value.trim() : '',
+                correct_answer: qType === 'MCQ' ? document.getElementById('mq-correct').value : 'A',
+                marks: parseFloat(document.getElementById('mq-marks').value) || 1,
+                rubric: qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
+                created_by: currentUserId
+            };
+            if (qType === 'MCQ') item = sortMcqTaxonomy(item);
+
+            const { error } = await supabaseClient.from('question_bank').insert(item);
+            if (error) { showToast(error.message, false); return; }
+
+            document.getElementById('modal-manual-q').classList.add('hidden');
+            showToast('Soalan berjaya disimpan ke dalam Bank Soalan!');
+            await loadQuestionsForActiveSubject();
+        });
+
+        // =====================================================================
+        // UPLOAD PUKAL FAIL WORD / PDF / GAMBAR KE BANK SOALAN DENGAN AI
+        // =====================================================================
+        document.getElementById('btn-open-upload-ai').addEventListener('click', () => {
+            document.getElementById('up-ai-status').textContent = '';
+            document.getElementById('modal-upload-ai').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-upload-ai').addEventListener('click', () => document.getElementById('modal-upload-ai').classList.add('hidden'));
+
+        document.getElementById('btn-process-upload-ai').addEventListener('click', async () => {
+            if (!activeSubject) return;
+            const apiKey = await getGeminiApiKey();
+            if (!apiKey) {
+                window.alert('Sila minta Admin simpan Kunci Gemini AI di tab Tetapan Admin terlebih dahulu.');
+                return;
+            }
+
+            const file = document.getElementById('up-file-input').files[0];
+            let rawText = document.getElementById('up-raw-text').value.trim();
+            const defaultTopic = document.getElementById('up-topic').value.trim().toUpperCase() || 'UMUM';
+            const defaultSubtopic = document.getElementById('up-subtopic').value.trim();
+            const category = document.getElementById('up-category').value;
+            const statusEl = document.getElementById('up-ai-status');
+            const btn = document.getElementById('btn-process-upload-ai');
+
+            if (!file && !rawText) {
+                window.alert('Sila pilih fail Word/PDF/Gambar atau tampal teks soalan.');
+                return;
+            }
+
+            btn.disabled = true;
+            statusEl.textContent = '⏳ Ejen AI sedang membaca dokumen & mengasingkan soalan mengikut tajuk...';
+
+            try {
+                const parts = [];
+                if (file) {
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    if (ext === 'docx') {
+                        const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+                        rawText = (res.value || '') + '\n' + rawText;
+                    } else {
+                        const b64 = await new Promise((resolve) => {
+                            const r = new FileReader();
+                            r.onload = () => resolve(r.result.split(',')[1]);
+                            r.readAsDataURL(file);
+                        });
+                        parts.push({ inlineData: { mimeType: file.type || 'application/pdf', data: b64 } });
+                    }
+                }
+
+                parts.push({
+                    text: `Ekstrak SEMUA soalan penilaian daripada kandungan ini untuk disimpan ke dalam Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
+Pulangkan JSON Array sahaja. Setiap objek MESTI ada:
+- "topic": kesan tajuk/topik soalan atau guna "${defaultTopic}"
+- "subtopic": sub-tajuk ringkas atau "${defaultSubtopic}"
+- "question_type": "MCQ" atau "STRUKTUR_TEKS" atau "LUKISAN_KANVAS"
+- "question_text": teks penuh soalan tanpa nombor awalan
+- "option_a", "option_b", "option_c", "option_d": pilihan MCQ (susun nilai angka kecil ke besar, atau teks menurun tangga dari pendek ke panjang)
+- "correct_answer": "A"|"B"|"C"|"D" selepas disusun
+- "marks": nombor markah (1 untuk MCQ, atau ikut kertas)
+- "rubric": skema jawapan jika bukan MCQ
+${rawText ? '\nTEKS DOKUMEN:\n' + rawText : ''}`
+                });
+
+                const res = await callGeminiJson(apiKey, parts);
+                const arr = Array.isArray(res) ? res : (res.questions || []);
+                if (!arr.length) throw new Error('Tiada soalan dapat diekstrak.');
+
+                const toInsert = arr.map((q) => {
+                    let row = {
+                        subject_code: activeSubject.subject_code,
+                        subject_name: activeSubject.subject_name,
+                        topic: String(q.topic || defaultTopic).trim().toUpperCase(),
+                        subtopic: String(q.subtopic || defaultSubtopic).trim(),
+                        assessment_category: category,
+                        question_type: ['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(q.question_type) ? q.question_type : 'MCQ',
+                        question_text: String(q.question_text || '').trim(),
+                        option_a: q.option_a || '', option_b: q.option_b || '',
+                        option_c: q.option_c || '', option_d: q.option_d || '',
+                        correct_answer: ['A', 'B', 'C', 'D'].includes(String(q.correct_answer || '').toUpperCase()) ? String(q.correct_answer).toUpperCase() : 'A',
+                        marks: parseFloat(q.marks) || (q.question_type === 'MCQ' ? 1 : 5),
+                        rubric: q.rubric || '',
+                        created_by: currentUserId
+                    };
+                    if (row.question_type === 'MCQ') row = sortMcqTaxonomy(row);
+                    return row;
+                }).filter((r) => r.question_text);
+
+                const { error } = await supabaseClient.from('question_bank').insert(toInsert);
+                if (error) throw new Error(error.message);
+
+                document.getElementById('modal-upload-ai').classList.add('hidden');
+                document.getElementById('up-file-input').value = '';
+                document.getElementById('up-raw-text').value = '';
+                showToast(`✓ ${toInsert.length} soalan berjaya diekstrak & disimpan ke dalam Bank Soalan!`);
+                await loadQuestionsForActiveSubject();
+            } catch (err) {
+                statusEl.textContent = '❌ Ralat: ' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // =====================================================================
+        // EJEN AI PEMBINA SET SOALAN LENGKAP BERDASARKAN ARAHAN PENGAJAR
+        // =====================================================================
+        document.getElementById('btn-run-ai-agent').addEventListener('click', async () => {
+            if (!activeSubject) return;
+            const instruction = document.getElementById('ai-blueprint-prompt').value.trim();
+            if (!instruction) {
+                window.alert('Sila taip arahan bentuk set soalan yang anda mahukan (cth: 10 MCQ Tajuk 1 & 2, 2 Struktur).');
+                return;
+            }
+            const apiKey = await getGeminiApiKey();
+            if (!apiKey) {
+                window.alert('Sila minta Admin simpan Kunci Gemini AI di tab Tetapan Admin terlebih dahulu.');
+                return;
+            }
+
+            const statusEl = document.getElementById('ai-agent-status');
+            const btn = document.getElementById('btn-run-ai-agent');
+            btn.disabled = true;
+            statusEl.textContent = '🤖 Ejen AI sedang meneliti Bank Soalan & menyusun set kertas penilaian lengkap...';
+
+            try {
+                const bankCatalog = bankQuestions.map((q) => ({
+                    id: q.id,
+                    topic: q.topic,
+                    subtopic: q.subtopic,
+                    type: q.question_type,
+                    marks: q.marks,
+                    text: q.question_text.slice(0, 140)
+                }));
+
+                const prompt = `Anda ialah Ejen AI Pembina Kertas Penilaian TVET ILKBS bagi subjek "${activeSubject.subject_code} — ${activeSubject.subject_name}".
+ARAHAN PENGAJAR: "${instruction}"
+
+SENARAI SOALAN SEDIA ADA DALAM BANK SOALAN:
+${JSON.stringify(bankCatalog)}
+
+TUGAS ANDA:
+1. Pilih ID soalan daripada Bank Soalan di atas yang paling menepati arahan pengajar ("selected_bank_ids").
+2. Jika soalan dalam Bank Soalan TIDAK MENCUKUPI untuk memenuhi bilangan/bentuk yang diminta pengajar, jana soalan tambahan yang berkualiti dalam "new_questions" (serta simpan supaya boleh dimasukkan sekali ke Bank Soalan). Patuhi taksonomi MCQ: nilai angka dari kecil (A) ke besar (D), teks menurun tangga dari pendek (A) ke panjang (D).
+3. Cadangkan tajuk penilaian ("suggested_title", cth: "UJIAN TEORI 1").
+
+Pulangkan JSON sahaja mengikut struktur ini:
+{
+  "suggested_title": "UJIAN TEORI 1",
+  "summary_note": "Ringkasan pilihan AI dalam BM",
+  "selected_bank_ids": ["uuid1", "uuid2"],
+  "new_questions": [
+    {
+      "topic": "TAJUK...",
+      "question_type": "MCQ" | "STRUKTUR_TEKS",
+      "question_text": "...",
+      "option_a": "...", "option_b": "...", "option_c": "...", "option_d": "...",
+      "correct_answer": "A",
+      "marks": 1,
+      "rubric": "..."
+    }
+  ]
+}`;
+
+                const res = await callGeminiJson(apiKey, [{ text: prompt }]);
+                selectedQIds.clear();
+                (res.selected_bank_ids || []).forEach((id) => {
+                    if (bankQuestions.some((q) => q.id === id)) selectedQIds.add(id);
+                });
+
+                // Simpan terus soalan baharu yang dijana AI ke dalam Bank Soalan supaya jadi aset kekal & tandakan terus
+                const newQs = Array.isArray(res.new_questions) ? res.new_questions : [];
+                if (newQs.length > 0) {
+                    const rows = newQs.map((nq) => sortMcqTaxonomy({
+                        subject_code: activeSubject.subject_code,
+                        subject_name: activeSubject.subject_name,
+                        topic: String(nq.topic || 'JANAAN AI').toUpperCase(),
+                        subtopic: '',
+                        assessment_category: 'UJIAN TEORI',
+                        question_type: nq.question_type === 'STRUKTUR_TEKS' ? 'STRUKTUR_TEKS' : 'MCQ',
+                        question_text: String(nq.question_text || '').trim(),
+                        option_a: nq.option_a || '', option_b: nq.option_b || '',
+                        option_c: nq.option_c || '', option_d: nq.option_d || '',
+                        correct_answer: ['A', 'B', 'C', 'D'].includes(String(nq.correct_answer || '').toUpperCase()) ? String(nq.correct_answer).toUpperCase() : 'A',
+                        marks: parseFloat(nq.marks) || (nq.question_type === 'STRUKTUR_TEKS' ? 5 : 1),
+                        rubric: nq.rubric || '',
+                        created_by: currentUserId
+                    })).filter((r) => r.question_text);
+
+                    if (rows.length) {
+                        const { data: inserted } = await supabaseClient.from('question_bank').insert(rows).select();
+                        await loadQuestionsForActiveSubject();
+                        (inserted || []).forEach((iq) => selectedQIds.add(iq.id));
+                    }
+                }
+
+                if (res.suggested_title) {
+                    document.getElementById('exp-title').value = String(res.suggested_title).toUpperCase();
+                }
+
+                renderQuestionBankList();
+                updateCartBar();
+                statusEl.textContent = `✓ ${res.summary_note || 'Set soalan selesai dipilih!'} Klik butang hijau "Jadikan Set Kertas Penilaian Lengkap" di bar bawah.`;
+            } catch (err) {
+                statusEl.textContent = '❌ Ralat Ejen AI: ' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // =====================================================================
+        // EKSPORT KE KERTAS PENILAIAN DIGITAL (EXAMS + EXAM_QUESTIONS)
+        // =====================================================================
+        document.getElementById('btn-open-export-paper').addEventListener('click', () => {
+            if (!activeSubject) return;
+            document.getElementById('exp-paper-code').value = `${activeSubject.subject_code.replace(/\s+/g, '')}/UT1/${new Date().getFullYear()}`;
+            document.getElementById('modal-export-paper').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-export-paper').addEventListener('click', () => document.getElementById('modal-export-paper').classList.add('hidden'));
+
+        document.getElementById('form-export-paper').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const groupId = document.getElementById('exp-group-id').value;
+            if (!groupId || !activeSubject) return;
+
+            const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
+            if (!picked.length) { window.alert('Tiada soalan dipilih.'); return; }
+
+            const btn = document.getElementById('btn-confirm-export-paper');
+            btn.disabled = true; btn.textContent = '⏳ Menjana kertas lengkap...';
+
+            try {
+                // Susun automatik: Bahagian A (MCQ) diikuti Bahagian B (Subjektif/Matching/Lain-lain) beserta Kepala Seksyen ARAHAN
+                const mcqs = picked.filter((q) => q.question_type === 'MCQ');
+                const others = picked.filter((q) => q.question_type !== 'MCQ');
+                const finalItems = [];
+
+                if (mcqs.length) {
+                    finalItems.push({
+                        section_label: 'A',
+                        question_type: 'ARAHAN',
+                        question_text: `BAHAGIAN A: SOALAN OBJEKTIF (${mcqs.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan. Pilih satu jawapan yang paling tepat.`,
+                        marks: 0
+                    });
+                    mcqs.forEach((q) => finalItems.push({ ...sortMcqTaxonomy({ ...q }), section_label: 'A' }));
+                }
+                if (others.length) {
+                    finalItems.push({
+                        section_label: mcqs.length ? 'B' : 'A',
+                        question_type: 'ARAHAN',
+                        question_text: `BAHAGIAN ${mcqs.length ? 'B' : 'A'}: SOALAN STRUKTUR / SUBJEKTIF (${others.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan di ruangan yang disediakan.`,
+                        marks: 0
+                    });
+                    others.forEach((q) => finalItems.push({ ...q, section_label: mcqs.length ? 'B' : 'A' }));
+                }
+
+                const totalReal = picked.length;
+                const totalMarks = picked.reduce((s, q) => s + (Number(q.marks) || 1), 0);
+                const randPin = String(Math.floor(100000 + Math.random() * 900000));
+                const topicsCovered = [...new Set(picked.map((q) => q.topic).filter(Boolean))].join(', ');
+
+                const { data: newExam, error: exErr } = await supabaseClient
+                    .from('exams')
+                    .insert({
+                        group_id: groupId,
+                        title: document.getElementById('exp-title').value.trim().toUpperCase(),
+                        paper_code: document.getElementById('exp-paper-code').value.trim().toUpperCase(),
+                        subject_code: activeSubject.subject_code,
+                        subject_name: activeSubject.subject_name,
+                        module_title: topicsCovered || activeSubject.subject_name,
+                        semester: activeSemester,
+                        duration_minutes: parseInt(document.getElementById('exp-duration').value, 10) || 45,
+                        pass_mark: parseFloat(document.getElementById('exp-pass-mark').value) || 50,
+                        total_questions: totalReal,
+                        total_marks: totalMarks,
+                        session_pin: randPin,
+                        is_active: false,
+                        created_by: currentUserId
+                    })
+                    .select()
+                    .single();
+
+                if (exErr) throw new Error(exErr.message);
+
+                const qPayload = finalItems.map((item, i) => ({
+                    exam_id: newExam.id,
+                    question_no: i + 1,
+                    section_label: item.section_label || 'A',
+                    question_type: item.question_type,
+                    question_text: item.question_text,
+                    option_a: item.option_a || '',
+                    option_b: item.option_b || '',
+                    option_c: item.option_c || '',
+                    option_d: item.option_d || '',
+                    correct_answer: item.correct_answer || 'A',
+                    matching_pairs: item.matching_pairs || [],
+                    marks: Number(item.marks) || 0,
+                    rubric: item.rubric || '',
+                    image_url: item.image_url || ''
+                }));
+
+                const { error: qErr } = await supabaseClient.from('exam_questions').insert(qPayload);
+                if (qErr) throw new Error(qErr.message);
+
+                localStorage.setItem('sas_exam_updated_ts', String(Date.now()));
+                document.getElementById('modal-export-paper').classList.add('hidden');
+                window.open(`exam-builder.html?exam_id=${encodeURIComponent(newExam.id)}`, '_blank');
+                showToast('✓ Kertas penilaian lengkap berjaya dijana dan dibuka dalam Studio Kertas Digital!');
+            } catch (err) {
+                showToast('Gagal menjana kertas: ' + err.message, false);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✅ Cipta Kertas & Buka Studio Soalan ↗';
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
