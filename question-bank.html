@@ -3,844 +3,470 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Pengurusan Bank Soalan & Pembentukan Set Soalan | SAS ILKBS</title>
+    <title>Bank Soalan & Katalog Subjek | Sistem Penilaian SAS</title>
+    <link rel="stylesheet" href="css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <style>
         :root {
-            --navy-900: #071d36;
-            --navy-800: #0c2d57;
-            --navy-700: #134074;
-            --blue-600: #1d6ce0;
-            --blue-500: #257bf4;
-            --blue-100: #e8f1ff;
-            --bg-main: #f1f5f9;
-            --card-bg: #ffffff;
-            --border: #dbe3ee;
-            --text-dark: #0f172a;
-            --text-muted: #64748b;
-            --green-600: #16a34a;
-            --green-100: #dcfce7;
-            --amber-600: #d97706;
-            --amber-100: #fef3c7;
-            --purple-600: #7c3aed;
-            --purple-100: #f3e8ff;
-            --danger-600: #dc2626;
-            --danger-100: #fee2e2;
+            --gh-bg: #ffffff;
+            --gh-bg-subtle: #f6f8fa;
+            --gh-border: #d0d7de;
+            --gh-border-muted: #d8dee4;
+            --gh-text: #1f2328;
+            --gh-muted: #656d76;
+            --gh-green: #1f883d;
+            --gh-green-hover: #1a7f37;
+            --gh-accent: #0969da;
+            --gh-tab-active: #fd8c73;
+            --gh-danger: #cf222e;
+            --gh-purple: #8250df;
+            --sidebar-width: 250px;
         }
 
         * { box-sizing: border-box; }
         body {
-            margin: 0;
-            background: var(--bg-main);
-            color: var(--text-dark);
-            font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
-            font-size: 13.5px;
-            line-height: 1.45;
+            display: block; padding: 0; margin: 0;
+            background: var(--gh-bg); color: var(--gh-text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+            font-size: 14px; line-height: 1.5;
         }
         .hidden { display: none !important; }
 
-        /*App Shell*/
-        .app-shell {
-            display: flex;
-            min-height: 100vh;
-        }
+        /* HEADER GITHUB (SERAGAM 100% DENGAN LECTURER.HTML) */
+        .gh-header { background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border); padding: 12px 20px; }
+        .gh-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .gh-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; flex-wrap: wrap; }
+        .gh-brand svg, .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
+        .gh-brand .org-link { color: var(--gh-accent); text-decoration: none; font-weight: 500; }
+        .gh-brand .org-link:hover { text-decoration: underline; }
+        .gh-brand .repo { font-weight: 600; color: var(--gh-text); }
 
-        /* Dark Corporate Left Sidebar */
-        .corp-sidebar {
-            width: 245px;
-            background: linear-gradient(180deg, var(--navy-900) 0%, var(--navy-800) 65%, #092242 100%);
-            color: #ffffff;
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-            box-shadow: 3px 0 15px rgba(7, 29, 54, 0.18);
-            z-index: 30;
-            transition: transform 0.2s ease;
+        .gh-pill {
+            font-size: 12px; font-weight: 600; color: var(--gh-muted);
+            border: 1px solid var(--gh-border); border-radius: 999px; padding: 1px 9px; background: #fff;
         }
-        .brand-box {
-            padding: 20px 18px 16px;
-            text-align: center;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-        .crest-badge {
-            width: 52px;
-            height: 52px;
-            margin: 0 auto 10px;
-            border-radius: 14px;
-            background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            border: 2px solid rgba(255, 255, 255, 0.35);
-        }
-        .brand-title {
-            font-size: 13px;
-            font-weight: 700;
-            line-height: 1.35;
-            color: #f8fafc;
-        }
-        .brand-sub {
-            font-size: 11px;
-            color: #93c5fd;
-            margin-top: 3px;
-            font-weight: 600;
-        }
+        .gh-pill.admin-pill { color: #8250df; border-color: #d8b9ff; background: #fbefff; }
+        .gh-pill.pvs-pill { color: #0969da; border-color: #80ccff; background: #ddf4ff; }
 
-        .side-nav {
-            padding: 14px 10px;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            flex: 1;
-        }
-        .nav-item {
-            display: flex;
-            align-items: center;
-            gap: 11px;
-            width: 100%;
-            padding: 10px 14px;
-            border: none;
-            border-radius: 8px;
-            background: transparent;
-            color: #cbd5e1;
-            font-size: 13.5px;
-            font-weight: 600;
-            text-align: left;
-            cursor: pointer;
-            text-decoration: none;
-            transition: all 0.15s;
-        }
-        .nav-item:hover {
-            background: rgba(255, 255, 255, 0.08);
-            color: #ffffff;
-        }
-        .nav-item.active {
-            background: linear-gradient(90deg, var(--blue-500) 0%, var(--blue-600) 100%);
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(37, 123, 244, 0.35);
-        }
-        .nav-badge {
-            margin-left: auto;
-            background: rgba(255, 255, 255, 0.2);
-            color: #fff;
-            font-size: 11px;
-            padding: 1px 7px;
-            border-radius: 999px;
-            font-weight: 700;
-        }
-        .sidebar-footer {
-            padding: 14px 16px;
-            font-size: 11px;
-            color: #94a3b8;
-            border-top: 1px solid rgba(255, 255, 255, 0.08);
-            text-align: center;
-        }
+        .gh-user-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--gh-muted); }
 
-        /* Right Main Content */
-        .main-area {
-            flex: 1;
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
+        /* LAYOUT SIDEBAR + MAIN GITHUB */
+        .app-layout { display: flex; min-height: calc(100vh - 58px); position: relative; }
+        .gh-sidebar {
+            width: var(--sidebar-width); background: var(--gh-bg-subtle);
+            border-right: 1px solid var(--gh-border); flex-shrink: 0;
+            display: flex; flex-direction: column;
         }
-
-        /* Top White Header */
-        .top-header {
-            background: #ffffff;
-            border-bottom: 1px solid var(--border);
-            padding: 10px 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            position: sticky;
-            top: 0;
-            z-index: 20;
+        .sidebar-header {
+            padding: 14px 16px; border-bottom: 1px solid var(--gh-border);
+            font-size: 12.5px; font-weight: 600; color: var(--gh-muted); text-transform: uppercase; letter-spacing: 0.3px;
         }
-        .user-profile-chip {
-            display: flex;
-            align-items: center;
-            gap: 10px;
+        .sidebar-nav {
+            padding: 12px; display: flex; flex-direction: column; gap: 4px; flex: 1;
         }
-        .avatar-circle {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--navy-700), var(--blue-500));
-            color: #fff;
-            font-weight: 800;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        .side-link {
+            display: flex; align-items: center; gap: 9px; width: 100%;
+            padding: 8px 10px; border-radius: 6px; border: 1px solid transparent;
+            background: transparent; color: var(--gh-text); font-size: 13.5px; font-weight: 500;
+            text-align: left; cursor: pointer; text-decoration: none;
         }
-
-        .content-wrap {
-            padding: 18px 24px 64px;
-            max-width: 1400px;
-            width: 100%;
-            margin: 0 auto;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-        }
-
-        /* Hero Banner */
-        .hero-banner {
-            background: linear-gradient(120deg, #dbeafe 0%, #eff6ff 55%, #bfdbfe 100%);
-            border: 1px solid #bfdbfe;
-            border-radius: 12px;
-            padding: 16px 22px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            box-shadow: 0 2px 8px rgba(29, 108, 224, 0.07);
-        }
-        .hero-banner h1 {
-            margin: 0;
-            font-size: 20px;
-            color: var(--navy-900);
-            font-weight: 800;
-        }
-        .hero-banner p {
-            margin: 3px 0 0;
-            color: #334155;
-            font-size: 13px;
-            font-style: italic;
-        }
-
-        /* 5-Step Workflow Stepper */
-        .stepper-bar {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 8px;
-            background: #ffffff;
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            padding: 14px 16px;
-            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03);
-        }
-        .step-node {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-align: center;
+        .side-link:hover { background: rgba(208, 215, 222, 0.32); }
+        .side-link.active {
+            background: #ffffff; border-color: var(--gh-border); font-weight: 600;
+            box-shadow: 0 1px 2px rgba(31, 35, 40, 0.04);
             position: relative;
-            cursor: pointer;
-            padding: 4px;
-            border-radius: 8px;
-            transition: background 0.15s;
         }
-        .step-node:hover { background: #f8fafc; }
-        .step-circle {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: #e2e8f0;
-            color: #475569;
-            font-weight: 800;
-            font-size: 13px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-bottom: 6px;
-            transition: all 0.2s;
+        .side-link.active::before {
+            content: ""; position: absolute; left: -1px; top: 6px; bottom: 6px;
+            width: 3px; background: var(--gh-tab-active); border-radius: 3px;
         }
-        .step-node.active .step-circle {
-            background: var(--blue-600);
-            color: #ffffff;
-            box-shadow: 0 0 0 4px rgba(29, 108, 224, 0.18);
+        .count-counter {
+            margin-left: auto; background: rgba(175, 184, 193, 0.25); color: var(--gh-text);
+            font-size: 11.5px; font-weight: 600; padding: 0 7px; border-radius: 999px;
         }
-        .step-node.done .step-circle {
-            background: var(--green-600);
-            color: #ffffff;
-        }
-        .step-label {
-            font-size: 12px;
-            font-weight: 700;
-            color: #475569;
-            line-height: 1.25;
-        }
-        .step-node.active .step-label {
-            color: var(--navy-900);
-            font-weight: 800;
+        .sidebar-foot {
+            padding: 12px 16px; border-top: 1px solid var(--gh-border);
+            font-size: 11.5px; color: var(--gh-muted);
         }
 
-        /* Panels / Cards with Blue Corporate Header */
-        .corp-card {
-            background: var(--card-bg);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-        }
-        .corp-card-head {
-            background: linear-gradient(90deg, #134e9b 0%, #1d6ce0 100%);
-            color: #ffffff;
-            padding: 11px 18px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-        .corp-card-head.dark-head {
-            background: linear-gradient(90deg, var(--navy-900) 0%, #163d6b 100%);
-        }
-        .corp-card-head h2, .corp-card-head h3 {
-            margin: 0;
-            font-size: 14.5px;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .corp-card-body {
-            padding: 18px;
-        }
+        .gh-main { flex: 1; min-width: 0; padding: 18px 24px 64px; background: #fff; }
 
-        /* Grid 2 Columns for Phase 1 Top Cards */
-        .top-split-grid {
-            display: grid;
-            grid-template-columns: 1.12fr 1fr;
-            gap: 18px;
+        /* TAB BAR GITHUB */
+        .gh-nav { display: flex; gap: 6px; border-bottom: 1px solid var(--gh-border); margin-bottom: 16px; overflow-x: auto; }
+        .tab-btn {
+            background: transparent; border: none; border-bottom: 2px solid transparent;
+            padding: 8px 12px 10px; font-size: 13.5px; font-weight: 500; color: var(--gh-text);
+            cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+            border-radius: 6px 6px 0 0; text-decoration: none;
         }
+        .tab-btn:hover { background: rgba(208, 215, 222, 0.32); }
+        .tab-btn.active { font-weight: 600; border-bottom-color: var(--gh-tab-active); }
+
+        /* STEPPER 5-FASA TEMA GITHUB */
+        .gh-stepper {
+            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-radius: 6px; padding: 10px 12px; margin-bottom: 18px;
+        }
+        .step-item {
+            display: flex; align-items: center; gap: 9px; padding: 6px 8px;
+            border-radius: 6px; cursor: pointer; border: 1px solid transparent;
+        }
+        .step-item:hover { background: #ffffff; border-color: var(--gh-border); }
+        .step-item.active {
+            background: #ffffff; border-color: var(--gh-border);
+            box-shadow: 0 1px 2px rgba(31,35,40,0.05);
+        }
+        .step-num {
+            width: 24px; height: 24px; border-radius: 999px; flex-shrink: 0;
+            background: #eaeef2; color: var(--gh-muted); font-size: 12px; font-weight: 700;
+            display: flex; align-items: center; justify-content: center; border: 1px solid var(--gh-border);
+        }
+        .step-item.active .step-num {
+            background: var(--gh-accent); color: #fff; border-color: var(--gh-accent);
+        }
+        .step-txt { font-size: 12px; line-height: 1.25; font-weight: 600; color: var(--gh-text); }
+        .step-sub { font-size: 11px; color: var(--gh-muted); font-weight: 400; display: block; }
+
+        /* PANEL GITHUB */
+        .panel { background: var(--gh-bg); border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; margin-bottom: 18px; }
+        .panel-header {
+            background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border);
+            padding: 11px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .panel-header h2, .panel-header h3 { font-size: 14px; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 7px; }
+        .panel-body { padding: 16px; }
+
+        .split-2 { display: grid; grid-template-columns: 1.12fr 1fr; gap: 16px; }
         @media (max-width: 1024px) {
-            .top-split-grid { grid-template-columns: 1fr; }
-            .stepper-bar { grid-template-columns: repeat(2, 1fr); }
-            .corp-sidebar { position: fixed; height: 100vh; transform: translateX(-100%); }
-            .corp-sidebar.open { transform: translateX(0); }
+            .split-2 { grid-template-columns: 1fr; }
+            .gh-stepper { grid-template-columns: repeat(2, 1fr); }
+            .gh-sidebar { display: none; }
         }
 
-        /* Drag & Drop Upload Box */
-        .import-inner-grid {
-            display: grid;
-            grid-template-columns: 1fr 1.05fr;
-            gap: 14px;
-            align-items: stretch;
-        }
-        @media (max-width: 680px) {
-            .import-inner-grid { grid-template-columns: 1fr; }
-        }
-        .dropzone-box {
-            border: 2px dashed #93c5fd;
-            background: #f8fbff;
-            border-radius: 10px;
-            padding: 20px 14px;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            transition: all 0.15s;
-            cursor: pointer;
-        }
-        .dropzone-box.dragover {
-            background: #dbeafe;
-            border-color: var(--blue-600);
-        }
-        .excel-icon-badge {
-            width: 48px;
-            height: 48px;
-            border-radius: 10px;
-            background: #dcfce7;
-            color: #15803d;
-            font-weight: 900;
-            font-size: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 1px solid #86efac;
-        }
-
-        .guide-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 13px 14px;
-            font-size: 12.5px;
-        }
-        .comp-pills-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            margin-top: 8px;
-        }
-
-        /* Component Badges & KPI Cards */
-        .comp-badge {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-        .comp-a { background: #dbeafe; color: #1d4ed8; border: 1px solid #bfdbfe; }
-        .comp-c { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
-        .comp-d { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
-        .comp-e { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
-
-        .summary-banner-ok {
-            background: #ecfdf5;
-            border: 1px solid #a7f3d0;
-            border-radius: 10px;
-            padding: 12px 16px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 14px;
-        }
-        .kpi-4-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-        }
-        @media (max-width: 640px) {
-            .kpi-4-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        .kpi-tile {
-            border-radius: 10px;
-            padding: 12px 8px;
-            text-align: center;
-            border: 1px solid transparent;
-        }
-        .kpi-tile .kpi-num {
-            font-size: 24px;
-            font-weight: 900;
-            line-height: 1.15;
-            margin: 4px 0 2px;
-        }
-        .kpi-tile .kpi-lbl {
-            font-size: 11.5px;
-            font-weight: 700;
-        }
-
-        /* Buttons & Inputs */
+        /* BUTTONS GITHUB */
         .btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 7px 14px;
-            border-radius: 7px;
-            font-size: 12.5px;
-            font-weight: 700;
-            border: 1px solid var(--border);
-            background: #ffffff;
-            color: var(--text-dark);
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.15s;
+            width: auto; white-space: nowrap; padding: 5px 12px; font-size: 13px; font-weight: 500;
+            border-radius: 6px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            cursor: pointer; text-decoration: none;
         }
-        .btn:hover:not(:disabled) { background: #f1f5f9; }
         .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-        .btn-sm { padding: 4px 10px; font-size: 12px; }
-        .btn-blue { background: var(--blue-600); color: #fff; border-color: var(--blue-600); }
-        .btn-blue:hover:not(:disabled) { background: #1557b8; }
-        .btn-green { background: var(--green-600); color: #fff; border-color: var(--green-600); }
-        .btn-green:hover:not(:disabled) { background: #15803d; }
-        .btn-purple { background: var(--purple-600); color: #fff; border-color: var(--purple-600); }
-        .btn-purple:hover:not(:disabled) { background: #6d28d9; }
-        .btn-outline-blue { background: #fff; color: var(--blue-600); border-color: #93c5fd; }
-        .btn-outline-blue:hover:not(:disabled) { background: #eff6ff; }
-        .btn-danger-soft { background: #fff5f5; color: var(--danger-600); border-color: #fecaca; }
-        .btn-danger-soft:hover:not(:disabled) { background: #fee2e2; }
+        .btn-sm { padding: 3px 9px; font-size: 12px; }
+        .btn-primary { background: var(--gh-green); color: #fff; border: 1px solid rgba(31, 35, 40, 0.15); }
+        .btn-primary:hover:not(:disabled) { background: var(--gh-green-hover); }
+        .btn-purple { background: var(--gh-purple); color: #fff; border: 1px solid rgba(31, 35, 40, 0.15); }
+        .btn-purple:hover:not(:disabled) { background: #6e40c9; }
+        .btn-accent { background: var(--gh-accent); color: #fff; border: 1px solid rgba(31, 35, 40, 0.15); }
+        .btn-accent:hover:not(:disabled) { background: #0858b9; }
+        .btn-outline { background: var(--gh-bg-subtle); color: var(--gh-text); border: 1px solid var(--gh-border); }
+        .btn-outline:hover:not(:disabled) { background: #f3f4f6; border-color: #afb8c1; }
+        .btn-danger-outline { background: var(--gh-bg-subtle); color: var(--gh-danger); border: 1px solid var(--gh-border); }
+        .btn-danger-outline:hover:not(:disabled) { background: var(--gh-danger); color: #fff; border-color: var(--gh-danger); }
 
+        /* INPUTS */
         select, input[type="text"], input[type="number"], textarea {
-            width: 100%;
-            padding: 7px 11px;
-            border: 1px solid #cbd5e1;
-            border-radius: 7px;
-            font-size: 13px;
-            font-family: inherit;
-            background: #ffffff;
-            color: var(--text-dark);
+            width: 100%; padding: 6px 10px; font-size: 13px; border: 1px solid var(--gh-border);
+            border-radius: 6px; background: #fff; font-family: inherit; color: var(--gh-text);
         }
         select:focus, input:focus, textarea:focus {
-            outline: none;
-            border-color: var(--blue-500);
-            box-shadow: 0 0 0 3px rgba(37, 123, 244, 0.12);
+            outline: none; border-color: var(--gh-accent); box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15);
         }
 
-        /* Catalog Table */
-        .table-wrap {
-            width: 100%;
-            overflow-x: auto;
-        }
-        table.corp-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 13px;
-        }
-        table.corp-table th {
-            background: #f8fafc;
-            color: #334155;
-            font-weight: 800;
-            font-size: 12px;
-            padding: 11px 12px;
-            text-align: left;
-            border-bottom: 2px solid #e2e8f0;
-            white-space: nowrap;
-        }
-        table.corp-table td {
-            padding: 10px 12px;
-            border-bottom: 1px solid #edf2f7;
-            vertical-align: middle;
-        }
-        table.corp-table tbody tr:hover {
-            background: #f8fbff;
-        }
-        .status-active-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-            background: #dcfce7;
-            color: #15803d;
-            padding: 2px 10px;
-            border-radius: 999px;
-            font-size: 11.5px;
-            font-weight: 700;
-        }
-        .act-icon-btn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 4px 8px;
-            border-radius: 6px;
-            border: 1px solid #dbe3ee;
-            background: #fff;
-            cursor: pointer;
-            font-size: 13px;
-            transition: all 0.12s;
-        }
-        .act-icon-btn:hover { background: #eff6ff; border-color: #93c5fd; }
-        .act-icon-btn.del:hover { background: #fee2e2; border-color: #fca5a5; }
+        /* DROPZONE & KOMPONEN PILLS */
+        .import-grid { display: grid; grid-template-columns: 1fr 1.05fr; gap: 12px; }
+        @media (max-width: 680px) { .import-grid { grid-template-columns: 1fr; } }
 
-        .pagination-footer {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding-top: 14px;
-            font-size: 12.5px;
-            color: var(--text-muted);
+        .gh-dropzone {
+            border: 1.5px dashed #80ccff; background: #f0f8ff; border-radius: 6px;
+            padding: 16px 12px; text-align: center; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 6px; cursor: pointer;
         }
-        .page-btns {
-            display: flex;
-            gap: 4px;
+        .gh-dropzone.dragover { background: #ddf4ff; border-color: var(--gh-accent); }
+        .xlsx-badge {
+            width: 40px; height: 40px; border-radius: 6px; background: #dafbe1; color: #1a7f37;
+            border: 1px solid rgba(26,127,55,0.25); font-weight: 800; font-size: 18px;
+            display: flex; align-items: center; justify-content: center;
         }
-        .pg-btn {
-            min-width: 30px;
-            height: 30px;
-            border: 1px solid var(--border);
-            background: #fff;
-            border-radius: 6px;
-            font-weight: 700;
-            font-size: 12px;
-            cursor: pointer;
-        }
-        .pg-btn.active {
-            background: var(--blue-600);
-            color: #fff;
-            border-color: var(--blue-600);
-        }
-        .pg-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-        /* Question Bank Items */
+        .gh-guide-box {
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-radius: 6px; padding: 12px; font-size: 12px; color: var(--gh-text);
+        }
+
+        /* STATUS & COMPONENT PILLS (GAYA GITHUB LABEL) */
+        .status-pill { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+        .comp-a { background: #ddf4ff; color: #0969da; border: 1px solid rgba(9,105,218,0.25); }
+        .comp-c { background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.25); }
+        .comp-d { background: #fff8c5; color: #9a6700; border: 1px solid rgba(154,103,0,0.3); }
+        .comp-e { background: #fbefff; color: #8250df; border: 1px solid rgba(130,80,223,0.25); }
+        .status-active { background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.2); }
+
+        .summary-ok-box {
+            background: #dafbe1; border: 1px solid rgba(26,127,55,0.25); color: #1a7f37;
+            border-radius: 6px; padding: 10px 14px; display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+        }
+        .kpi-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        @media (max-width: 600px) { .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); } }
+        .kpi-card {
+            border: 1px solid var(--gh-border); border-radius: 6px; padding: 10px 8px;
+            text-align: center; background: var(--gh-bg-subtle);
+        }
+        .kpi-card .num { font-size: 21px; font-weight: 700; line-height: 1.2; margin: 3px 0; color: var(--gh-text); }
+        .kpi-card .lbl { font-size: 11px; font-weight: 600; color: var(--gh-muted); }
+
+        /* TABLE GITHUB */
+        .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--gh-border); border-radius: 6px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 9px 11px; text-align: left; border-bottom: 1px solid var(--gh-border-muted); vertical-align: middle; }
+        th { background: var(--gh-bg-subtle); font-weight: 600; color: var(--gh-muted); font-size: 12px; white-space: nowrap; }
+        tbody tr:hover { background: var(--gh-bg-subtle); }
+
+        .pagination-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; font-size: 12.5px; color: var(--gh-muted); }
+        .page-btns { display: flex; gap: 4px; }
+        .page-btn {
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-radius: 6px; padding: 3px 9px; font-size: 12px; cursor: pointer; font-weight: 600;
+        }
+        .page-btn.active { background: var(--gh-accent); color: #fff; border-color: var(--gh-accent); }
+        .page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* QUESTION CARDS */
         .q-card {
-            border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 13px 15px;
-            margin-bottom: 10px;
-            background: #fff;
-            display: flex;
-            gap: 12px;
-            align-items: flex-start;
-            transition: all 0.15s;
+            border: 1px solid var(--gh-border); border-radius: 6px; padding: 12px 14px;
+            margin-bottom: 10px; background: #fff; display: flex; gap: 12px; align-items: flex-start;
         }
-        .q-card.selected {
-            border-color: var(--blue-500);
-            background: #f0f7ff;
-            box-shadow: 0 2px 8px rgba(37, 123, 244, 0.1);
-        }
-        .pill {
-            display: inline-block;
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
-            border: 1px solid var(--border);
-            background: #f8fafc;
-            color: #475569;
+        .q-card.selected { border-color: var(--gh-accent); background: #f0f8ff; }
+
+        /* FLOATING BAR BAWAH */
+        .floating-bar {
+            position: sticky; bottom: 14px; z-index: 25;
+            background: #1f2328; color: #fff; border: 1px solid #30363d; border-radius: 8px;
+            padding: 12px 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+            box-shadow: 0 8px 24px rgba(31,35,40,0.25);
         }
 
-        /* Floating Cart Bar */
-        .floating-set-bar {
-            position: sticky;
-            bottom: 14px;
-            z-index: 25;
-            background: var(--navy-900);
-            color: #fff;
-            border-radius: 12px;
-            padding: 13px 20px;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            box-shadow: 0 10px 25px rgba(7, 29, 54, 0.35);
+        /* ALERTS & MODALS */
+        .gh-alert {
+            padding: 10px 14px; border-radius: 6px; font-size: 13px; font-weight: 500;
+            margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center;
         }
+        .gh-alert-ok { background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.3); }
+        .gh-alert-err { background: #ffebe9; color: #cf222e; border: 1px solid rgba(207,34,46,0.3); }
 
-        /* Toast Alert */
-        .toast-alert {
-            padding: 11px 16px;
-            border-radius: 8px;
-            font-weight: 700;
-            font-size: 13px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .toast-ok { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-        .toast-err { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-
-        /* Modals */
         .modal-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(15, 23, 42, 0.6);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
-            z-index: 90;
+            position: fixed; inset: 0; background: rgba(31, 35, 40, 0.6);
+            display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 80;
         }
         .modal-box {
-            background: #fff;
-            border-radius: 12px;
-            width: 100%;
-            max-width: 720px;
-            max-height: 92vh;
-            overflow-y: auto;
-            border: 1px solid var(--border);
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+            background: #fff; width: 100%; max-width: 700px; max-height: 92vh; overflow-y: auto;
+            border: 1px solid var(--gh-border); border-radius: 8px;
         }
-        .form-row { margin-bottom: 11px; }
-        .form-row label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+        .form-group { margin-bottom: 11px; }
+        .form-group label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
     </style>
 </head>
 <body>
 
-    <div id="guard-screen" style="padding: 60px 20px; text-align: center; color: #475569; font-weight: 600;">
-        ⏳ Menyemak sesi log masuk & akses Katalog Kurikulum SAS...
+    <div id="guard-screen" style="padding: 3rem; text-align: center; color: #656d76;">
+        Menyemak akses Pegawai (PS / PVS / Admin)...
     </div>
 
-    <div id="app-shell" class="app-shell hidden">
-        <!-- SIDEBAR KORPORAT BIRU TUA -->
-        <aside id="corp-sidebar" class="corp-sidebar">
-            <div class="brand-box">
-                <div class="crest-badge">🏛️</div>
-                <div class="brand-title">Sistem Pengurusan<br>Bank Soalan &amp; Pembentukan Set</div>
-                <div class="brand-sub">SAS • Kurikulum ILKBS</div>
+    <div id="app-shell" class="hidden">
+        <!-- HEADER GITHUB (SAMA 100% DENGAN LECTURER.HTML + BUTANG PROFIL KE LECTURER.HTML) -->
+        <header class="gh-header">
+            <div class="gh-header-top">
+                <div class="gh-brand">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>
+                    </svg>
+                    <a href="lecturer.html" class="org-link">iktbncbsistem</a>
+                    <span class="slash">/</span>
+                    <a href="lecturer.html" class="org-link">sas-penilaian</a>
+                    <span class="slash">/</span>
+                    <span class="repo">bank-soalan</span>
+                    <span id="role-badge" class="gh-pill">PS</span>
+                </div>
+                <div class="gh-user-bar">
+                    <span id="user-display-name" style="font-weight: 600; color: var(--gh-text);"></span>
+                    <span id="user-email"></span>
+                    <a href="lecturer.html?open_profile=1" class="btn btn-sm btn-outline" title="Buka Profil Pengajar & Senarai Subjek Diajar di Dashboard">👤 Profil Pengajar &amp; Subjek</a>
+                    <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
+                    <button id="btn-logout" class="btn btn-sm btn-danger-outline" type="button">Log Keluar</button>
+                </div>
             </div>
+        </header>
 
-            <nav class="side-nav">
-                <a href="lecturer.html" class="nav-item">
-                    <span>🏠</span> <span>Dashboard Utama</span>
-                </a>
-                <button type="button" class="nav-item active" data-view="view-catalog">
-                    <span>📖</span> <span>Katalog Subjek</span>
-                    <span id="nav-count-catalog" class="nav-badge">0</span>
-                </button>
-                <button type="button" class="nav-item" data-view="view-qbank">
-                    <span>🗄️</span> <span>Bank Soalan</span>
-                    <span id="nav-count-qbank" class="nav-badge">0</span>
-                </button>
-                <button type="button" class="nav-item" data-view="view-builder">
-                    <span>📝</span> <span>Pembentukan Set</span>
-                    <span id="nav-count-set" class="nav-badge">0</span>
-                </button>
-                <button type="button" class="nav-item" data-view="view-analytics">
-                    <span>📊</span> <span>Analisis Bank</span>
-                </button>
-            </nav>
-
-            <div class="sidebar-footer">
-                Edisi Kurikulum ILKBS • SAS v14
-            </div>
-        </aside>
-
-        <!-- KAWASAN UTAMA KANAN -->
-        <div class="main-area">
-            <!-- HEADER ATAS -->
-            <header class="top-header">
-                <div style="display:flex;align-items:center;gap:10px;">
-                    <button type="button" id="btn-mobile-menu" class="btn btn-sm">☰</button>
-                    <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;">
-                        Portal Penilaian Berpusat &rsaquo; <strong id="top-breadcrumb" style="color:var(--navy-900);">Katalog Subjek</strong>
-                    </span>
+        <div class="app-layout">
+            <!-- SIDEBAR KIRI TEMA GITHUB -->
+            <aside class="gh-sidebar">
+                <div class="sidebar-header">Modul Bank Soalan</div>
+                <nav class="sidebar-nav">
+                    <a href="lecturer.html" class="side-link">
+                        <span>🏠</span> <span>Dashboard Pelajar &amp; PIN</span>
+                    </a>
+                    <button type="button" class="side-link active" data-view="view-catalog">
+                        <span>📖</span> <span>Katalog Subjek</span>
+                        <span id="nav-count-catalog" class="count-counter">0</span>
+                    </button>
+                    <button type="button" class="side-link" data-view="view-qbank">
+                        <span>🗄️</span> <span>Bank Soalan</span>
+                        <span id="nav-count-qbank" class="count-counter">0</span>
+                    </button>
+                    <button type="button" class="side-link" data-view="view-builder">
+                        <span>📝</span> <span>Pembentukan Set &amp; AI</span>
+                        <span id="nav-count-set" class="count-counter">0</span>
+                    </button>
+                    <button type="button" class="side-link" data-view="view-analytics">
+                        <span>📊</span> <span>Analisis Bank</span>
+                    </button>
+                    <div style="border-top:1px solid var(--gh-border);margin:8px 0;"></div>
+                    <a href="lecturer.html?open_profile=1" class="side-link">
+                        <span>👤</span> <span>Profil Pengajar &amp; Subjek</span>
+                    </a>
+                </nav>
+                <div class="sidebar-foot">
+                    Struktur Kurikulum ILKBS • SAS
                 </div>
+            </aside>
 
-                <div class="user-profile-chip">
-                    <div style="text-align:right;">
-                        <div style="font-size:11.5px;color:var(--text-muted);">Selamat Datang,</div>
-                        <div id="top-user-name" style="font-size:13px;font-weight:800;color:var(--navy-900);">Pegawai</div>
-                    </div>
-                    <div id="top-user-avatar" class="avatar-circle">A</div>
-                </div>
-            </header>
+            <!-- KANDUNGAN UTAMA KANAN -->
+            <main class="gh-main">
+                <!-- BAR TAB HORIZONTAL GITHUB -->
+                <nav class="gh-nav">
+                    <button type="button" class="tab-btn active" data-view="view-catalog">📖 1. Katalog Subjek</button>
+                    <a href="lecturer.html?open_profile=1" class="tab-btn">👤 2. Pemetaan Profil Pengajar</a>
+                    <button type="button" class="tab-btn" data-view="view-qbank">🗄️ 3. Bank Soalan</button>
+                    <button type="button" class="tab-btn" data-view="view-builder">🤖 4. Pembentukan Set &amp; AI</button>
+                    <button type="button" class="tab-btn" data-view="view-analytics">📊 Analisis Koleksi</button>
+                </nav>
 
-            <div class="content-wrap">
-                <!-- BANNER FASA DINAMIK -->
-                <div class="hero-banner">
-                    <div>
-                        <h1 id="hero-title">Fasa 1: Pendaftaran Katalog Subjek</h1>
-                        <p id="hero-subtitle">Import kurikulum dan daftarkan senarai subjek mengikut program, semester, dan komponen ILKBS</p>
+                <!-- STEPPER ALIRAN KERJA 1 - 5 -->
+                <div class="gh-stepper">
+                    <div class="step-item active" data-step-view="view-catalog">
+                        <span class="step-num">1</span>
+                        <div class="step-txt">Katalog Subjek<span class="step-sub">Import &amp; Daftar</span></div>
                     </div>
-                    <span id="hero-role-pill" class="comp-badge comp-a" style="font-size:12px;padding:5px 14px;">Admin Sistem</span>
-                </div>
-
-                <!-- STEPPER ALIRAN KERJA 1 HINGGA 5 -->
-                <div class="stepper-bar">
-                    <div class="step-node active" data-step-view="view-catalog">
-                        <div class="step-circle">1</div>
-                        <div class="step-label">Katalog Subjek<br><span style="font-weight:500;font-size:11px;color:#64748b;">(Import &amp; Daftar)</span></div>
+                    <div class="step-item" id="step-2-profile">
+                        <span class="step-num">2</span>
+                        <div class="step-txt">Profil Pengajar<span class="step-sub">Subjek &amp; Tandatangan</span></div>
                     </div>
-                    <div class="step-node" id="step-2-profile">
-                        <div class="step-circle">2</div>
-                        <div class="step-label">Pemetaan Profil<br><span style="font-weight:500;font-size:11px;color:#64748b;">Pengajar (PS)</span></div>
+                    <div class="step-item" data-step-view="view-qbank">
+                        <span class="step-num">3</span>
+                        <div class="step-txt">Bank Soalan<span class="step-sub">Ikut Tajuk &amp; CoCU</span></div>
                     </div>
-                    <div class="step-node" data-step-view="view-qbank">
-                        <div class="step-circle">3</div>
-                        <div class="step-label">Pengumpulan<br><span style="font-weight:500;font-size:11px;color:#64748b;">Bank Soalan</span></div>
+                    <div class="step-item" data-step-view="view-builder">
+                        <span class="step-num">4</span>
+                        <div class="step-txt">Pembentukan Set<span class="step-sub">Manual &amp; Ejen AI</span></div>
                     </div>
-                    <div class="step-node" data-step-view="view-builder">
-                        <div class="step-circle">4</div>
-                        <div class="step-label">Pembentukan<br><span style="font-weight:500;font-size:11px;color:#64748b;">Set Soalan &amp; AI</span></div>
-                    </div>
-                    <div class="step-node" id="step-5-studio">
-                        <div class="step-circle">5</div>
-                        <div class="step-label">Semakan &amp; PIN<br><span style="font-weight:500;font-size:11px;color:#64748b;">Studio Kertas</span></div>
+                    <div class="step-item" id="step-5-studio">
+                        <span class="step-num">5</span>
+                        <div class="step-txt">Studio &amp; PIN<span class="step-sub">Kertas Digital ILKBS</span></div>
                     </div>
                 </div>
 
-                <div id="toast-box" class="toast-alert hidden"></div>
+                <div id="toast-box" class="gh-alert hidden"></div>
 
                 <!-- =========================================================
-                     VIEW 1: FASA 1 - KATALOG SUBJEK (IMPORT & SENARAI JADUAL)
+                     FASA 1: KATALOG SUBJEK (IMPORT EXCEL + RINGKASAN + JADUAL)
                      ========================================================= -->
                 <section id="view-catalog">
-                    <div class="top-split-grid" style="margin-bottom: 18px;">
-                        <!-- KAD KIRI (ADMIN SAHAJA): IMPORT EXCEL KURIKULUM -->
-                        <div id="admin-import-card" class="corp-card hidden">
-                            <div class="corp-card-head">
-                                <h2>☁️ Import Excel Kurikulum (Admin Sahaja)</h2>
-                                <button type="button" id="btn-open-add-subject" class="btn btn-sm" style="background:rgba(255,255,255,0.18);color:#fff;border-color:rgba(255,255,255,0.35);">
-                                    + Tambah Manual
-                                </button>
+                    <div class="split-2">
+                        <!-- PANEL KIRI (ADMIN SAHAJA): IMPORT EXCEL KURIKULUM -->
+                        <div id="admin-import-card" class="panel hidden">
+                            <div class="panel-header">
+                                <h2>☁️ Fasa 1: Import Excel Kurikulum (Admin Sahaja)</h2>
+                                <button type="button" id="btn-open-add-subject" class="btn btn-sm btn-outline">+ Tambah Subjek</button>
                             </div>
-                            <div class="corp-card-body">
-                                <div class="import-inner-grid">
-                                    <div id="excel-dropzone" class="dropzone-box">
-                                        <div class="excel-icon-badge">X</div>
-                                        <div style="font-weight:800;font-size:13.5px;color:var(--navy-900);">Seret &amp; Lepaskan Fail di sini</div>
-                                        <div style="font-size:11.5px;color:var(--text-muted);">atau</div>
-                                        <button type="button" id="btn-choose-excel" class="btn btn-blue btn-sm">📁 Pilih Fail</button>
+                            <div class="panel-body">
+                                <div class="import-grid">
+                                    <div id="excel-dropzone" class="gh-dropzone">
+                                        <div class="xlsx-badge">X</div>
+                                        <div style="font-weight: 600; font-size: 13px;">Seret &amp; Lepaskan Fail di sini</div>
+                                        <div style="font-size: 11.5px; color: var(--gh-muted);">atau</div>
+                                        <button type="button" id="btn-choose-excel" class="btn btn-sm btn-primary">📁 Pilih Fail Excel</button>
                                         <input type="file" id="inp-catalog-excel" accept=".xlsx,.xls,.csv" class="hidden">
-                                        <div id="selected-excel-name" style="font-size:11.5px;color:#15803d;font-weight:700;margin-top:2px;">
-                                            Format: .xlsx, .xls, .csv (Cth: sae03-penuh-komponen-v3.xlsx)
+                                        <div id="selected-excel-name" style="font-size: 11.5px; color: var(--gh-muted); margin-top: 2px;">
+                                            Format: .xlsx, .xls (cth: sae03-penuh-komponen-v3.xlsx)
                                         </div>
                                     </div>
 
-                                    <div class="guide-box">
-                                        <div style="font-weight:800;color:var(--navy-800);margin-bottom:6px;">ℹ️ Panduan Import</div>
-                                        <div style="margin-bottom:6px;color:#334155;">✅ Fail Excel mengandungi lajur: <strong>Kod Kursus, Semester, Komponen Subjek, Kod Subjek, Nama Subjek</strong>.</div>
-                                        <div style="color:#334155;">✅ Sistem mengelaskan mengikut <strong>Komponen ILKBS</strong>:</div>
-                                        <div class="comp-pills-grid">
-                                            <span class="comp-badge comp-a">A. Teknikal</span>
-                                            <span class="comp-badge comp-c">C. Pendedahan Industri</span>
-                                            <span class="comp-badge comp-d">D. Core Abilities</span>
-                                            <span class="comp-badge comp-e">E. Umum &amp; Bina Insan</span>
+                                    <div class="gh-guide-box">
+                                        <div style="font-weight: 600; margin-bottom: 6px;">ℹ️ Panduan Import Kurikulum</div>
+                                        <div style="margin-bottom: 6px; color: var(--gh-muted);">
+                                            Lajur disokong: <strong>Kod Kursus, Semester, Komponen Subjek, Kod Subjek, Nama Subjek, CoCU</strong>.
+                                        </div>
+                                        <div style="margin-bottom: 6px; color: var(--gh-muted);">Pengelasan automatik Komponen ILKBS:</div>
+                                        <div style="display: flex; flex-wrap: wrap; gap: 5px;">
+                                            <span class="status-pill comp-a">A. Teknikal</span>
+                                            <span class="status-pill comp-c">C. Pendedahan Industri</span>
+                                            <span class="status-pill comp-d">D. Core Abilities</span>
+                                            <span class="status-pill comp-e">E. Umum &amp; Bina Insan</span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
-                                    <button type="button" id="btn-show-format-sample" class="btn btn-outline-blue">👁️ Lihat Contoh Format</button>
-                                    <button type="button" id="btn-run-catalog-import" class="btn btn-blue">▶️ Import Sekarang</button>
+                                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                                    <button type="button" id="btn-show-format-sample" class="btn btn-outline">👁️ Lihat Contoh Format</button>
+                                    <button type="button" id="btn-run-catalog-import" class="btn btn-primary">▶️ Import Sekarang</button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- KAD KIRI (PENGAJAR SAHAJA): INFO SUBJEK DIAJAR -->
-                        <div id="lecturer-info-card" class="corp-card hidden">
-                            <div class="corp-card-head">
-                                <h2>👤 Akses Katalog Pengajar Subjek (PS)</h2>
+                        <!-- PANEL KIRI (PENGAJAR SAHAJA): PEMETAAN SUBJEK PROFIL -->
+                        <div id="lecturer-info-card" class="panel hidden">
+                            <div class="panel-header">
+                                <h2>👤 Subjek Pengajar &amp; Akses Katalog</h2>
+                                <a href="lecturer.html?open_profile=1" class="btn btn-sm btn-outline">Urus Profil &amp; Subjek →</a>
                             </div>
-                            <div class="corp-card-body">
-                                <p style="margin-top:0;color:#334155;">
-                                    Senarai subjek program didaftarkan dan dikawal selia oleh <strong>Admin Sistem</strong> mengikut Struktur Kurikulum Rasmi ILKBS.
+                            <div class="panel-body">
+                                <p style="margin-top: 0; font-size: 13px; color: var(--gh-muted);">
+                                    Senarai subjek program didaftarkan oleh <strong>Admin</strong> mengikut Struktur Kurikulum ILKBS. Anda boleh membuka Bank Soalan bagi subjek anda untuk memuat naik soalan dan membina set penilaian.
                                 </p>
-                                <div style="background:#f8fafc;border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:12px;">
-                                    <div style="font-size:12px;font-weight:800;color:var(--navy-800);margin-bottom:6px;">Subjek Berdaftar Dalam Profil Anda:</div>
-                                    <div id="lecturer-assigned-pills" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
-                                </div>
-                                <div style="font-size:12px;color:var(--text-muted);">
-                                    Klik ikon <strong>👁️ Buka Bank</strong> pada mana-mana subjek di jadual bawah untuk memuat naik soalan atau menjana kertas penilaian dengan Ejen AI.
+                                <div style="background: var(--gh-bg-subtle); border: 1px solid var(--gh-border); border-radius: 6px; padding: 10px 12px;">
+                                    <div style="font-size: 12px; font-weight: 600; margin-bottom: 6px;">Subjek Berdaftar Dalam Profil Anda:</div>
+                                    <div id="lecturer-assigned-pills" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- KAD KANAN: RINGKASAN KATALOG MENGIKUT KOMPONEN ILKBS -->
-                        <div class="corp-card">
-                            <div class="corp-card-head">
+                        <!-- PANEL KANAN: RINGKASAN KOMPONEN ILKBS -->
+                        <div class="panel">
+                            <div class="panel-header">
                                 <h2>📊 Ringkasan Katalog Subjek</h2>
-                                <span id="import-status-badge" class="comp-badge" style="background:#dcfce7;color:#15803d;">✔ Katalog Aktif</span>
+                                <span id="import-status-badge" class="status-pill status-active">✓ Katalog Aktif</span>
                             </div>
-                            <div class="corp-card-body">
-                                <div class="summary-banner-ok">
-                                    <div style="width:36px;height:36px;border-radius:50%;background:#16a34a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;flex-shrink:0;">✓</div>
+                            <div class="panel-body">
+                                <div class="summary-ok-box">
+                                    <span style="font-size: 18px; font-weight: 800;">✓</span>
                                     <div>
-                                        <div style="font-size:16px;font-weight:900;color:#065f46;"><span id="stat-total-subjects">0</span> Subjek Berjaya Didaftarkan</div>
-                                        <div id="stat-program-caption" style="font-size:12px;color:#047857;font-weight:600;">Merangkumi semua program &amp; semester kurikulum</div>
+                                        <div style="font-size: 14.5px; font-weight: 700;"><span id="stat-total-subjects">0</span> Subjek Berjaya Didaftarkan</div>
+                                        <div id="stat-program-caption" style="font-size: 12px; opacity: 0.9;">Merangkumi semua program &amp; semester kurikulum</div>
                                     </div>
                                 </div>
 
-                                <div style="font-size:12px;font-weight:800;color:#334155;margin-bottom:8px;">Mengikut Komponen ILKBS:</div>
-                                <div class="kpi-4-grid">
-                                    <div class="kpi-tile" style="background:#eff6ff;border-color:#bfdbfe;color:#1e40af;">
-                                        <div style="font-size:18px;">⚙️</div>
-                                        <div class="kpi-lbl">A. Teknikal</div>
-                                        <div id="stat-comp-a" class="kpi-num">0</div>
-                                        <div style="font-size:11px;">Subjek</div>
+                                <div style="font-size: 12px; font-weight: 600; color: var(--gh-muted); margin-bottom: 8px;">Mengikut Komponen ILKBS:</div>
+                                <div class="kpi-grid-4">
+                                    <div class="kpi-card">
+                                        <div class="lbl">A. Teknikal</div>
+                                        <div id="stat-comp-a" class="num" style="color:#0969da;">0</div>
+                                        <span class="status-pill comp-a">Teras NOSS</span>
                                     </div>
-                                    <div class="kpi-tile" style="background:#ecfdf5;border-color:#bbf7d0;color:#065f46;">
-                                        <div style="font-size:18px;">🏭</div>
-                                        <div class="kpi-lbl">C. Industri</div>
-                                        <div id="stat-comp-c" class="kpi-num">0</div>
-                                        <div style="font-size:11px;">Subjek</div>
+                                    <div class="kpi-card">
+                                        <div class="lbl">C. Industri</div>
+                                        <div id="stat-comp-c" class="num" style="color:#1a7f37;">0</div>
+                                        <span class="status-pill comp-c">Pendedahan</span>
                                     </div>
-                                    <div class="kpi-tile" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412;">
-                                        <div style="font-size:18px;">🎯</div>
-                                        <div class="kpi-lbl">D. Core Abilities</div>
-                                        <div id="stat-comp-d" class="kpi-num">0</div>
-                                        <div style="font-size:11px;">Subjek</div>
+                                    <div class="kpi-card">
+                                        <div class="lbl">D. Core Abilities</div>
+                                        <div id="stat-comp-d" class="num" style="color:#9a6700;">0</div>
+                                        <span class="status-pill comp-d">Wajib Lulus</span>
                                     </div>
-                                    <div class="kpi-tile" style="background:#faf5ff;border-color:#e9d5ff;color:#6b21a8;">
-                                        <div style="font-size:18px;">👥</div>
-                                        <div class="kpi-lbl">E. Umum</div>
-                                        <div id="stat-comp-e" class="kpi-num">0</div>
-                                        <div style="font-size:11px;">Subjek</div>
+                                    <div class="kpi-card">
+                                        <div class="lbl">E. Umum</div>
+                                        <div id="stat-comp-e" class="num" style="color:#8250df;">0</div>
+                                        <span class="status-pill comp-e">IKBN / Insan</span>
                                     </div>
                                 </div>
                             </div>
@@ -848,14 +474,14 @@
                     </div>
 
                     <!-- JADUAL SENARAI KATALOG SUBJEK -->
-                    <div class="corp-card">
-                        <div class="corp-card-head dark-head">
+                    <div class="panel">
+                        <div class="panel-header">
                             <h2>☰ Senarai Katalog Subjek</h2>
-                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                                <select id="cat-flt-program" style="width:145px;padding:5px 8px;font-size:12px;">
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                                <select id="cat-flt-program" style="width: 145px; padding: 4px 8px; font-size: 12.5px;">
                                     <option value="">Semua Program</option>
                                 </select>
-                                <select id="cat-flt-sem" style="width:135px;padding:5px 8px;font-size:12px;">
+                                <select id="cat-flt-sem" style="width: 135px; padding: 4px 8px; font-size: 12.5px;">
                                     <option value="">Semua Semester</option>
                                     <option value="Sem 1">Semester 1</option>
                                     <option value="Sem 2">Semester 2</option>
@@ -864,39 +490,39 @@
                                     <option value="Sem 5">Semester 5</option>
                                     <option value="Sem 6">Semester 6</option>
                                 </select>
-                                <select id="cat-flt-comp" style="width:165px;padding:5px 8px;font-size:12px;">
+                                <select id="cat-flt-comp" style="width: 165px; padding: 4px 8px; font-size: 12.5px;">
                                     <option value="">Semua Komponen</option>
                                     <option value="A">A. Subjek Teknikal</option>
                                     <option value="C">C. Pendedahan Industri</option>
                                     <option value="D">D. Core Abilities</option>
                                     <option value="E">E. Subjek Umum</option>
                                 </select>
-                                <input type="text" id="cat-flt-search" placeholder="🔍 Cari kod / nama subjek..." style="width:210px;padding:5px 10px;font-size:12px;">
-                                <button type="button" id="btn-export-catalog" class="btn btn-blue btn-sm">⬇️ Eksport</button>
+                                <input type="text" id="cat-flt-search" placeholder="Cari kod / nama subjek..." style="width: 210px; padding: 4px 10px; font-size: 12.5px;">
+                                <button type="button" id="btn-export-catalog" class="btn btn-sm btn-outline">⬇️ Eksport Excel</button>
                             </div>
                         </div>
-                        <div class="corp-card-body">
+                        <div class="panel-body">
                             <div class="table-wrap">
-                                <table class="corp-table">
+                                <table>
                                     <thead>
                                         <tr>
-                                            <th style="width:50px;">Bil</th>
-                                            <th style="width:105px;">Program</th>
-                                            <th style="width:110px;">Semester</th>
-                                            <th style="width:120px;">Kod Subjek</th>
+                                            <th style="width: 48px;">Bil</th>
+                                            <th style="width: 100px;">Program</th>
+                                            <th style="width: 105px;">Semester</th>
+                                            <th style="width: 115px;">Kod Subjek</th>
                                             <th>Nama Subjek &amp; CoCU</th>
-                                            <th style="width:175px;">Komponen ILKBS</th>
-                                            <th style="width:100px;">Status</th>
-                                            <th style="width:150px;text-align:center;">Tindakan</th>
+                                            <th style="width: 170px;">Komponen ILKBS</th>
+                                            <th style="width: 95px;">Status</th>
+                                            <th style="width: 185px;">Tindakan</th>
                                         </tr>
                                     </thead>
                                     <tbody id="catalog-tbody">
-                                        <tr><td colspan="8" style="text-align:center;padding:24px;color:var(--text-muted);">Memuatkan katalog subjek...</td></tr>
+                                        <tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--gh-muted);">Memuatkan katalog subjek...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
 
-                            <div class="pagination-footer">
+                            <div class="pagination-bar">
                                 <div id="cat-page-info">Menunjukkan 0 - 0 daripada 0 rekod</div>
                                 <div id="cat-page-btns" class="page-btns"></div>
                             </div>
@@ -905,29 +531,25 @@
                 </section>
 
                 <!-- =========================================================
-                     VIEW 2: FASA 3 - PENGUMPULAN BANK SOALAN
+                     FASA 3: PENGUMPULAN BANK SOALAN
                      ========================================================= -->
                 <section id="view-qbank" class="hidden">
-                    <div class="corp-card" style="margin-bottom: 16px;">
-                        <div class="corp-card-head">
-                            <h2>🗄️ Pilih Subjek &amp; Kumpul Bank Soalan</h2>
-                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm" style="background:#fff;color:var(--purple-600);border:none;" disabled>
-                                    📄 Upload Word / PDF / Gambar (AI)
-                                </button>
-                                <button type="button" id="btn-open-manual-q" class="btn btn-green btn-sm" disabled>
-                                    + Tambah Soalan Manual
-                                </button>
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h2>🗄️ Fasa 3: Pilih Subjek &amp; Muat Naik Bank Soalan</h2>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-purple" disabled>📄 Upload Word / PDF / Gambar (AI)</button>
+                                <button type="button" id="btn-open-manual-q" class="btn btn-sm btn-primary" disabled>+ Tambah Soalan Manual</button>
                             </div>
                         </div>
-                        <div class="corp-card-body">
-                            <div style="display:grid;grid-template-columns:180px 150px 1fr;gap:12px;align-items:end;">
+                        <div class="panel-body">
+                            <div style="display: grid; grid-template-columns: 180px 150px 1fr; gap: 12px; align-items: end;">
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">1. Program</label>
+                                    <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">1. Program</label>
                                     <select id="qb-sel-prog"></select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">2. Semester</label>
+                                    <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">2. Semester</label>
                                     <select id="qb-sel-sem">
                                         <option value="">Semua Sem</option>
                                         <option value="Sem 1">Sem 1</option>
@@ -937,7 +559,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:4px;">3. Subjek Kurikulum Aktif</label>
+                                    <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">3. Subjek Kurikulum Aktif</label>
                                     <select id="qb-sel-subject">
                                         <option value="">-- Pilih Subjek --</option>
                                     </select>
@@ -946,26 +568,26 @@
                         </div>
                     </div>
 
-                    <div class="corp-card">
-                        <div class="corp-card-head dark-head">
+                    <div class="panel">
+                        <div class="panel-header">
                             <h3 id="qb-active-heading">Koleksi Soalan Dalam Bank (0 soalan)</h3>
-                            <div style="display:flex;gap:6px;">
-                                <button type="button" id="btn-select-all-filtered" class="btn btn-sm">☑️ Pilih Semua Terpapar</button>
-                                <button type="button" id="btn-clear-selection" class="btn btn-sm">Kosongkan Pilihan</button>
+                            <div style="display: flex; gap: 6px;">
+                                <button type="button" id="btn-select-all-filtered" class="btn btn-sm btn-outline">☑️ Pilih Semua Terpapar</button>
+                                <button type="button" id="btn-clear-selection" class="btn btn-sm btn-outline">Kosongkan Pilihan</button>
                             </div>
                         </div>
-                        <div class="corp-card-body">
-                            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:14px;">
+                        <div class="panel-body">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px;">
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;">Tajuk / Modul</label>
+                                    <label style="font-size: 12px; font-weight: 600;">Tajuk / Modul</label>
                                     <select id="flt-topic"><option value="">Semua Tajuk</option></select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;">Sub-Tajuk</label>
+                                    <label style="font-size: 12px; font-weight: 600;">Sub-Tajuk</label>
                                     <select id="flt-subtopic"><option value="">Semua Sub-Tajuk</option></select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;">Jenis Penilaian</label>
+                                    <label style="font-size: 12px; font-weight: 600;">Jenis Penilaian</label>
                                     <select id="flt-category">
                                         <option value="">Semua Penilaian</option>
                                         <option value="KUIZ">Kuiz</option>
@@ -975,7 +597,7 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;">Bentuk Soalan</label>
+                                    <label style="font-size: 12px; font-weight: 600;">Bentuk Soalan</label>
                                     <select id="flt-qtype">
                                         <option value="">Semua Bentuk</option>
                                         <option value="MCQ">Objektif (A/B/C/D)</option>
@@ -986,101 +608,100 @@
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size:11.5px;font-weight:700;">Carian Teks</label>
+                                    <label style="font-size: 12px; font-weight: 600;">Carian Teks</label>
                                     <input type="text" id="flt-keyword" placeholder="Cari kata kunci soalan...">
                                 </div>
                             </div>
 
                             <div id="qbank-list-container">
-                                <div style="text-align:center;padding:30px;color:var(--text-muted);">
-                                    Sila pilih subjek di atas (atau klik ikon 👁️ daripada jadual Katalog Subjek) untuk mengurus soalan.
+                                <div style="text-align: center; padding: 28px; color: var(--gh-muted);">
+                                    Pilih subjek di atas (atau klik butang <strong>Buka Bank</strong> pada jadual Katalog Subjek) untuk melihat koleksi soalan.
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <div id="floating-cart" class="floating-set-bar hidden" style="margin-top:16px;">
+                    <div id="floating-cart" class="floating-bar hidden">
                         <div>
-                            <div style="font-size:14px;font-weight:800;color:#fde047;">
+                            <div style="font-size: 13.5px; font-weight: 700; color: #ffd33d;">
                                 📋 <span id="cart-count-lbl">0</span> Soalan Dipilih ke Dalam Set (<span id="cart-marks-lbl">0</span> Markah)
                             </div>
-                            <div style="font-size:11.5px;color:#cbd5e1;">Teruskan ke Fasa 4 untuk bantuan Ejen AI atau jana kertas penilaian rasmi.</div>
+                            <div style="font-size: 11.5px; color: #9ca3af;">Teruskan ke Fasa 4 untuk melengkapkan set atau menjana PIN sesi kertas.</div>
                         </div>
-                        <button type="button" id="btn-goto-builder" class="btn btn-green">Teruskan ke Pembentukan Set (Fasa 4) →</button>
+                        <button type="button" id="btn-goto-builder" class="btn btn-primary">Teruskan ke Pembentukan Set →</button>
                     </div>
                 </section>
 
                 <!-- =========================================================
-                     VIEW 3: FASA 4 & 5 - PEMBENTUKAN SET SOALAN & EJEN AI
+                     FASA 4 & 5: PEMBENTUKAN SET SOALAN & EJEN AI
                      ========================================================= -->
                 <section id="view-builder" class="hidden">
-                    <div class="top-split-grid">
+                    <div class="split-2">
                         <!-- EJEN AI -->
-                        <div class="corp-card">
-                            <div class="corp-card-head" style="background:linear-gradient(90deg,#5b21b6,#7c3aed);">
-                                <h2>🤖 Ejen AI Pembina Set Soalan Lengkap</h2>
-                                <span class="comp-badge" style="background:rgba(255,255,255,0.2);color:#fff;">Taksonomi Tangga ILKBS</span>
+                        <div class="panel">
+                            <div class="panel-header">
+                                <h2>🤖 Fasa 4: Ejen AI Pembina Set Soalan Lengkap</h2>
+                                <span class="status-pill comp-e">Taksonomi Tangga ILKBS</span>
                             </div>
-                            <div class="corp-card-body">
-                                <div style="font-size:12.5px;color:#334155;margin-bottom:10px;">
-                                    Subjek Aktif: <strong id="builder-active-subj" style="color:var(--navy-900);">Belum dipilih</strong>
+                            <div class="panel-body">
+                                <div style="font-size: 12.5px; color: var(--gh-muted); margin-bottom: 10px;">
+                                    Subjek Aktif: <strong id="builder-active-subj" style="color: var(--gh-text);">Belum dipilih</strong>
                                 </div>
-                                <div class="form-row">
+                                <div class="form-group">
                                     <label>Arahan Bentuk &amp; Komposisi Kertas Kepada Ejen AI:</label>
                                     <textarea id="ai-blueprint-prompt" rows="4" placeholder="Contoh: Bina set Ujian Teori 1 mengandungi 10 soalan Objektif (MCQ) merangkumi Tajuk 1 & Tajuk 2, serta 2 soalan Struktur (5 markah setiap satu). Pilih daripada Bank Soalan sedia ada dan lengkapkan jika masih kurang."></textarea>
                                 </div>
-                                <button type="button" id="btn-run-ai-agent" class="btn btn-purple" style="width:100%;">
+                                <button type="button" id="btn-run-ai-agent" class="btn btn-purple" style="width: 100%;">
                                     ✨ Susun &amp; Lengkapkan Set Soalan Dengan Ejen AI
                                 </button>
-                                <div id="ai-agent-status" style="font-size:12px;font-weight:700;color:var(--purple-600);margin-top:8px;"></div>
+                                <div id="ai-agent-status" style="font-size: 12px; font-weight: 600; color: var(--gh-purple); margin-top: 8px;"></div>
                             </div>
                         </div>
 
-                        <!-- BORANG JANA KERTAS RASMI KE KUMPULAN PELAJAR -->
-                        <div class="corp-card">
-                            <div class="corp-card-head">
-                                <h2>🚀 Jana Kertas Penilaian Digital &amp; PIN Sesi</h2>
+                        <!-- JANA KERTAS RASMI -->
+                        <div class="panel">
+                            <div class="panel-header">
+                                <h2>🚀 Fasa 5: Jana Kertas Digital &amp; Buka Studio Soalan</h2>
                             </div>
-                            <form id="form-export-paper" class="corp-card-body">
-                                <div class="form-row">
+                            <form id="form-export-paper" class="panel-body">
+                                <div class="form-group">
                                     <label>Pilih Kumpulan Pelajar Sasaran *</label>
                                     <select id="exp-group-id" required></select>
                                 </div>
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                                    <div class="form-row">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                    <div class="form-group">
                                         <label>Tajuk Penilaian *</label>
-                                        <input type="text" id="exp-title" value="UJIAN TEORI 1" required style="text-transform:uppercase;">
+                                        <input type="text" id="exp-title" value="UJIAN TEORI 1" required style="text-transform: uppercase;">
                                     </div>
-                                    <div class="form-row">
+                                    <div class="form-group">
                                         <label>Kod Kertas (Paper Code)</label>
-                                        <input type="text" id="exp-paper-code" placeholder="cth: SAE2112/UT1/2026" style="text-transform:uppercase;">
+                                        <input type="text" id="exp-paper-code" placeholder="cth: SAE2112/UT1/2026" style="text-transform: uppercase;">
                                     </div>
                                 </div>
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                                    <div class="form-row">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                    <div class="form-group">
                                         <label>Tempoh Masa (Minit)</label>
                                         <input type="number" id="exp-duration" value="45" min="10" required>
                                     </div>
-                                    <div class="form-row">
+                                    <div class="form-group">
                                         <label>Markah Lulus Minimum (%)</label>
                                         <input type="number" id="exp-pass-mark" value="50" min="1" max="100" required>
                                     </div>
                                 </div>
-                                <button type="submit" id="btn-confirm-export-paper" class="btn btn-green" style="width:100%;margin-top:4px;">
+                                <button type="submit" id="btn-confirm-export-paper" class="btn btn-primary" style="width: 100%; margin-top: 4px;">
                                     ✅ Cipta Set Kertas Lengkap &amp; Buka Studio Soalan ↗
                                 </button>
                             </form>
                         </div>
                     </div>
 
-                    <!-- PRATONTON SOALAN TERPILIH DALAM SET -->
-                    <div class="corp-card" style="margin-top:18px;">
-                        <div class="corp-card-head dark-head">
+                    <div class="panel">
+                        <div class="panel-header">
                             <h3>📋 Senarai Soalan Terpilih Dalam Set Ini (<span id="set-preview-count">0</span> Soalan • <span id="set-preview-marks">0</span> Markah)</h3>
-                            <button type="button" id="btn-back-to-qbank" class="btn btn-sm">+ Tambah / Ubah Pilihan Dari Bank</button>
+                            <button type="button" id="btn-back-to-qbank" class="btn btn-sm btn-outline">+ Tambah / Ubah Pilihan Dari Bank</button>
                         </div>
-                        <div class="corp-card-body" id="set-preview-list">
-                            <div style="text-align:center;padding:24px;color:var(--text-muted);">
+                        <div class="panel-body" id="set-preview-list">
+                            <div style="text-align: center; padding: 24px; color: var(--gh-muted);">
                                 Belum ada soalan dipilih. Gunakan Ejen AI di atas atau tandakan soalan di tab <strong>Bank Soalan</strong>.
                             </div>
                         </div>
@@ -1088,16 +709,16 @@
                 </section>
 
                 <!-- =========================================================
-                     VIEW 4: ANALISIS BANK SOALAN
+                     ANALISIS BANK SOALAN
                      ========================================================= -->
                 <section id="view-analytics" class="hidden">
-                    <div class="corp-card">
-                        <div class="corp-card-head dark-head">
+                    <div class="panel">
+                        <div class="panel-header">
                             <h2>📊 Ringkasan Taburan Bank Soalan Mengikut Subjek</h2>
                         </div>
-                        <div class="corp-card-body">
+                        <div class="panel-body">
                             <div class="table-wrap">
-                                <table class="corp-table">
+                                <table>
                                     <thead>
                                         <tr>
                                             <th>Kod Subjek</th>
@@ -1109,7 +730,7 @@
                                         </tr>
                                     </thead>
                                     <tbody id="analytics-tbody">
-                                        <tr><td colspan="6" style="text-align:center;padding:20px;">Memuatkan analisis...</td></tr>
+                                        <tr><td colspan="6" style="text-align: center; padding: 20px; color: var(--gh-muted);">Memuatkan analisis...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1117,25 +738,25 @@
                     </div>
                 </section>
 
-            </div>
+            </main>
         </div>
     </div>
 
-    <!-- MODAL A: TAMBAH / EDIT SUBJEK KATALOG (ADMIN SAHAJA) -->
+    <!-- MODAL A: TAMBAH / EDIT SUBJEK KATALOG (ADMIN) -->
     <div id="modal-subject-form" class="modal-backdrop hidden">
-        <div class="modal-box" style="max-width:520px;">
-            <div class="corp-card-head">
+        <div class="modal-box" style="max-width: 520px;">
+            <div class="panel-header">
                 <h3 id="subj-modal-title">+ Tambah Subjek ke Katalog</h3>
-                <button type="button" id="btn-close-subj-modal" class="btn btn-sm">✕</button>
+                <button type="button" id="btn-close-subj-modal" class="btn btn-sm btn-outline">Tutup</button>
             </div>
-            <form id="form-save-subject" class="corp-card-body">
+            <form id="form-save-subject" class="panel-body">
                 <input type="hidden" id="fm-subj-id">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                    <div class="form-row">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
                         <label>Kod Program / Kursus *</label>
                         <select id="fm-course-code" required></select>
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Semester *</label>
                         <select id="fm-semester" required>
                             <option value="Sem 1">Sem 1</option>
@@ -1147,7 +768,7 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Komponen Kurikulum ILKBS *</label>
                     <select id="fm-comp-cat" required>
                         <option value="A. Subjek Teknikal">A. Subjek Teknikal</option>
@@ -1157,21 +778,21 @@
                         <option value="B. Projek Akhir">B. Projek Akhir</option>
                     </select>
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Kod Subjek *</label>
-                    <input type="text" id="fm-subj-code" placeholder="cth: SAE 2112" required style="text-transform:uppercase;">
+                    <input type="text" id="fm-subj-code" placeholder="cth: SAE 2112" required style="text-transform: uppercase;">
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Nama Subjek *</label>
-                    <input type="text" id="fm-subj-name" placeholder="cth: WORKSHOP PRACTICE MANAGEMENT 1 - VERSI COPTPA" required style="text-transform:uppercase;">
+                    <input type="text" id="fm-subj-name" placeholder="cth: WORKSHOP PRACTICE MANAGEMENT 1 - VERSI COPTPA" required style="text-transform: uppercase;">
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>CoCU / Catatan NOSS (Pilihan)</label>
                     <input type="text" id="fm-cocu-note" placeholder="cth: C01: VEHICLE WORKSHOP HOUSEKEEPING (TERAS)">
                 </div>
-                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
-                    <button type="button" id="btn-cancel-subj-modal" class="btn">Batal</button>
-                    <button type="submit" class="btn btn-blue">💾 Simpan Subjek</button>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                    <button type="button" id="btn-cancel-subj-modal" class="btn btn-outline">Batal</button>
+                    <button type="submit" class="btn btn-primary">💾 Simpan Subjek</button>
                 </div>
             </form>
         </div>
@@ -1179,25 +800,21 @@
 
     <!-- MODAL B: CONTOH FORMAT EXCEL -->
     <div id="modal-format-sample" class="modal-backdrop hidden">
-        <div class="modal-box" style="max-width:680px;">
-            <div class="corp-card-head">
+        <div class="modal-box" style="max-width: 680px;">
+            <div class="panel-header">
                 <h3>👁️ Contoh Format Lajur Fail Excel Kurikulum</h3>
-                <button type="button" id="btn-close-format-modal" class="btn btn-sm">✕</button>
+                <button type="button" id="btn-close-format-modal" class="btn btn-sm btn-outline">Tutup</button>
             </div>
-            <div class="corp-card-body">
-                <p style="margin-top:0;font-size:12.5px;color:#334155;">
-                    Pastikan baris pertama fail Excel (<code>.xlsx</code>) anda mempunyai tajuk lajur seperti di bawah:
+            <div class="panel-body">
+                <p style="margin-top: 0; font-size: 13px; color: var(--gh-muted);">
+                    Pastikan baris pertama fail Excel (<code>.xlsx</code>) mempunyai tajuk lajur seperti di bawah:
                 </p>
                 <div class="table-wrap">
-                    <table class="corp-table" style="font-size:12px;">
+                    <table style="font-size: 12px;">
                         <thead>
                             <tr>
-                                <th>Kod Kursus</th>
-                                <th>Semester</th>
-                                <th>Komponen Subjek</th>
-                                <th>Kod Subjek</th>
-                                <th>Nama Subjek</th>
-                                <th>CoCU / Catatan</th>
+                                <th>Kod Kursus</th><th>Semester</th><th>Komponen Subjek</th>
+                                <th>Kod Subjek</th><th>Nama Subjek</th><th>CoCU / Catatan</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -1220,27 +837,27 @@
         </div>
     </div>
 
-    <!-- MODAL C: TAMBAH SOALAN MANUAL KE BANK SOALAN -->
+    <!-- MODAL C: TAMBAH SOALAN MANUAL -->
     <div id="modal-manual-q" class="modal-backdrop hidden">
         <div class="modal-box">
-            <div class="corp-card-head">
+            <div class="panel-header">
                 <h3>+ Simpan Soalan ke Bank Soalan</h3>
-                <button type="button" id="btn-close-manual-q" class="btn btn-sm">✕</button>
+                <button type="button" id="btn-close-manual-q" class="btn btn-sm btn-outline">Tutup</button>
             </div>
-            <form id="form-manual-q" class="corp-card-body">
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-                    <div class="form-row">
+            <form id="form-manual-q" class="panel-body">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
                         <label>Tajuk / Modul Utama *</label>
                         <input type="text" id="mq-topic" list="dl-topics" placeholder="cth: TAJUK 1: KESELAMATAN BENGKEL" required>
                         <datalist id="dl-topics"></datalist>
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Sub-Tajuk (Pilihan)</label>
                         <input type="text" id="mq-subtopic" placeholder="cth: 1.1 Peralatan PPE">
                     </div>
                 </div>
-                <div style="display:grid;grid-template-columns:1fr 1fr 110px;gap:10px;">
-                    <div class="form-row">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 110px; gap: 10px;">
+                    <div class="form-group">
                         <label>Kategori Penilaian</label>
                         <select id="mq-category">
                             <option value="UJIAN TEORI">Ujian Teori</option>
@@ -1249,7 +866,7 @@
                             <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                         </select>
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Bentuk Soalan *</label>
                         <select id="mq-type">
                             <option value="MCQ">Objektif (A / B / C / D)</option>
@@ -1258,41 +875,41 @@
                             <option value="TULISAN_GAMBAR">Gambar / PDF Tugasan</option>
                         </select>
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Markah *</label>
                         <input type="number" id="mq-marks" value="1" min="0.5" step="0.5" required>
                     </div>
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Pernyataan Soalan *</label>
                     <textarea id="mq-text" rows="3" required placeholder="Taip teks soalan di sini..."></textarea>
                 </div>
                 <div id="mq-mcq-fields">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                        <label style="font-size:12px;font-weight:700;margin:0;">Pilihan Jawapan MCQ</label>
-                        <button type="button" id="btn-mq-taxonomy" class="btn btn-outline-blue btn-sm">📐 Susun Tangga / Angka</button>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <label style="font-size: 12.5px; font-weight: 600; margin: 0;">Pilihan Jawapan MCQ</label>
+                        <button type="button" id="btn-mq-taxonomy" class="btn btn-sm btn-outline">📐 Susun Tangga / Angka</button>
                     </div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
                         <input type="text" id="mq-opt-a" placeholder="Pilihan A">
                         <input type="text" id="mq-opt-b" placeholder="Pilihan B">
                         <input type="text" id="mq-opt-c" placeholder="Pilihan C">
                         <input type="text" id="mq-opt-d" placeholder="Pilihan D">
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Jawapan Betul</label>
-                        <select id="mq-correct" style="max-width:140px;font-weight:800;background:#dcfce7;">
+                        <select id="mq-correct" style="max-width: 140px; font-weight: 700; background: #dafbe1;">
                             <option value="A">A</option><option value="B">B</option>
                             <option value="C">C</option><option value="D">D</option>
                         </select>
                     </div>
                 </div>
-                <div id="mq-rubric-field" class="form-row hidden">
+                <div id="mq-rubric-field" class="form-group hidden">
                     <label>Skema Jawapan / Rubrik</label>
                     <textarea id="mq-rubric" rows="2" placeholder="Kata kunci jawapan betul atau rubrik pemarkahan..."></textarea>
                 </div>
-                <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
-                    <button type="button" id="btn-cancel-manual-q" class="btn">Batal</button>
-                    <button type="submit" class="btn btn-green">💾 Simpan ke Bank Soalan</button>
+                <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px;">
+                    <button type="button" id="btn-cancel-manual-q" class="btn btn-outline">Batal</button>
+                    <button type="submit" class="btn btn-primary">💾 Simpan ke Bank Soalan</button>
                 </div>
             </form>
         </div>
@@ -1301,21 +918,21 @@
     <!-- MODAL D: UPLOAD FAIL SOALAN PUKAL DENGAN AI -->
     <div id="modal-upload-ai" class="modal-backdrop hidden">
         <div class="modal-box">
-            <div class="corp-card-head" style="background:linear-gradient(90deg,#5b21b6,#7c3aed);">
+            <div class="panel-header">
                 <h3>📄 Upload &amp; Ekstrak Soalan Sedia Ada (Word / PDF / Gambar)</h3>
-                <button type="button" id="btn-close-upload-ai" class="btn btn-sm">✕</button>
+                <button type="button" id="btn-close-upload-ai" class="btn btn-sm btn-outline">Tutup</button>
             </div>
-            <div class="corp-card-body">
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:10px;">
-                    <div class="form-row">
+            <div class="panel-body">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                    <div class="form-group">
                         <label>Tajuk / Modul Lalai *</label>
                         <input type="text" id="up-topic" value="TAJUK 1">
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Sub-Tajuk (Pilihan)</label>
                         <input type="text" id="up-subtopic" placeholder="cth: 1.1 Konsep Asas">
                     </div>
-                    <div class="form-row">
+                    <div class="form-group">
                         <label>Kategori Penilaian</label>
                         <select id="up-category">
                             <option value="UJIAN TEORI">Ujian Teori</option>
@@ -1325,16 +942,16 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Pilih Fail Soalan (.docx, .pdf, .png, .jpg)</label>
                     <input type="file" id="up-file-input" accept=".docx,.pdf,image/*">
                 </div>
-                <div class="form-row">
+                <div class="form-group">
                     <label>Atau Tampal Teks Soalan Mentah:</label>
                     <textarea id="up-raw-text" rows="5" placeholder="Tampal teks soalan di sini..."></textarea>
                 </div>
-                <div id="up-ai-status" style="font-size:12.5px;font-weight:700;color:var(--purple-600);margin-bottom:10px;"></div>
-                <div style="display:flex;justify-content:flex-end;">
+                <div id="up-ai-status" style="font-size: 12.5px; font-weight: 600; color: var(--gh-purple); margin-bottom: 10px;"></div>
+                <div style="display: flex; justify-content: flex-end;">
                     <button type="button" id="btn-process-upload-ai" class="btn btn-purple">🤖 Ekstrak &amp; Simpan Semua ke Bank Soalan</button>
                 </div>
             </div>
@@ -1368,8 +985,8 @@
 
         function showToast(msg, ok = true) {
             const box = document.getElementById('toast-box');
-            box.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" style="background:none;border:none;font-weight:900;cursor:pointer;" onclick="this.parentElement.classList.add('hidden')">✕</button>`;
-            box.className = `toast-alert ${ok ? 'toast-ok' : 'toast-err'}`;
+            box.innerHTML = `<span>${escapeHtml(msg)}</span><button type="button" style="background:none;border:none;font-weight:700;cursor:pointer;color:inherit;" onclick="this.parentElement.classList.add('hidden')">✕</button>`;
+            box.className = `gh-alert ${ok ? 'gh-alert-ok' : 'gh-alert-err'}`;
             box.classList.remove('hidden');
         }
 
@@ -1390,7 +1007,7 @@
                 E: { cls: 'comp-e', lbl: 'E. Umum' }
             };
             const m = map[key] || map.A;
-            return `<span class="comp-badge ${m.cls}">${escapeHtml(m.lbl)}</span>`;
+            return `<span class="status-pill ${m.cls}">${escapeHtml(m.lbl)}</span>`;
         }
 
         function sortMcqTaxonomy(q) {
@@ -1450,61 +1067,41 @@
             throw new Error(lastErr);
         }
 
-        // Navigasi Tab & Stepper
+        // Navigasi Tab, Sidebar & Stepper
         function switchView(viewId) {
             ['view-catalog', 'view-qbank', 'view-builder', 'view-analytics'].forEach((id) => {
                 document.getElementById(id).classList.toggle('hidden', id !== viewId);
             });
-            document.querySelectorAll('.side-nav .nav-item[data-view]').forEach((btn) => {
+            document.querySelectorAll('.side-link[data-view]').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.view === viewId);
             });
-            document.querySelectorAll('.step-node[data-step-view]').forEach((node) => {
+            document.querySelectorAll('.tab-btn[data-view]').forEach((btn) => {
+                btn.classList.toggle('active', btn.dataset.view === viewId);
+            });
+            document.querySelectorAll('.step-item[data-step-view]').forEach((node) => {
                 node.classList.toggle('active', node.dataset.stepView === viewId);
             });
 
-            const meta = {
-                'view-catalog': {
-                    crumb: 'Katalog Subjek',
-                    title: userRole === 'admin' ? 'Fasa 1: Pendaftaran Katalog Subjek (Admin Sahaja)' : 'Fasa 1: Rujukan Katalog Subjek Kurikulum ILKBS',
-                    sub: 'Import kurikulum dan daftarkan senarai subjek mengikut program, semester, dan komponen ILKBS'
-                },
-                'view-qbank': {
-                    crumb: 'Bank Soalan',
-                    title: 'Fasa 3: Pengumpulan Bank Soalan Mengikut Tajuk & CoCU',
-                    sub: 'Muat naik kertas soalan sedia ada (Word/PDF/Gambar) atau tambah soalan manual ke dalam repositori subjek'
-                },
-                'view-builder': {
-                    crumb: 'Pembentukan Set Soalan',
-                    title: 'Fasa 4 & 5: Pembentukan Set Penilaian & Ejen AI',
-                    sub: 'Susun set kertas lengkap secara manual atau dengan bantuan Ejen AI terus ke Studio Kertas Digital'
-                },
-                'view-analytics': {
-                    crumb: 'Analisis Bank Soalan',
-                    title: 'Analisis Taburan Koleksi Bank Soalan',
-                    sub: 'Ringkasan bilangan item objektif dan subjektif mengikut subjek kurikulum'
-                }
-            };
-            const m = meta[viewId] || meta['view-catalog'];
-            document.getElementById('top-breadcrumb').textContent = m.crumb;
-            document.getElementById('hero-title').textContent = m.title;
-            document.getElementById('hero-subtitle').textContent = m.sub;
-
             if (viewId === 'view-builder') renderSetPreview();
             if (viewId === 'view-analytics') loadAnalyticsTable();
-            document.getElementById('corp-sidebar').classList.remove('open');
         }
 
-        document.querySelectorAll('.side-nav .nav-item[data-view]').forEach((btn) => {
+        document.querySelectorAll('[data-view]').forEach((btn) => {
             btn.addEventListener('click', () => switchView(btn.dataset.view));
         });
-        document.querySelectorAll('.step-node[data-step-view]').forEach((node) => {
+        document.querySelectorAll('.step-item[data-step-view]').forEach((node) => {
             node.addEventListener('click', () => switchView(node.dataset.stepView));
         });
+        // Klik Fasa 2 terus pergi ke lecturer.html (tema GitHub) dan buka Profil Pengajar
         document.getElementById('step-2-profile').addEventListener('click', () => {
-            window.location.href = 'lecturer.html';
+            window.location.href = 'lecturer.html?open_profile=1';
         });
-        document.getElementById('btn-mobile-menu').addEventListener('click', () => {
-            document.getElementById('corp-sidebar').classList.toggle('open');
+        document.getElementById('step-5-studio').addEventListener('click', () => {
+            switchView('view-builder');
+        });
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            await supabaseClient.auth.signOut();
+            window.location.replace('index.html');
         });
 
         // Init Aplikasi
@@ -1530,21 +1127,29 @@
             userRole = prof.role;
             staffProfile = prof;
 
-            const dispName = prof.full_name || prof.email || 'Pegawai';
-            document.getElementById('top-user-name').textContent = userRole === 'admin' ? 'Admin Sistem' : dispName;
-            document.getElementById('top-user-avatar').textContent = dispName.charAt(0).toUpperCase();
-            document.getElementById('hero-role-pill').textContent =
-                userRole === 'admin' ? '🔐 Admin Sistem' : (userRole === 'pvs' ? '✅ Pegawai PVS' : '👤 Pengajar Subjek (PS)');
+            const emailStr = prof.email || session.user.email || '';
+            const fullName = (prof.full_name || '').toUpperCase();
+            document.getElementById('user-display-name').textContent = fullName;
+            document.getElementById('user-email').textContent = emailStr ? `(${emailStr})` : '';
 
+            const roleBadge = document.getElementById('role-badge');
             if (userRole === 'admin') {
+                roleBadge.textContent = 'Admin / CPKK';
+                roleBadge.classList.add('admin-pill');
                 document.getElementById('admin-import-card').classList.remove('hidden');
             } else {
+                if (userRole === 'pvs') {
+                    roleBadge.textContent = 'PVS (Verifikasi)';
+                    roleBadge.classList.add('pvs-pill');
+                } else {
+                    roleBadge.textContent = 'PS (Pengajar Subjek)';
+                }
                 document.getElementById('lecturer-info-card').classList.remove('hidden');
                 const pillBox = document.getElementById('lecturer-assigned-pills');
                 const subs = Array.isArray(prof.assigned_subjects) ? prof.assigned_subjects : [];
                 pillBox.innerHTML = subs.length
-                    ? subs.map((s) => `<span class="comp-badge comp-a">${escapeHtml(typeof s === 'string' ? s : (s.label || s.code))}</span>`).join('')
-                    : '<span style="color:#64748b;font-size:12px;">Tiada subjek ditetapkan lagi. Sila kemas kini di menu Profil Pengajar pada Dashboard.</span>';
+                    ? subs.map((s) => `<span class="status-pill comp-a">${escapeHtml(typeof s === 'string' ? s : (s.label || s.code))}</span>`).join('')
+                    : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan. Klik butang "👤 Profil Pengajar & Subjek" di atas untuk memilih subjek anda.</span>';
             }
 
             document.getElementById('guard-screen').classList.add('hidden');
@@ -1588,7 +1193,7 @@
         }
 
         // =====================================================================
-        // FASA 1: KATALOG SUBJEK (LOAD, KPI, JADUAL, IMPORT EXCEL, CRUD)
+        // FASA 1: KATALOG SUBJEK
         // =====================================================================
         async function loadCatalogSubjects() {
             const { data, error } = await supabaseClient
@@ -1599,14 +1204,13 @@
                 .order('subject_code', { ascending: true });
 
             if (error) {
-                showToast('Ralat akses jadual program_subjects: Sila pastikan skrip SQL GRANT ALL & NOTIFY pgrst telah dijalankan di Supabase.', false);
+                showToast('Sila jalankan skrip SQL GRANT ALL & NOTIFY pgrst pada jadual program_subjects di Supabase.', false);
                 return;
             }
 
             catalogSubjects = data || [];
             document.getElementById('nav-count-catalog').textContent = catalogSubjects.length;
 
-            // Tambah program daripada katalog jika belum ada dalam dropdown filter
             const catProg = document.getElementById('cat-flt-program');
             const existingOpts = new Set(Array.from(catProg.options).map((o) => o.value));
             [...new Set(catalogSubjects.map((s) => s.course_code))].forEach((code) => {
@@ -1687,8 +1291,8 @@
                 : 'Menunjukkan 0 rekod';
 
             if (!pageItems.length) {
-                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">
-                    Tiada subjek dalam katalog. ${userRole === 'admin' ? 'Sila muat naik fail Excel Kurikulum di atas atau klik "+ Tambah Manual".' : ''}
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 24px; color: var(--gh-muted);">
+                    Tiada subjek dalam katalog. ${userRole === 'admin' ? 'Sila muat naik fail Excel Kurikulum di atas atau klik "+ Tambah Subjek".' : ''}
                 </td></tr>`;
                 document.getElementById('cat-page-btns').innerHTML = '';
                 return;
@@ -1699,30 +1303,28 @@
                 const semDisplay = String(s.semester || 'Sem 1').replace(/^Sem\s*/i, 'Semester ');
                 const tr = document.createElement('tr');
                 tr.innerHTML = `
-                    <td style="font-weight:700;color:#64748b;">${startIdx + idx + 1}</td>
+                    <td style="color: var(--gh-muted);">${startIdx + idx + 1}</td>
                     <td><strong>${escapeHtml(s.course_code)}</strong></td>
                     <td>${escapeHtml(semDisplay)}</td>
-                    <td><strong style="color:var(--navy-800);">${escapeHtml(s.subject_code)}</strong></td>
+                    <td><strong style="color: var(--gh-accent);">${escapeHtml(s.subject_code)}</strong></td>
                     <td>
-                        <div style="font-weight:700;color:var(--text-dark);">${escapeHtml(s.subject_name)}</div>
-                        ${s.cocu_note ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">${escapeHtml(s.cocu_note)}</div>` : ''}
+                        <div style="font-weight: 600;">${escapeHtml(s.subject_name)}</div>
+                        ${s.cocu_note ? `<div style="font-size: 11.5px; color: var(--gh-muted); margin-top: 1px;">${escapeHtml(s.cocu_note)}</div>` : ''}
                     </td>
                     <td>${renderComponentBadge(autoCat)}</td>
-                    <td><span class="status-active-pill">● Aktif</span></td>
-                    <td style="text-align:center;">
-                        <div style="display:inline-flex;gap:5px;">
-                            <button type="button" class="act-icon-btn btn-view-bank" title="Buka Bank Soalan Subjek Ini">👁️</button>
+                    <td><span class="status-pill status-active">● Aktif</span></td>
+                    <td>
+                        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+                            <button type="button" class="btn btn-sm btn-outline btn-view-bank">Buka Bank</button>
                             ${userRole === 'admin' ? `
-                                <button type="button" class="act-icon-btn btn-edit-subj" title="Edit Subjek">✏️</button>
-                                <button type="button" class="act-icon-btn del btn-del-subj" title="Padam Subjek">🗑️</button>
+                                <button type="button" class="btn btn-sm btn-outline btn-edit-subj">Edit</button>
+                                <button type="button" class="btn btn-sm btn-danger-outline btn-del-subj">Padam</button>
                             ` : ''}
                         </div>
                     </td>
                 `;
 
-                tr.querySelector('.btn-view-bank').addEventListener('click', () => {
-                    openSubjectInBank(s);
-                });
+                tr.querySelector('.btn-view-bank').addEventListener('click', () => openSubjectInBank(s));
 
                 if (userRole === 'admin') {
                     tr.querySelector('.btn-edit-subj').addEventListener('click', () => openEditSubjectModal(s));
@@ -1739,13 +1341,12 @@
                 tbody.appendChild(tr);
             });
 
-            // Butang Halaman
             const pBox = document.getElementById('cat-page-btns');
             pBox.innerHTML = '';
             const addBtn = (lbl, targetPage, disabled = false, active = false) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.className = `pg-btn ${active ? 'active' : ''}`;
+                b.className = `page-btn ${active ? 'active' : ''}`;
                 b.textContent = lbl;
                 b.disabled = disabled;
                 b.addEventListener('click', () => { catCurrentPage = targetPage; renderCatalogTable(); });
@@ -1762,7 +1363,7 @@
             addBtn('»', totalPages, catCurrentPage === totalPages);
         }
 
-        // Drag & Drop + Pilih Fail Excel Kurikulum
+        // Drag & Drop Excel Kurikulum
         const dropzone = document.getElementById('excel-dropzone');
         const fileInp = document.getElementById('inp-catalog-excel');
 
@@ -1842,7 +1443,6 @@
                     throw new Error('Tiada baris subjek sah ditemui. Semak tajuk lajur Kod Subjek & Nama Subjek.');
                 }
 
-                // Cuba upsert penuh (dengan subject_category & cocu_note), fallback jika lajur belum ditambah
                 let { error } = await supabaseClient
                     .from('program_subjects')
                     .upsert(payloadFull, { onConflict: 'course_code,semester,subject_code' });
@@ -1859,7 +1459,7 @@
 
                 if (error) throw new Error(error.message);
 
-                document.getElementById('import-status-badge').textContent = '✔ Import Berjaya';
+                document.getElementById('import-status-badge').textContent = '✓ Import Berjaya';
                 showToast(`✓ ${payloadFull.length} subjek berjaya didaftarkan daripada fail ${pendingExcelFile.name}!`);
                 pendingExcelFile = null;
                 fileInp.value = '';
@@ -1872,7 +1472,6 @@
             }
         });
 
-        // Eksport Katalog ke Excel
         document.getElementById('btn-export-catalog').addEventListener('click', () => {
             if (!filteredCatalog.length) return;
             const rows = filteredCatalog.map((s, i) => ({
@@ -1890,7 +1489,7 @@
             XLSX.writeFile(wb, 'Katalog_Subjek_SAS_ILKBS.xlsx');
         });
 
-        // Tambah / Edit Manual Subjek (Admin)
+        // Tambah / Edit Subjek Manual
         document.getElementById('btn-open-add-subject')?.addEventListener('click', () => {
             document.getElementById('form-save-subject').reset();
             document.getElementById('fm-subj-id').value = '';
@@ -1905,7 +1504,7 @@
             document.getElementById('fm-subj-code').value = s.subject_code;
             document.getElementById('fm-subj-name').value = s.subject_name;
             document.getElementById('fm-cocu-note').value = s.cocu_note || '';
-            document.getElementById('subj-modal-title').textContent = `✏️ Edit Subjek: ${s.subject_code}`;
+            document.getElementById('subj-modal-title').textContent = `Edit Subjek: ${s.subject_code}`;
             document.getElementById('modal-subject-form').classList.remove('hidden');
         }
         document.getElementById('btn-close-subj-modal').addEventListener('click', () => document.getElementById('modal-subject-form').classList.add('hidden'));
@@ -1923,7 +1522,7 @@
                 cocu_note: document.getElementById('fm-cocu-note').value.trim()
             };
             const editId = document.getElementById('fm-subj-id').value;
-            let res = editId
+            const res = editId
                 ? await supabaseClient.from('program_subjects').update(row).eq('id', editId)
                 : await supabaseClient.from('program_subjects').upsert(row, { onConflict: 'course_code,semester,subject_code' });
 
@@ -1942,7 +1541,7 @@
             const sel = document.getElementById('qb-sel-subject');
             const prevCode = activeSubject?.subject_code || '';
 
-            let list = catalogSubjects.filter((s) => {
+            const list = catalogSubjects.filter((s) => {
                 if (pVal && s.course_code !== pVal) return false;
                 if (sVal && s.semester !== sVal) return false;
                 return true;
@@ -2055,8 +1654,8 @@
             box.innerHTML = '';
 
             if (!filteredQuestions.length) {
-                box.innerHTML = `<div style="text-align:center;padding:28px;color:var(--text-muted);">
-                    Belum ada soalan bagi subjek ini. Klik <strong>"📄 Upload Word / PDF / Gambar (AI)"</strong> atau <strong>"+ Tambah Soalan Manual"</strong> di penjuru kanan atas.
+                box.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--gh-muted);">
+                    Belum ada soalan bagi subjek ini. Klik <strong>"📄 Upload Word / PDF / Gambar (AI)"</strong> atau <strong>"+ Tambah Soalan Manual"</strong> di atas.
                 </div>`;
                 return;
             }
@@ -2068,26 +1667,26 @@
                 div.className = `q-card ${checked ? 'selected' : ''}`;
 
                 const mcqHtml = q.question_type === 'MCQ'
-                    ? `<div style="margin-top:7px;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12px;color:#334155;">
+                    ? `<div style="margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 12.5px; color: var(--gh-muted);">
                         ${['A', 'B', 'C', 'D'].map((L) => {
                             const isAns = String(q.correct_answer || 'A').toUpperCase() === L;
-                            return `<div style="${isAns ? 'color:#15803d;font-weight:800;' : ''}">${L}. ${escapeHtml(q['option_' + L.toLowerCase()] || '')} ${isAns ? '✓' : ''}</div>`;
+                            return `<div style="${isAns ? 'color:#1a7f37;font-weight:700;' : ''}">${L}. ${escapeHtml(q['option_' + L.toLowerCase()] || '')} ${isAns ? '✓' : ''}</div>`;
                         }).join('')}
                        </div>`
-                    : (q.rubric ? `<div style="margin-top:6px;font-size:12px;color:#15803d;"><strong>Skema:</strong> ${escapeHtml(q.rubric)}</div>` : '');
+                    : (q.rubric ? `<div style="margin-top: 6px; font-size: 12px; color: #1a7f37;"><strong>Skema:</strong> ${escapeHtml(q.rubric)}</div>` : '');
 
                 div.innerHTML = `
-                    <input type="checkbox" class="q-cb" style="margin-top:4px;transform:scale(1.25);cursor:pointer;" ${checked ? 'checked' : ''}>
-                    <div style="flex:1;">
-                        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                            <span class="comp-badge comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
-                            <span class="comp-badge comp-d">${escapeHtml(q.assessment_category || 'UJIAN TEORI')}</span>
-                            <span class="comp-badge comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
+                    <input type="checkbox" class="q-cb" style="margin-top: 4px; transform: scale(1.2); cursor: pointer;" ${checked ? 'checked' : ''}>
+                    <div style="flex: 1;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+                            <span class="status-pill comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
+                            <span class="status-pill comp-d">${escapeHtml(q.assessment_category || 'UJIAN TEORI')}</span>
+                            <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                         </div>
-                        <div style="font-weight:700;white-space:pre-line;color:var(--text-dark);">${idx + 1}. ${escapeHtml(q.question_text)}</div>
+                        <div style="font-weight: 600; white-space: pre-line;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
                         ${mcqHtml}
                     </div>
-                    ${canDelete ? `<button type="button" class="btn btn-sm btn-danger-soft btn-del-q">🗑️</button>` : ''}
+                    ${canDelete ? `<button type="button" class="btn btn-sm btn-danger-outline btn-del-q">Padam</button>` : ''}
                 `;
 
                 div.querySelector('.q-cb').addEventListener('change', (e) => {
@@ -2291,7 +1890,7 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
 
             const box = document.getElementById('set-preview-list');
             if (!picked.length) {
-                box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-muted);">
+                box.innerHTML = `<div style="text-align: center; padding: 24px; color: var(--gh-muted);">
                     Belum ada soalan dalam set ini. Taip arahan kepada <strong>Ejen AI</strong> di atas atau pilih manual dari tab <strong>Bank Soalan</strong>.
                 </div>`;
                 return;
@@ -2302,14 +1901,14 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                 const row = document.createElement('div');
                 row.className = 'q-card';
                 row.innerHTML = `
-                    <div style="flex:1;">
-                        <div style="display:flex;gap:6px;margin-bottom:4px;">
-                            <span class="comp-badge comp-a">${escapeHtml(q.topic)}</span>
-                            <span class="comp-badge comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
+                    <div style="flex: 1;">
+                        <div style="display: flex; gap: 6px; margin-bottom: 4px;">
+                            <span class="status-pill comp-a">${escapeHtml(q.topic)}</span>
+                            <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                         </div>
-                        <div style="font-weight:700;">${i + 1}. ${escapeHtml(q.question_text)}</div>
+                        <div style="font-weight: 600;">${i + 1}. ${escapeHtml(q.question_text)}</div>
                     </div>
-                    <button type="button" class="btn btn-sm btn-danger-soft">Keluarkan</button>
+                    <button type="button" class="btn btn-sm btn-danger-outline">Keluarkan</button>
                 `;
                 row.querySelector('button').addEventListener('click', () => {
                     selectedQIds.delete(q.id);
@@ -2505,7 +2104,7 @@ Pulangkan JSON sahaja:
 
             const list = Array.from(map.values()).sort((a, b) => a.code.localeCompare(b.code));
             if (!list.length) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Belum ada soalan dimuat naik ke Bank Soalan.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 24px; color: var(--gh-muted);">Belum ada soalan dimuat naik ke Bank Soalan.</td></tr>';
                 return;
             }
             tbody.innerHTML = '';
@@ -2514,10 +2113,10 @@ Pulangkan JSON sahaja:
                 tr.innerHTML = `
                     <td><strong>${escapeHtml(r.code)}</strong></td>
                     <td>${escapeHtml(r.name)}</td>
-                    <td><span class="comp-badge comp-a">${r.mcq} MCQ</span></td>
-                    <td><span class="comp-badge comp-e">${r.subj} Subjektif</span></td>
+                    <td><span class="status-pill comp-a">${r.mcq} MCQ</span></td>
+                    <td><span class="status-pill comp-e">${r.subj} Subjektif</span></td>
                     <td><strong>${r.mcq + r.subj} Soalan</strong></td>
-                    <td><button type="button" class="btn btn-outline-blue btn-sm">Buka Bank →</button></td>
+                    <td><button type="button" class="btn btn-sm btn-outline">Buka Bank →</button></td>
                 `;
                 tr.querySelector('button').addEventListener('click', () => {
                     const found = catalogSubjects.find((s) => s.subject_code === r.code);
