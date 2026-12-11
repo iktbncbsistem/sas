@@ -583,7 +583,8 @@
                         <div class="panel-header">
                             <h2>🗄️ Fasa 3: Pilih Subjek &amp; Muat Naik Bank Soalan</h2>
                             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-purple" disabled>📄 Upload Word / PDF / Gambar (AI)</button>
+                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-purple" disabled>📄 Upload Soalan (AI)</button>
+                                <button type="button" id="btn-open-scheme-ai" class="btn btn-sm btn-accent" disabled>🔑 Padan Skema Jawapan (AI)</button>
                                 <button type="button" id="btn-open-manual-q" class="btn btn-sm btn-primary" disabled>+ Tambah Soalan Manual</button>
                             </div>
                         </div>
@@ -957,14 +958,15 @@
         </div>
     </div>
 
-    <!-- MODAL C: TAMBAH SOALAN MANUAL -->
+    <!-- MODAL C: TAMBAH / EDIT SOALAN & SKEMA JAWAPAN -->
     <div id="modal-manual-q" class="modal-backdrop hidden">
         <div class="modal-box">
             <div class="panel-header">
-                <h3>+ Simpan Soalan ke Bank Soalan</h3>
+                <h3 id="mq-modal-title">+ Simpan Soalan ke Bank Soalan</h3>
                 <button type="button" id="btn-close-manual-q" class="btn btn-sm btn-outline">Tutup</button>
             </div>
             <form id="form-manual-q" class="panel-body">
+                <input type="hidden" id="mq-edit-id">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div class="form-group">
                         <label>Tajuk / Modul Utama *</label>
@@ -1078,7 +1080,7 @@
                 </div>
                 <div class="form-group">
                     <label>Pilih Fail Soalan (.docx, .pdf, .png, .jpg)</label>
-                    <input type="file" id="up-file-input" accept=".docx,.pdf,image/*">
+                    <input type="file" id="up-file-input" accept=".doc,.docx,.pdf,image/*">
                 </div>
                 <div class="form-group">
                     <label>Atau Tampal Teks Soalan Mentah:</label>
@@ -1087,6 +1089,34 @@
                 <div id="up-ai-status" style="font-size: 12.5px; font-weight: 600; color: var(--gh-purple); margin-bottom: 10px;"></div>
                 <div style="display: flex; justify-content: flex-end;">
                     <button type="button" id="btn-process-upload-ai" class="btn btn-purple">🤖 Ekstrak &amp; Simpan Semua ke Bank Soalan</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL D2: MUAT NAIK & PADANKAN SKEMA JAWAPAN RASMI (AI) -->
+    <div id="modal-scheme-ai" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <div class="panel-header">
+                <h3>🔑 Muat Naik &amp; Padankan Skema Jawapan Rasmi (AI)</h3>
+                <button type="button" id="btn-close-scheme-ai" class="btn btn-sm btn-outline">Tutup</button>
+            </div>
+            <div class="panel-body">
+                <div style="background:#f0f8ff;border:1px solid #80ccff;border-radius:6px;padding:10px 12px;font-size:12.5px;margin-bottom:12px;color:var(--gh-text);">
+                    💡 <strong>Cara Berfungsi:</strong> Ejen AI akan membaca dokumen/teks <strong>Skema Jawapan</strong> anda dan mengemas kini <strong>Jawapan Betul (A/B/C/D)</strong> serta <strong>Skema Pemarkahan</strong> bagi <strong id="scheme-target-count">0</strong> soalan yang sedang dipaparkan di Bank Soalan sekarang (walaupun urutan pilihan A/B/C/D telah disusun semula mengikut taksonomi).
+                </div>
+                <div class="form-group">
+                    <label>Pilih Fail Skema Jawapan (.docx, .pdf, .png, .jpg)</label>
+                    <input type="file" id="sch-file-input" accept=".doc,.docx,.pdf,image/*">
+                </div>
+                <div class="form-group">
+                    <label>Atau Tampal Teks Skema Jawapan Rasmi:</label>
+                    <textarea id="sch-raw-text" rows="6" placeholder="Contoh:&#10;1. B (I, II dan IV)&#10;2. A (Bahasa Kebangsaan)&#10;...&#10;9. standard, kesat, lucah (3 markah)"></textarea>
+                </div>
+                <div id="sch-ai-status" style="font-size: 12.5px; font-weight: 600; color: var(--gh-accent); margin-bottom: 10px;"></div>
+                <div style="display: flex; justify-content: flex-end; gap: 8px;">
+                    <button type="button" id="btn-cancel-scheme-ai" class="btn btn-outline">Batal</button>
+                    <button type="button" id="btn-process-scheme-ai" class="btn btn-accent">🔑 Padankan &amp; Kemas Kini Skema Sekarang</button>
                 </div>
             </div>
         </div>
@@ -1926,6 +1956,7 @@
             activeSubject = subj;
             selectedQIds.clear();
             document.getElementById('btn-open-upload-ai').disabled = false;
+            document.getElementById('btn-open-scheme-ai').disabled = false;
             document.getElementById('btn-open-manual-q').disabled = false;
             document.getElementById('builder-active-subj').textContent = `${subj.subject_code} — ${subj.subject_name} (${subj.course_code} • ${subj.semester})`;
             document.getElementById('exp-paper-code').value = `${subj.subject_code.replace(/\s+/g, '')}/UT1/${new Date().getFullYear()}`;
@@ -2045,6 +2076,7 @@
                     </div>
                     ${canDelete ? `
                         <div style="display:flex;gap:5px;flex-shrink:0;">
+                            <button type="button" class="btn btn-sm btn-outline btn-edit-q" title="Edit Soalan & Skema Jawapan">✏️ Skema</button>
                             <button type="button" class="btn btn-sm btn-outline btn-toggle-share" title="${isShared ? 'Tukar kepada Persendirian' : 'Kongsi kepada pengajar subjek ini'}">${isShared ? '🔒' : '🌐'}</button>
                             <button type="button" class="btn btn-sm btn-danger-outline btn-del-q">Padam</button>
                         </div>
@@ -2059,6 +2091,7 @@
                 });
 
                 if (canDelete) {
+                    div.querySelector('.btn-edit-q').addEventListener('click', () => openEditQuestionModal(q));
                     div.querySelector('.btn-toggle-share').addEventListener('click', async () => {
                         const nextVal = !isShared;
                         const { error } = await supabaseClient.from('question_bank').update({ is_shared: nextVal }).eq('id', q.id);
@@ -2127,16 +2160,48 @@
 
         document.getElementById('btn-open-manual-q').addEventListener('click', () => {
             document.getElementById('form-manual-q').reset();
+            document.getElementById('mq-edit-id').value = '';
+            document.getElementById('mq-modal-title').textContent = '+ Simpan Soalan ke Bank Soalan';
             document.getElementById('mq-mcq-fields').classList.remove('hidden');
             document.getElementById('mq-rubric-field').classList.add('hidden');
             document.getElementById('modal-manual-q').classList.remove('hidden');
         });
+
+        function openEditQuestionModal(q) {
+            document.getElementById('form-manual-q').reset();
+            document.getElementById('mq-edit-id').value = q.id;
+            document.getElementById('mq-modal-title').textContent = '✏️ Kemas Kini Soalan & Skema Jawapan';
+            document.getElementById('mq-topic').value = q.topic || '';
+            document.getElementById('mq-subtopic').value = q.subtopic || '';
+            document.getElementById('mq-category').value = q.assessment_category || 'UJIAN TEORI';
+            document.getElementById('mq-type').value = q.question_type || 'MCQ';
+            document.getElementById('mq-marks').value = q.marks || 1;
+            document.getElementById('mq-shared').value = q.is_shared === false ? 'false' : 'true';
+            document.getElementById('mq-text').value = q.question_text || '';
+
+            const isMcq = (q.question_type || 'MCQ') === 'MCQ';
+            document.getElementById('mq-mcq-fields').classList.toggle('hidden', !isMcq);
+            document.getElementById('mq-rubric-field').classList.toggle('hidden', isMcq);
+
+            if (isMcq) {
+                document.getElementById('mq-opt-a').value = q.option_a || '';
+                document.getElementById('mq-opt-b').value = q.option_b || '';
+                document.getElementById('mq-opt-c').value = q.option_c || '';
+                document.getElementById('mq-opt-d').value = q.option_d || '';
+                document.getElementById('mq-correct').value = String(q.correct_answer || 'A').toUpperCase();
+            } else {
+                document.getElementById('mq-rubric').value = q.rubric || '';
+            }
+            document.getElementById('modal-manual-q').classList.remove('hidden');
+        }
+
         document.getElementById('btn-close-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
         document.getElementById('btn-cancel-manual-q').addEventListener('click', () => document.getElementById('modal-manual-q').classList.add('hidden'));
 
         document.getElementById('form-manual-q').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!activeSubject) return;
+            const editId = document.getElementById('mq-edit-id').value;
             const qType = document.getElementById('mq-type').value;
             let row = {
                 subject_code: activeSubject.subject_code,
@@ -2153,9 +2218,24 @@
                 correct_answer: qType === 'MCQ' ? document.getElementById('mq-correct').value : 'A',
                 marks: parseFloat(document.getElementById('mq-marks').value) || 1,
                 rubric: qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
-                is_shared: document.getElementById('mq-shared').value === 'true',
-                created_by: currentUserId
+                is_shared: document.getElementById('mq-shared').value === 'true'
             };
+
+            if (editId) {
+                let upd = await supabaseClient.from('question_bank').update(row).eq('id', editId);
+                if (upd.error && String(upd.error.message || '').includes('is_shared')) {
+                    const copyRow = { ...row };
+                    delete copyRow.is_shared;
+                    upd = await supabaseClient.from('question_bank').update(copyRow).eq('id', editId);
+                }
+                if (upd.error) { showToast(upd.error.message, false); return; }
+                document.getElementById('modal-manual-q').classList.add('hidden');
+                showToast('✓ Skema jawapan & butiran soalan berjaya dikemas kini!');
+                await loadQuestionsForActiveSubject();
+                return;
+            }
+
+            row.created_by = currentUserId;
             if (qType === 'MCQ') row = sortMcqTaxonomy(row);
 
             const { error } = await safeInsertQuestionBank(row);
@@ -2163,6 +2243,106 @@
             document.getElementById('modal-manual-q').classList.add('hidden');
             showToast('Soalan berjaya disimpan ke dalam Bank Soalan!');
             await loadQuestionsForActiveSubject();
+        });
+
+        // Padankan Fail Skema Jawapan Rasmi (AI) kepada Soalan Terpapar
+        document.getElementById('btn-open-scheme-ai').addEventListener('click', () => {
+            if (!filteredQuestions.length) {
+                window.alert('Tiada soalan terpapar dalam senarai untuk dipadankan dengan skema jawapan.');
+                return;
+            }
+            document.getElementById('scheme-target-count').textContent = filteredQuestions.length;
+            document.getElementById('sch-ai-status').textContent = '';
+            document.getElementById('modal-scheme-ai').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-scheme-ai').addEventListener('click', () => document.getElementById('modal-scheme-ai').classList.add('hidden'));
+        document.getElementById('btn-cancel-scheme-ai').addEventListener('click', () => document.getElementById('modal-scheme-ai').classList.add('hidden'));
+
+        document.getElementById('btn-process-scheme-ai').addEventListener('click', async () => {
+            if (!activeSubject || !filteredQuestions.length) return;
+            const apiKey = await getGeminiApiKey();
+            if (!apiKey) { window.alert('Sila simpan Kunci Gemini AI di Dashboard terlebih dahulu.'); return; }
+
+            const file = document.getElementById('sch-file-input').files[0];
+            let rawText = document.getElementById('sch-raw-text').value.trim();
+            const statusEl = document.getElementById('sch-ai-status');
+            const btn = document.getElementById('btn-process-scheme-ai');
+
+            if (!file && !rawText) { window.alert('Sila pilih fail Skema Jawapan atau tampal teks skema.'); return; }
+            btn.disabled = true;
+            statusEl.textContent = '⏳ Ejen AI sedang membaca Skema Jawapan & memadankan jawapan tepat ke setiap soalan...';
+
+            try {
+                const parts = [];
+                if (file) {
+                    const ext = file.name.split('.').pop().toLowerCase();
+                    if (ext === 'docx') {
+                        const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+                        rawText = (res.value || '') + '\n' + rawText;
+                    } else {
+                        const b64 = await new Promise((resolve) => {
+                            const r = new FileReader();
+                            r.onload = () => resolve(r.result.split(',')[1]);
+                            r.readAsDataURL(file);
+                        });
+                        parts.push({ inlineData: { mimeType: file.type || 'application/pdf', data: b64 } });
+                    }
+                }
+
+                const targetList = filteredQuestions.map((q, idx) => ({
+                    no: idx + 1,
+                    id: q.id,
+                    type: q.question_type,
+                    question_text: q.question_text,
+                    options: q.question_type === 'MCQ'
+                        ? { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d }
+                        : null
+                }));
+
+                parts.push({
+                    text: `Padankan dokumen/teks SKEMA JAWAPAN RASMI ini kepada senarai soalan Bank Soalan di bawah.
+PENTING UNTUK MCQ: Urutan pilihan A/B/C/D di dalam Bank Soalan mungkin berbeza daripada kertas asal kerana telah disusun mengikut taksonomi. Sila lihat TEKS pilihan jawapan (options.A, options.B, options.C, options.D) dalam Bank Soalan dan pilih huruf (A/B/C/D) yang teksnya sepadan dengan jawapan betul dalam skema!
+PENTING UNTUK STRUKTUR_TEKS: Masukkan jawapan tepat dan agihan markah daripada skema rasmi ke dalam medan "rubric".
+
+SENARAI SOALAN BANK SOALAN:
+${JSON.stringify(targetList)}
+
+Pulangkan JSON Array sahaja bagi soalan yang ditemui jawapannya:
+[{"id":"uuid-soalan","correct_answer":"A"|"B"|"C"|"D","rubric":"jawapan rasmi / skema markah"}]
+${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
+                });
+
+                const res = await callGeminiJson(apiKey, parts);
+                const updates = Array.isArray(res) ? res : (res.updates || res.answers || []);
+                if (!updates.length) throw new Error('Tiada padanan skema ditemui daripada dokumen tersebut.');
+
+                let updatedCount = 0;
+                for (const u of updates) {
+                    const orig = filteredQuestions.find((x) => x.id === u.id);
+                    if (!orig) continue;
+                    const patch = {};
+                    if (orig.question_type === 'MCQ' && ['A', 'B', 'C', 'D'].includes(String(u.correct_answer || '').toUpperCase())) {
+                        patch.correct_answer = String(u.correct_answer).toUpperCase();
+                    }
+                    if (orig.question_type !== 'MCQ' && u.rubric) {
+                        patch.rubric = String(u.rubric).trim();
+                    }
+                    if (Object.keys(patch).length) {
+                        const { error } = await supabaseClient.from('question_bank').update(patch).eq('id', orig.id);
+                        if (!error) updatedCount++;
+                    }
+                }
+
+                document.getElementById('modal-scheme-ai').classList.add('hidden');
+                document.getElementById('sch-file-input').value = '';
+                document.getElementById('sch-raw-text').value = '';
+                showToast(`✓ Skema jawapan rasmi berjaya dipadankan kepada ${updatedCount} soalan!`);
+                await loadQuestionsForActiveSubject();
+            } catch (err) {
+                statusEl.textContent = '❌ Ralat: ' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
         });
 
         // Upload Fail Soalan Pukal dengan AI
