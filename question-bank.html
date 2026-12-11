@@ -239,6 +239,30 @@
         }
         .q-card.selected { border-color: var(--gh-accent); background: #f0f8ff; }
 
+        /* DRAG & DROP PILIHAN JAWAPAN MCQ */
+        .mcq-drag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        @media (max-width: 560px) { .mcq-drag-grid { grid-template-columns: 1fr; } }
+        .mcq-drag-card {
+            display: flex; align-items: center; gap: 7px; padding: 4px 6px;
+            border: 1.5px solid var(--gh-border); border-radius: 6px; background: #fff;
+            transition: border-color 0.15s, background 0.15s, opacity 0.15s;
+        }
+        .mcq-drag-card.is-correct-opt { border-color: var(--gh-green); background: #f0fdf4; }
+        .mcq-drag-card.dragging { opacity: 0.4; }
+        .mcq-drag-card.drag-over { border-color: var(--gh-accent); border-style: dashed; background: #ddf4ff; }
+        .mcq-drag-badge {
+            display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px;
+            border-radius: 4px; background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            font-weight: 700; font-size: 12px; color: var(--gh-text);
+            cursor: grab; user-select: none; flex-shrink: 0;
+        }
+        .mcq-drag-badge:active { cursor: grabbing; }
+        .mcq-drag-card.is-correct-opt .mcq-drag-badge {
+            background: var(--gh-green); color: #fff; border-color: var(--gh-green);
+        }
+        .mcq-drag-card input[type="text"] { border: 1px solid transparent; background: transparent; padding: 5px 6px; }
+        .mcq-drag-card input[type="text"]:focus { background: #fff; border-color: var(--gh-accent); }
+
         /* FLOATING BAR BAWAH */
         .floating-bar {
             position: sticky; bottom: 14px; z-index: 25;
@@ -710,6 +734,10 @@
                                     <label>Arahan Bentuk &amp; Komposisi Kertas Kepada Ejen AI:</label>
                                     <textarea id="ai-blueprint-prompt" rows="4" placeholder="Contoh: Bina set Ujian Teori 1 mengandungi 10 soalan Objektif (MCQ) merangkumi Tajuk 1 & Tajuk 2, serta 2 soalan Struktur (5 markah setiap satu). Pilih daripada Bank Soalan sedia ada dan lengkapkan jika masih kurang."></textarea>
                                 </div>
+                                <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;margin-bottom:10px;cursor:pointer;">
+                                    <input type="checkbox" id="ai-use-taxonomy" checked style="width:auto;cursor:pointer;">
+                                    <span>Susun pilihan A/B/C/D soalan baharu ikut Taksonomi Tangga ILKBS</span>
+                                </label>
                                 <button type="button" id="btn-run-ai-agent" class="btn btn-purple" style="width: 100%;">
                                     ✨ Susun &amp; Lengkapkan Set Soalan Dengan Ejen AI
                                 </button>
@@ -804,6 +832,10 @@
                                         <input type="number" id="exp-pass-mark" value="50" min="1" max="100" required>
                                     </div>
                                 </div>
+                                <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500;margin:2px 0 10px;cursor:pointer;background:var(--gh-bg-subtle);padding:7px 10px;border-radius:6px;border:1px solid var(--gh-border);">
+                                    <input type="checkbox" id="exp-use-taxonomy" style="width:auto;cursor:pointer;">
+                                    <span>📐 Susun semula pilihan A/B/C/D ikut Taksonomi Tangga semasa jana set kertas <em style="color:var(--gh-muted);">(Nyahaktifkan untuk soalan standard JPK)</em></span>
+                                </label>
                                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
                                     <button type="button" id="btn-preview-a4-paper" class="btn btn-outline" style="flex:1;">
                                         🖨️ Pratonton / Cetak Kertas A4
@@ -1014,19 +1046,34 @@
                     <textarea id="mq-text" rows="3" required placeholder="Taip teks soalan di sini..."></textarea>
                 </div>
                 <div id="mq-mcq-fields">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                        <label style="font-size: 12.5px; font-weight: 600; margin: 0;">Pilihan Jawapan MCQ</label>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
+                        <div>
+                            <label style="font-size: 12.5px; font-weight: 600; margin: 0;">Pilihan Jawapan MCQ</label>
+                            <span style="font-size: 11px; color: var(--gh-muted); margin-left: 6px;">(Seret lencana ⠿ A/B/C/D untuk tukar posisi)</span>
+                        </div>
                         <button type="button" id="btn-mq-taxonomy" class="btn btn-sm btn-outline">📐 Susun Tangga / Angka</button>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-                        <input type="text" id="mq-opt-a" placeholder="Pilihan A">
-                        <input type="text" id="mq-opt-b" placeholder="Pilihan B">
-                        <input type="text" id="mq-opt-c" placeholder="Pilihan C">
-                        <input type="text" id="mq-opt-d" placeholder="Pilihan D">
+                    <div id="mq-drag-grid" class="mcq-drag-grid">
+                        <div class="mcq-drag-card is-correct-opt" data-opt-letter="A" draggable="true">
+                            <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ A</span>
+                            <input type="text" id="mq-opt-a" placeholder="Teks Pilihan A">
+                        </div>
+                        <div class="mcq-drag-card" data-opt-letter="B" draggable="true">
+                            <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ B</span>
+                            <input type="text" id="mq-opt-b" placeholder="Teks Pilihan B">
+                        </div>
+                        <div class="mcq-drag-card" data-opt-letter="C" draggable="true">
+                            <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ C</span>
+                            <input type="text" id="mq-opt-c" placeholder="Teks Pilihan C">
+                        </div>
+                        <div class="mcq-drag-card" data-opt-letter="D" draggable="true">
+                            <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ D</span>
+                            <input type="text" id="mq-opt-d" placeholder="Teks Pilihan D">
+                        </div>
                     </div>
                     <div class="form-group">
-                        <label>Jawapan Betul</label>
-                        <select id="mq-correct" style="max-width: 140px; font-weight: 700; background: #dafbe1;">
+                        <label>Jawapan Betul (Auto-ikut apabila kotak diseret)</label>
+                        <select id="mq-correct" style="max-width: 160px; font-weight: 700; background: #dafbe1;">
                             <option value="A">A</option><option value="B">B</option>
                             <option value="C">C</option><option value="D">D</option>
                         </select>
@@ -1071,16 +1118,25 @@
                         </select>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>Tahap Perkongsian Soalan Yang Diekstrak</label>
-                    <select id="up-shared">
-                        <option value="true" selected>🌐 Kongsi — Boleh diguna pakai semua pengajar subjek ini</option>
-                        <option value="false">🔒 Persendirian — Hanya saya (dan Admin) boleh melihat soalan ini</option>
-                    </select>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label>Tahap Perkongsian Soalan</label>
+                        <select id="up-shared">
+                            <option value="true" selected>🌐 Kongsi — Semua pengajar subjek ini</option>
+                            <option value="false">🔒 Persendirian — Hanya saya &amp; Admin</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Susunan Pilihan Jawapan MCQ (A/B/C/D)</label>
+                        <select id="up-taxonomy-mode">
+                            <option value="TAXONOMY">📐 Ikut Taksonomi Tangga / Angka</option>
+                            <option value="ORIGINAL">📌 Kekalkan Susunan Asal Dokumen (Standard JPK)</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="form-group">
-                    <label>Pilih Fail Soalan (.docx, .pdf, .png, .jpg)</label>
-                    <input type="file" id="up-file-input" accept=".doc,.docx,.pdf,image/*">
+                    <label>Pilih Fail Soalan (.docx, .pdf, atau berbilang gambar .png / .jpg)</label>
+                    <input type="file" id="up-file-input" accept=".doc,.docx,.pdf,image/*" multiple>
                 </div>
                 <div class="form-group">
                     <label>Atau Tampal Teks Soalan Mentah:</label>
@@ -1107,7 +1163,7 @@
                 </div>
                 <div class="form-group">
                     <label>Pilih Fail Skema Jawapan (.docx, .pdf, .png, .jpg)</label>
-                    <input type="file" id="sch-file-input" accept=".doc,.docx,.pdf,image/*">
+                    <input type="file" id="sch-file-input" accept=".doc,.docx,.pdf,image/*" multiple>
                 </div>
                 <div class="form-group">
                     <label>Atau Tampal Teks Skema Jawapan Rasmi:</label>
@@ -1960,6 +2016,13 @@
             document.getElementById('btn-open-manual-q').disabled = false;
             document.getElementById('builder-active-subj').textContent = `${subj.subject_code} — ${subj.subject_name} (${subj.course_code} • ${subj.semester})`;
             document.getElementById('exp-paper-code').value = `${subj.subject_code.replace(/\s+/g, '')}/UT1/${new Date().getFullYear()}`;
+            const isStdJpkSubject = getActiveSubjectComponentKey() === 'D';
+            const upTaxSel = document.getElementById('up-taxonomy-mode');
+            if (upTaxSel) upTaxSel.value = isStdJpkSubject ? 'ORIGINAL' : 'TAXONOMY';
+            const aiTaxCb = document.getElementById('ai-use-taxonomy');
+            if (aiTaxCb) aiTaxCb.checked = !isStdJpkSubject;
+            const expTaxCb = document.getElementById('exp-use-taxonomy');
+            if (expTaxCb) expTaxCb.checked = false;
             autoMatchPaperTemplate();
             await loadQuestionsForActiveSubject();
         }
@@ -2142,6 +2205,91 @@
             document.getElementById('mq-rubric-field').classList.toggle('hidden', isMcq);
             document.getElementById('mq-marks').value = isMcq ? 1 : 5;
         });
+        function refreshMcqCorrectHighlight() {
+            const ans = String(document.getElementById('mq-correct')?.value || 'A').toUpperCase();
+            document.querySelectorAll('#mq-drag-grid .mcq-drag-card').forEach((card) => {
+                card.classList.toggle('is-correct-opt', card.dataset.optLetter === ans);
+            });
+        }
+
+        document.getElementById('mq-correct')?.addEventListener('change', refreshMcqCorrectHighlight);
+
+        // Enjin Seret & Lepas (Drag & Drop) Kotak Pilihan MCQ (A / B / C / D)
+        (function initMcqDragAndDrop() {
+            let draggedLetter = null;
+            const cards = document.querySelectorAll('#mq-drag-grid .mcq-drag-card');
+            cards.forEach((card) => {
+                const inp = card.querySelector('input[type="text"]');
+                const badge = card.querySelector('.mcq-drag-badge');
+
+                // Benarkan highlight/edit teks di dalam input tanpa gangguan drag
+                if (inp) {
+                    inp.addEventListener('mousedown', () => { card.draggable = false; });
+                    inp.addEventListener('blur', () => { card.draggable = true; });
+                }
+                if (badge) {
+                    badge.addEventListener('mousedown', () => { card.draggable = true; });
+                    badge.addEventListener('click', () => {
+                        document.getElementById('mq-correct').value = card.dataset.optLetter;
+                        refreshMcqCorrectHighlight();
+                    });
+                }
+                card.addEventListener('mouseleave', () => {
+                    if (document.activeElement !== inp) card.draggable = true;
+                });
+
+                card.addEventListener('dragstart', (e) => {
+                    draggedLetter = card.dataset.optLetter;
+                    card.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', draggedLetter);
+                });
+
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                    cards.forEach((c) => c.classList.remove('drag-over'));
+                    draggedLetter = null;
+                });
+
+                card.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (draggedLetter && draggedLetter !== card.dataset.optLetter) {
+                        card.classList.add('drag-over');
+                    }
+                });
+
+                card.addEventListener('dragleave', () => {
+                    card.classList.remove('drag-over');
+                });
+
+                card.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    card.classList.remove('drag-over');
+                    const src = draggedLetter || e.dataTransfer.getData('text/plain');
+                    const dst = card.dataset.optLetter;
+                    if (!src || !dst || src === dst) return;
+
+                    const srcInp = document.getElementById('mq-opt-' + src.toLowerCase());
+                    const dstInp = document.getElementById('mq-opt-' + dst.toLowerCase());
+                    if (!srcInp || !dstInp) return;
+
+                    // Tukar teks pilihan antara kotak asal dan kotak sasaran
+                    const tmpVal = srcInp.value;
+                    srcInp.value = dstInp.value;
+                    dstInp.value = tmpVal;
+
+                    // Pastikan Jawapan Betul turut mengikut kotak yang diseret!
+                    const corrSel = document.getElementById('mq-correct');
+                    const curAns = String(corrSel.value || 'A').toUpperCase();
+                    if (curAns === src) corrSel.value = dst;
+                    else if (curAns === dst) corrSel.value = src;
+
+                    refreshMcqCorrectHighlight();
+                });
+            });
+        })();
+
         document.getElementById('btn-mq-taxonomy').addEventListener('click', () => {
             const t = sortMcqTaxonomy({
                 question_type: 'MCQ',
@@ -2156,6 +2304,7 @@
             document.getElementById('mq-opt-c').value = t.option_c;
             document.getElementById('mq-opt-d').value = t.option_d;
             document.getElementById('mq-correct').value = t.correct_answer;
+            refreshMcqCorrectHighlight();
         });
 
         document.getElementById('btn-open-manual-q').addEventListener('click', () => {
@@ -2164,6 +2313,7 @@
             document.getElementById('mq-modal-title').textContent = '+ Simpan Soalan ke Bank Soalan';
             document.getElementById('mq-mcq-fields').classList.remove('hidden');
             document.getElementById('mq-rubric-field').classList.add('hidden');
+            refreshMcqCorrectHighlight();
             document.getElementById('modal-manual-q').classList.remove('hidden');
         });
 
@@ -2189,6 +2339,7 @@
                 document.getElementById('mq-opt-c').value = q.option_c || '';
                 document.getElementById('mq-opt-d').value = q.option_d || '';
                 document.getElementById('mq-correct').value = String(q.correct_answer || 'A').toUpperCase();
+                refreshMcqCorrectHighlight();
             } else {
                 document.getElementById('mq-rubric').value = q.rubric || '';
             }
@@ -2236,7 +2387,6 @@
             }
 
             row.created_by = currentUserId;
-            if (qType === 'MCQ') row = sortMcqTaxonomy(row);
 
             const { error } = await safeInsertQuestionBank(row);
             if (error) { showToast(error.message, false); return; }
@@ -2263,18 +2413,18 @@
             const apiKey = await getGeminiApiKey();
             if (!apiKey) { window.alert('Sila simpan Kunci Gemini AI di Dashboard terlebih dahulu.'); return; }
 
-            const file = document.getElementById('sch-file-input').files[0];
+            const files = Array.from(document.getElementById('sch-file-input').files || []);
             let rawText = document.getElementById('sch-raw-text').value.trim();
             const statusEl = document.getElementById('sch-ai-status');
             const btn = document.getElementById('btn-process-scheme-ai');
 
-            if (!file && !rawText) { window.alert('Sila pilih fail Skema Jawapan atau tampal teks skema.'); return; }
+            if (!files.length && !rawText) { window.alert('Sila pilih fail Skema Jawapan atau tampal teks skema.'); return; }
             btn.disabled = true;
-            statusEl.textContent = '⏳ Ejen AI sedang membaca Skema Jawapan & memadankan jawapan tepat ke setiap soalan...';
+            statusEl.textContent = `⏳ Ejen AI sedang membaca ${files.length > 1 ? files.length + ' fail ' : ''}Skema Jawapan & memadankan jawapan tepat...`;
 
             try {
                 const parts = [];
-                if (file) {
+                for (const file of files) {
                     const ext = file.name.split('.').pop().toLowerCase();
                     if (ext === 'docx') {
                         const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
@@ -2345,9 +2495,13 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
             }
         });
 
-        // Upload Fail Soalan Pukal dengan AI
+        // Upload Fail Soalan Pukal dengan AI (Menyokong berbilang gambar & pilihan Taksonomi vs Susunan Asal)
         document.getElementById('btn-open-upload-ai').addEventListener('click', () => {
             document.getElementById('up-ai-status').textContent = '';
+            const upTaxSel = document.getElementById('up-taxonomy-mode');
+            if (upTaxSel) {
+                upTaxSel.value = getActiveSubjectComponentKey() === 'D' ? 'ORIGINAL' : 'TAXONOMY';
+            }
             document.getElementById('modal-upload-ai').classList.remove('hidden');
         });
         document.getElementById('btn-close-upload-ai').addEventListener('click', () => document.getElementById('modal-upload-ai').classList.add('hidden'));
@@ -2357,21 +2511,24 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
             const apiKey = await getGeminiApiKey();
             if (!apiKey) { window.alert('Sila minta Admin simpan Kunci Gemini AI di Dashboard terlebih dahulu.'); return; }
 
-            const file = document.getElementById('up-file-input').files[0];
+            const files = Array.from(document.getElementById('up-file-input').files || []);
             let rawText = document.getElementById('up-raw-text').value.trim();
             const defaultTopic = document.getElementById('up-topic').value.trim().toUpperCase() || 'TAJUK 1';
             const defaultSubtopic = document.getElementById('up-subtopic').value.trim();
             const category = document.getElementById('up-category').value;
+            const useTaxonomy = document.getElementById('up-taxonomy-mode')?.value === 'TAXONOMY';
             const statusEl = document.getElementById('up-ai-status');
             const btn = document.getElementById('btn-process-upload-ai');
 
-            if (!file && !rawText) { window.alert('Sila pilih fail atau tampal teks soalan.'); return; }
+            if (!files.length && !rawText) { window.alert('Sila pilih fail atau tampal teks soalan.'); return; }
             btn.disabled = true;
-            statusEl.textContent = '⏳ Ejen AI sedang mengekstrak soalan & menyusun taksonomi pilihan jawapan...';
+            statusEl.textContent = useTaxonomy
+                ? `⏳ Ejen AI sedang mengekstrak soalan (${files.length || 1} sumber) & menyusun taksonomi pilihan jawapan...`
+                : `⏳ Ejen AI sedang mengekstrak soalan (${files.length || 1} sumber) & mengekalkan susunan asal dokumen...`;
 
             try {
                 const parts = [];
-                if (file) {
+                for (const file of files) {
                     const ext = file.name.split('.').pop().toLowerCase();
                     if (ext === 'docx') {
                         const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
@@ -2386,8 +2543,13 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
                     }
                 }
 
+                const orderInstruction = useTaxonomy
+                    ? 'Susun pilihan jawapan MCQ mengikut taksonomi (angka kecil ke besar, atau teks pendek ke panjang).'
+                    : 'PENTING: KEKALKAN 100% susunan asal pilihan A, B, C, dan D tepat seperti urutan dalam dokumen asal (JANGAN ubah atau susun semula urutan pilihan jawapan).';
+
                 parts.push({
-                    text: `Ekstrak semua soalan daripada dokumen ini untuk Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
+                    text: `Ekstrak semua soalan daripada dokumen/gambar ini mengikut urutan nombor soalan untuk Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
+${orderInstruction}
 Pulangkan JSON Array sahaja:
 [{"topic":"${defaultTopic}","subtopic":"${defaultSubtopic}","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"..."}]
 ${rawText ? '\nTEKS:\n' + rawText : ''}`
@@ -2414,7 +2576,7 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                         is_shared: document.getElementById('up-shared').value === 'true',
                         created_by: currentUserId
                     };
-                    if (row.question_type === 'MCQ') row = sortMcqTaxonomy(row);
+                    if (useTaxonomy && row.question_type === 'MCQ') row = sortMcqTaxonomy(row);
                     return row;
                 }).filter((r) => r.question_text);
 
@@ -2511,8 +2673,10 @@ Pulangkan JSON sahaja:
                 });
 
                 const newQs = Array.isArray(res.new_questions) ? res.new_questions : [];
+                const useAiTax = document.getElementById('ai-use-taxonomy')?.checked ?? true;
                 if (newQs.length) {
-                    const rows = newQs.map((nq) => sortMcqTaxonomy({
+                    const rows = newQs.map((nq) => {
+                        const obj = {
                         subject_code: activeSubject.subject_code,
                         subject_name: activeSubject.subject_name,
                         topic: String(nq.topic || 'JANAAN AI').toUpperCase(),
@@ -2527,7 +2691,9 @@ Pulangkan JSON sahaja:
                         rubric: nq.rubric || '',
                         is_shared: true,
                         created_by: currentUserId
-                    })).filter((r) => r.question_text);
+                        };
+                        return (useAiTax && obj.question_type === 'MCQ') ? sortMcqTaxonomy(obj) : obj;
+                    }).filter((r) => r.question_text);
 
                     if (rows.length) {
                         const { data: inserted } = await safeInsertQuestionBank(rows);
@@ -2571,7 +2737,8 @@ Pulangkan JSON sahaja:
                         question_text: `BAHAGIAN A: SOALAN OBJEKTIF (${mcqs.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan. Pilih satu jawapan yang paling tepat.`,
                         marks: 0
                     });
-                    mcqs.forEach((q) => finalItems.push({ ...sortMcqTaxonomy({ ...q }), section_label: 'A' }));
+                    const applyTaxOnExport = Boolean(document.getElementById('exp-use-taxonomy')?.checked);
+                    mcqs.forEach((q) => finalItems.push({ ...(applyTaxOnExport ? sortMcqTaxonomy({ ...q }) : { ...q }), section_label: 'A' }));
                 }
                 if (others.length) {
                     finalItems.push({
