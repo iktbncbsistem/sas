@@ -238,6 +238,17 @@
             margin-bottom: 10px; background: #fff; display: flex; gap: 12px; align-items: flex-start;
         }
         .q-card.selected { border-color: var(--gh-accent); background: #f0f8ff; }
+        .q-card.q-dragging { opacity: 0.45; }
+        .q-card.q-drag-over { border: 2px dashed var(--gh-accent); background: #ddf4ff; }
+        .q-drag-handle {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 24px; height: 28px; border-radius: 4px; margin-top: 1px;
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            color: var(--gh-muted); font-size: 13px; font-weight: 700;
+            cursor: grab; user-select: none; flex-shrink: 0;
+        }
+        .q-drag-handle:hover { background: #eaeef2; color: var(--gh-text); }
+        .q-drag-handle:active { cursor: grabbing; }
 
         /* DRAG & DROP PILIHAN JAWAPAN MCQ */
         .mcq-drag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
@@ -2028,6 +2039,35 @@
             await loadQuestionsForActiveSubject();
         }
 
+        function getCustomOrderKey(subjectCode) {
+            return 'sas_qbank_order_' + String(subjectCode || '').trim().toUpperCase();
+        }
+
+        function saveCustomQuestionOrder() {
+            if (!activeSubject) return;
+            try {
+                const ids = bankQuestions.map((q) => q.id);
+                localStorage.setItem(getCustomOrderKey(activeSubject.subject_code), JSON.stringify(ids));
+            } catch (_) {}
+        }
+
+        function applyCustomQuestionOrder(list, subjectCode) {
+            try {
+                const raw = localStorage.getItem(getCustomOrderKey(subjectCode));
+                if (!raw) return list;
+                const orderIds = JSON.parse(raw);
+                if (!Array.isArray(orderIds) || !orderIds.length) return list;
+                const rank = new Map(orderIds.map((id, i) => [id, i]));
+                return [...list].sort((a, b) => {
+                    const ra = rank.has(a.id) ? rank.get(a.id) : 999999;
+                    const rb = rank.has(b.id) ? rank.get(b.id) : 999999;
+                    return ra - rb;
+                });
+            } catch (_) {
+                return list;
+            }
+        }
+
         async function loadQuestionsForActiveSubject() {
             if (!activeSubject) return;
             const { data, error } = await supabaseClient
@@ -2035,10 +2075,11 @@
                 .select('*')
                 .eq('subject_code', activeSubject.subject_code)
                 .order('topic', { ascending: true })
-                .order('created_at', { ascending: false });
+                .order('created_at', { ascending: true });
 
             if (error) { showToast(error.message, false); return; }
-            bankQuestions = (data || []).filter((q) => userRole === 'admin' || q.created_by === currentUserId || q.is_shared !== false);
+            const visible = (data || []).filter((q) => userRole === 'admin' || q.created_by === currentUserId || q.is_shared !== false);
+            bankQuestions = applyCustomQuestionOrder(visible, activeSubject.subject_code);
             document.getElementById('nav-count-qbank').textContent = bankQuestions.length;
 
             const topics = [...new Set(bankQuestions.map((q) => q.topic).filter(Boolean))].sort();
@@ -2106,11 +2147,15 @@
                 return;
             }
 
+            let draggedQId = null;
+
             filteredQuestions.forEach((q, idx) => {
                 const checked = selectedQIds.has(q.id);
                 const canDelete = userRole === 'admin' || q.created_by === currentUserId;
                 const div = document.createElement('div');
                 div.className = `q-card ${checked ? 'selected' : ''}`;
+                div.dataset.qid = q.id;
+                div.draggable = true;
 
                 const mcqHtml = q.question_type === 'MCQ'
                     ? `<div style="margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 12.5px; color: var(--gh-muted);">
@@ -2127,7 +2172,8 @@
                     : `<span class="status-pill" style="background:#f6f8fa;color:#656d76;border:1px solid #d0d7de;" title="Hanya kelihatan kepada pemilik soalan & Admin">🔒 Persendirian</span>`;
 
                 div.innerHTML = `
-                    <input type="checkbox" class="q-cb" style="margin-top: 4px; transform: scale(1.2); cursor: pointer;" ${checked ? 'checked' : ''}>
+                    <span class="q-drag-handle" title="Seret untuk susun kedudukan soalan">⠿</span>
+                    <input type="checkbox" class="q-cb" style="margin-top: 5px; transform: scale(1.2); cursor: pointer;" ${checked ? 'checked' : ''}>
                     <div style="flex: 1;">
                         <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                             <span class="status-pill comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
@@ -2173,6 +2219,45 @@
                         await loadQuestionsForActiveSubject();
                     });
                 }
+                div.addEventListener('dragstart', (e) => {
+                    draggedQId = q.id;
+                    div.classList.add('q-dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', q.id);
+                });
+                div.addEventListener('dragend', () => {
+                    div.classList.remove('q-dragging');
+                    box.querySelectorAll('.q-card').forEach((c) => c.classList.remove('q-drag-over'));
+                    draggedQId = null;
+                });
+                div.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    if (draggedQId && draggedQId !== q.id) {
+                        div.classList.add('q-drag-over');
+                    }
+                });
+                div.addEventListener('dragleave', () => {
+                    div.classList.remove('q-drag-over');
+                });
+                div.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    div.classList.remove('q-drag-over');
+                    const srcId = draggedQId || e.dataTransfer.getData('text/plain');
+                    const dstId = q.id;
+                    if (!srcId || !dstId || srcId === dstId) return;
+
+                    const fromIdx = bankQuestions.findIndex((x) => x.id === srcId);
+                    const toIdx = bankQuestions.findIndex((x) => x.id === dstId);
+                    if (fromIdx === -1 || toIdx === -1) return;
+
+                    const [moved] = bankQuestions.splice(fromIdx, 1);
+                    bankQuestions.splice(toIdx, 0, moved);
+                    saveCustomQuestionOrder();
+                    applyQuestionFilters();
+                    showToast('✓ Kedudukan soalan telah disusun semula.');
+                });
+
                 box.appendChild(div);
             });
         }
