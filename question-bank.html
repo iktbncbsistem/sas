@@ -582,6 +582,10 @@
                             </div>
                         </div>
                         <div class="panel-body">
+                            <div id="qb-lock-notice" class="gh-alert hidden" style="background:#fff8c5;color:#9a6700;border:1px solid rgba(154,103,0,0.3);margin-bottom:12px;">
+                                <span>🔒 Paparan Bank Soalan dikunci mengikut subjek dalam <strong>Fasa 2: Profil Pengajar</strong>. Anda belum memilih sebarang subjek lagi.</span>
+                                <button type="button" class="btn btn-sm btn-outline" data-view="view-profile">Pilih Subjek di Fasa 2 →</button>
+                            </div>
                             <div style="display: grid; grid-template-columns: 180px 150px 1fr; gap: 12px; align-items: end;">
                                 <div>
                                     <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">1. Program</label>
@@ -644,6 +648,15 @@
                                         <option value="STRUKTUR_TEKS">Struktur / Isian</option>
                                         <option value="LUKISAN_KANVAS">Lukisan Kanvas</option>
                                         <option value="TULISAN_GAMBAR">Muat Naik Gambar/PDF</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size: 12px; font-weight: 600;">Tahap Perkongsian</label>
+                                    <select id="flt-visibility">
+                                        <option value="">Semua (Kongsi + Saya)</option>
+                                        <option value="SHARED">🌐 Kongsi (Subjek Ini)</option>
+                                        <option value="MINE">👤 Soalan Saya Sahaja</option>
+                                        <option value="PRIVATE">🔒 Persendirian Saya</option>
                                     </select>
                                 </div>
                                 <div>
@@ -920,6 +933,13 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label>Tahap Perkongsian Bank Soalan</label>
+                    <select id="mq-shared">
+                        <option value="true" selected>🌐 Kongsi — Boleh diguna pakai semua pengajar subjek ini</option>
+                        <option value="false">🔒 Persendirian — Hanya saya (dan Admin) boleh melihat soalan ini</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label>Pernyataan Soalan *</label>
                     <textarea id="mq-text" rows="3" required placeholder="Taip teks soalan di sini..."></textarea>
                 </div>
@@ -982,6 +1002,13 @@
                     </div>
                 </div>
                 <div class="form-group">
+                    <label>Tahap Perkongsian Soalan Yang Diekstrak</label>
+                    <select id="up-shared">
+                        <option value="true" selected>🌐 Kongsi — Boleh diguna pakai semua pengajar subjek ini</option>
+                        <option value="false">🔒 Persendirian — Hanya saya (dan Admin) boleh melihat soalan ini</option>
+                    </select>
+                </div>
+                <div class="form-group">
                     <label>Pilih Fail Soalan (.docx, .pdf, .png, .jpg)</label>
                     <input type="file" id="up-file-input" accept=".docx,.pdf,image/*">
                 </div>
@@ -1015,6 +1042,25 @@
         let bankQuestions = [];
         let filteredQuestions = [];
         let selectedQIds = new Set();
+
+        function isSubjectAllowedForUser(subjectCode) {
+            if (userRole === 'admin') return true;
+            const code = String(subjectCode || '').trim().toUpperCase();
+            if (!code) return false;
+            const assigned = (Array.isArray(staffProfile?.assigned_subjects) ? staffProfile.assigned_subjects : [])
+                .map((x) => normalizeSubjectEntry(x).toUpperCase());
+            return assigned.some((lbl) => lbl === code || lbl.startsWith(code + ' ') || lbl.startsWith(code + '-') || lbl.startsWith(code + '—') || lbl.includes(code));
+        }
+
+        async function safeInsertQuestionBank(rowsOrObj) {
+            const res = await supabaseClient.from('question_bank').insert(rowsOrObj).select();
+            if (res.error && String(res.error.message || '').includes('is_shared')) {
+                const strip = (o) => { const c = { ...o }; delete c.is_shared; return c; };
+                const fallbackPayload = Array.isArray(rowsOrObj) ? rowsOrObj.map(strip) : strip(rowsOrObj);
+                return await supabaseClient.from('question_bank').insert(fallbackPayload).select();
+            }
+            return res;
+        }
 
         function escapeHtml(str) {
             return String(str ?? '')
@@ -1352,8 +1398,11 @@
                     <td>${renderComponentBadge(autoCat)}</td>
                     <td><span class="status-pill status-active">● Aktif</span></td>
                     <td>
-                        <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-                            <button type="button" class="btn btn-sm btn-outline btn-view-bank">Buka Bank</button>
+                        <div style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
+                            ${isSubjectAllowedForUser(s.subject_code)
+                                ? `<button type="button" class="btn btn-sm btn-outline btn-view-bank">Buka Bank</button>`
+                                : `<span class="status-pill" style="background:var(--gh-bg-subtle);color:var(--gh-muted);border:1px solid var(--gh-border);" title="Daftar subjek ini di Fasa 2 (Profil Pengajar) untuk akses Bank Soalan">🔒 Subjek Lain</span>`
+                            }
                             ${userRole === 'admin' ? `
                                 <button type="button" class="btn btn-sm btn-outline btn-edit-subj">Edit</button>
                                 <button type="button" class="btn btn-sm btn-danger-outline btn-del-subj">Padam</button>
@@ -1362,7 +1411,8 @@
                     </td>
                 `;
 
-                tr.querySelector('.btn-view-bank').addEventListener('click', () => openSubjectInBank(s));
+                const viewBtn = tr.querySelector('.btn-view-bank');
+                if (viewBtn) viewBtn.addEventListener('click', () => openSubjectInBank(s));
 
                 if (userRole === 'admin') {
                     tr.querySelector('.btn-edit-subj').addEventListener('click', () => openEditSubjectModal(s));
@@ -1579,13 +1629,21 @@
             const sel = document.getElementById('qb-sel-subject');
             const prevCode = activeSubject?.subject_code || '';
 
-            const list = catalogSubjects.filter((s) => {
+            const allowedCatalog = catalogSubjects.filter((s) => isSubjectAllowedForUser(s.subject_code));
+            const lockNotice = document.getElementById('qb-lock-notice');
+            if (lockNotice) {
+                lockNotice.classList.toggle('hidden', userRole === 'admin' || allowedCatalog.length > 0);
+            }
+
+            const list = allowedCatalog.filter((s) => {
                 if (pVal && s.course_code !== pVal) return false;
                 if (sVal && s.semester !== sVal) return false;
                 return true;
             });
 
-            sel.innerHTML = '<option value="">-- Pilih Subjek Kurikulum --</option>';
+            sel.innerHTML = userRole === 'admin'
+                ? '<option value="">-- Pilih Subjek Kurikulum (Semua Akses Admin) --</option>'
+                : `<option value="">-- Pilih Subjek Anda (${list.length} subjek berdaftar) --</option>`;
             const seen = new Set();
             list.forEach((s) => {
                 const key = `${s.course_code}|${s.semester}|${s.subject_code}`;
@@ -1635,7 +1693,7 @@
                 .order('created_at', { ascending: false });
 
             if (error) { showToast(error.message, false); return; }
-            bankQuestions = data || [];
+            bankQuestions = (data || []).filter((q) => userRole === 'admin' || q.created_by === currentUserId || q.is_shared !== false);
             document.getElementById('nav-count-qbank').textContent = bankQuestions.length;
 
             const topics = [...new Set(bankQuestions.map((q) => q.topic).filter(Boolean))].sort();
@@ -1664,6 +1722,7 @@
             const fst = document.getElementById('flt-subtopic').value;
             const fcat = document.getElementById('flt-category').value;
             const fqtype = document.getElementById('flt-qtype').value;
+            const fvis = document.getElementById('flt-visibility')?.value || '';
             const fkw = document.getElementById('flt-keyword').value.trim().toLowerCase();
 
             filteredQuestions = bankQuestions.filter((q) => {
@@ -1671,6 +1730,10 @@
                 if (fst && q.subtopic !== fst) return false;
                 if (fcat && q.assessment_category !== fcat) return false;
                 if (fqtype && q.question_type !== fqtype) return false;
+                const isShared = q.is_shared !== false;
+                if (fvis === 'SHARED' && !isShared) return false;
+                if (fvis === 'MINE' && q.created_by !== currentUserId) return false;
+                if (fvis === 'PRIVATE' && (isShared || q.created_by !== currentUserId)) return false;
                 if (fkw && !(q.question_text || '').toLowerCase().includes(fkw)) return false;
                 return true;
             });
@@ -1682,7 +1745,7 @@
             updateSetCounters();
         }
 
-        ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype'].forEach((id) => {
+        ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype', 'flt-visibility'].forEach((id) => {
             document.getElementById(id).addEventListener('change', applyQuestionFilters);
         });
         document.getElementById('flt-keyword').addEventListener('input', applyQuestionFilters);
@@ -1713,6 +1776,11 @@
                        </div>`
                     : (q.rubric ? `<div style="margin-top: 6px; font-size: 12px; color: #1a7f37;"><strong>Skema:</strong> ${escapeHtml(q.rubric)}</div>` : '');
 
+                const isShared = q.is_shared !== false;
+                const visBadge = isShared
+                    ? `<span class="status-pill comp-c" title="Boleh diguna pakai oleh semua pengajar subjek ini">🌐 Kongsi</span>`
+                    : `<span class="status-pill" style="background:#f6f8fa;color:#656d76;border:1px solid #d0d7de;" title="Hanya kelihatan kepada pemilik soalan & Admin">🔒 Persendirian</span>`;
+
                 div.innerHTML = `
                     <input type="checkbox" class="q-cb" style="margin-top: 4px; transform: scale(1.2); cursor: pointer;" ${checked ? 'checked' : ''}>
                     <div style="flex: 1;">
@@ -1720,11 +1788,17 @@
                             <span class="status-pill comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
                             <span class="status-pill comp-d">${escapeHtml(q.assessment_category || 'UJIAN TEORI')}</span>
                             <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
+                            ${visBadge}
                         </div>
                         <div style="font-weight: 600; white-space: pre-line;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
                         ${mcqHtml}
                     </div>
-                    ${canDelete ? `<button type="button" class="btn btn-sm btn-danger-outline btn-del-q">Padam</button>` : ''}
+                    ${canDelete ? `
+                        <div style="display:flex;gap:5px;flex-shrink:0;">
+                            <button type="button" class="btn btn-sm btn-outline btn-toggle-share" title="${isShared ? 'Tukar kepada Persendirian' : 'Kongsi kepada pengajar subjek ini'}">${isShared ? '🔒' : '🌐'}</button>
+                            <button type="button" class="btn btn-sm btn-danger-outline btn-del-q">Padam</button>
+                        </div>
+                    ` : ''}
                 `;
 
                 div.querySelector('.q-cb').addEventListener('change', (e) => {
@@ -1735,6 +1809,16 @@
                 });
 
                 if (canDelete) {
+                    div.querySelector('.btn-toggle-share').addEventListener('click', async () => {
+                        const nextVal = !isShared;
+                        const { error } = await supabaseClient.from('question_bank').update({ is_shared: nextVal }).eq('id', q.id);
+                        if (error) {
+                            showToast('Sila jalankan skrip SQL tambah lajur is_shared di Supabase dahulu: ' + error.message, false);
+                            return;
+                        }
+                        showToast(nextVal ? 'Soalan kini dikongsi bersama pengajar subjek ini.' : 'Soalan ditukar kepada Persendirian.');
+                        await loadQuestionsForActiveSubject();
+                    });
                     div.querySelector('.btn-del-q').addEventListener('click', async () => {
                         if (!window.confirm('Padam soalan ini daripada Bank Soalan?')) return;
                         await supabaseClient.from('question_bank').delete().eq('id', q.id);
@@ -1819,11 +1903,12 @@
                 correct_answer: qType === 'MCQ' ? document.getElementById('mq-correct').value : 'A',
                 marks: parseFloat(document.getElementById('mq-marks').value) || 1,
                 rubric: qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
+                is_shared: document.getElementById('mq-shared').value === 'true',
                 created_by: currentUserId
             };
             if (qType === 'MCQ') row = sortMcqTaxonomy(row);
 
-            const { error } = await supabaseClient.from('question_bank').insert(row);
+            const { error } = await safeInsertQuestionBank(row);
             if (error) { showToast(error.message, false); return; }
             document.getElementById('modal-manual-q').classList.add('hidden');
             showToast('Soalan berjaya disimpan ke dalam Bank Soalan!');
@@ -1896,13 +1981,14 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                         correct_answer: ['A', 'B', 'C', 'D'].includes(String(q.correct_answer || '').toUpperCase()) ? String(q.correct_answer).toUpperCase() : 'A',
                         marks: parseFloat(q.marks) || (q.question_type === 'MCQ' ? 1 : 5),
                         rubric: q.rubric || '',
+                        is_shared: document.getElementById('up-shared').value === 'true',
                         created_by: currentUserId
                     };
                     if (row.question_type === 'MCQ') row = sortMcqTaxonomy(row);
                     return row;
                 }).filter((r) => r.question_text);
 
-                const { error } = await supabaseClient.from('question_bank').insert(toInsert);
+                const { error } = await safeInsertQuestionBank(toInsert);
                 if (error) throw new Error(error.message);
 
                 document.getElementById('modal-upload-ai').classList.add('hidden');
@@ -2009,11 +2095,12 @@ Pulangkan JSON sahaja:
                         correct_answer: ['A', 'B', 'C', 'D'].includes(String(nq.correct_answer || '').toUpperCase()) ? String(nq.correct_answer).toUpperCase() : 'A',
                         marks: parseFloat(nq.marks) || (nq.question_type === 'STRUKTUR_TEKS' ? 5 : 1),
                         rubric: nq.rubric || '',
+                        is_shared: true,
                         created_by: currentUserId
                     })).filter((r) => r.question_text);
 
                     if (rows.length) {
-                        const { data: inserted } = await supabaseClient.from('question_bank').insert(rows).select();
+                        const { data: inserted } = await safeInsertQuestionBank(rows);
                         await loadQuestionsForActiveSubject();
                         (inserted || []).forEach((iq) => selectedQIds.add(iq.id));
                     }
@@ -2297,7 +2384,9 @@ Pulangkan JSON sahaja:
                     : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan.</span>';
             }
 
-            showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan!');
+            renderCatalogTable();
+            populateQBankSubjectDropdown();
+            showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan! Akses Bank Soalan dikemas kini.');
         });
 
         document.addEventListener('DOMContentLoaded', initApp);
