@@ -321,7 +321,9 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.5</span>
                     <span id="role-badge" class="gh-pill">PS</span>
+                    <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
                 <div class="gh-user-bar">
                     <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
@@ -2037,6 +2039,7 @@
             if (expTaxCb) expTaxCb.checked = false;
             autoMatchPaperTemplate();
             await loadQuestionsForActiveSubject();
+            restoreSetDraftForActiveSubject();
         }
 
         function getCustomOrderKey(subjectCode) {
@@ -2275,13 +2278,14 @@
         document.getElementById('btn-goto-builder').addEventListener('click', () => switchView('view-builder'));
         document.getElementById('btn-back-to-qbank').addEventListener('click', () => switchView('view-qbank'));
 
-        function updateSetCounters() {
+        function updateSetCounters(skipSave = false) {
             const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
             const totalMarks = picked.reduce((s, q) => s + (Number(q.marks) || 1), 0);
             document.getElementById('nav-count-set').textContent = picked.length;
             document.getElementById('cart-count-lbl').textContent = picked.length;
             document.getElementById('cart-marks-lbl').textContent = totalMarks;
             document.getElementById('floating-cart').classList.toggle('hidden', picked.length === 0);
+            if (!skipSave && typeof saveSetDraftDebounced === 'function') saveSetDraftDebounced();
         }
 
         // Tambah Soalan Manual
@@ -2876,7 +2880,7 @@ Pulangkan JSON sahaja:
                         : String(item.rubric || '').trim();
                 });
 
-                const baseExamPayload = {
+                let examPayload = {
                     group_id: groupId,
                     course_name: resolvedCourseName,
                     answer_key: answerKeyObj,
@@ -2892,33 +2896,66 @@ Pulangkan JSON sahaja:
                     total_marks: totalMarks,
                     session_pin: randPin,
                     is_active: false,
-                    created_by: currentUserId
+                    created_by: currentUserId,
+                    template_id: validTplId,
+                    assessment_type: assessType,
+                    paper_meta: paperMetaObj
                 };
 
-                let examRes = await supabaseClient
-                    .from('exams')
-                    .insert({
-                        ...baseExamPayload,
-                        template_id: validTplId,
-                        assessment_type: assessType,
-                        paper_meta: paperMetaObj
-                    })
-                    .select()
-                    .single();
+                // Semak contoh lajur sebenar jadual exams (jika ada rekod sedia ada) supaya tiada ralat 400 lajur tidak wujud
+                const { data: sampleExamRows } = await supabaseClient.from('exams').select('*').limit(1);
+                if (sampleExamRows && sampleExamRows.length > 0) {
+                    const sample = sampleExamRows[0];
+                    const validCols = new Set(Object.keys(sample));
+                    Object.keys(examPayload).forEach((k) => {
+                        if (!validCols.has(k)) delete examPayload[k];
+                    });
+                    if (validCols.has('answer_key') && typeof sample.answer_key === 'string') {
+                        examPayload.answer_key = JSON.stringify(answerKeyObj);
+                    }
+                    if (validCols.has('course_code') && !examPayload.course_code) {
+                        examPayload.course_code = resolvedCourseCode || 'UMUM';
+                    }
+                    if (validCols.has('questions') && !examPayload.questions) {
+                        examPayload.questions = finalItems;
+                    }
+                }
 
-                if (examRes.error && (
-                    examRes.error.message.includes('template_id') ||
-                    examRes.error.message.includes('assessment_type') ||
-                    examRes.error.message.includes('paper_meta')
-                )) {
-                    examRes = await supabaseClient.from('exams').insert(baseExamPayload).select().single();
+                // Gelung cuba-semula pintar (auto-buang lajur tiada / auto-isi lajur NOT NULL warisan)
+                let examRes = null;
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    examRes = await supabaseClient.from('exams').insert(examPayload).select().single();
+                    if (!examRes.error) break;
+                    const msg = String(examRes.error.message || '');
+
+                    const missingCol = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation "exams" does not exist/i);
+                    if (missingCol && missingCol[1] in examPayload) {
+                        delete examPayload[missingCol[1]];
+                        continue;
+                    }
+
+                    const nullCol = msg.match(/null value in column "([^"]+)"/i);
+                    if (nullCol) {
+                        const col = nullCol[1];
+                        if (col === 'answer_key') examPayload[col] = answerKeyObj;
+                        else if (col === 'questions') examPayload[col] = finalItems;
+                        else if (col.includes('mark') || col.includes('count') || col.includes('total') || col.includes('duration')) examPayload[col] = 0;
+                        else if (col.startsWith('is_')) examPayload[col] = false;
+                        else examPayload[col] = resolvedCourseName || 'UMUM';
+                        continue;
+                    }
+
+                    if (msg.toLowerCase().includes('answer_key') && typeof examPayload.answer_key !== 'string') {
+                        examPayload.answer_key = JSON.stringify(answerKeyObj);
+                        continue;
+                    }
+                    break;
                 }
 
                 const { data: newExam, error: exErr } = examRes;
-
                 if (exErr) throw new Error(exErr.message);
 
-                const qPayload = finalItems.map((item, i) => ({
+                let qPayload = finalItems.map((item, i) => ({
                     exam_id: newExam.id,
                     question_no: i + 1,
                     section_label: item.section_label || 'A',
@@ -2935,8 +2972,20 @@ Pulangkan JSON sahaja:
                     image_url: item.image_url || ''
                 }));
 
-                const { error: qErr } = await supabaseClient.from('exam_questions').insert(qPayload);
-                if (qErr) throw new Error(qErr.message);
+                for (let attempt = 0; attempt < 5; attempt++) {
+                    const qRes = await supabaseClient.from('exam_questions').insert(qPayload);
+                    if (!qRes.error) break;
+                    const qMsg = String(qRes.error.message || '');
+                    const missQCol = qMsg.match(/Could not find the '([^']+)' column/i) || qMsg.match(/column "([^"]+)" of relation "exam_questions" does not exist/i);
+                    if (missQCol) {
+                        const badCol = missQCol[1];
+                        qPayload = qPayload.map((r) => { const c = { ...r }; delete c[badCol]; return c; });
+                        continue;
+                    }
+                    throw new Error(qMsg);
+                }
+
+                clearSetDraftForActiveSubject();
 
                 localStorage.setItem('sas_exam_updated_ts', String(Date.now()));
                 window.open(`exam-builder.html?exam_id=${encodeURIComponent(newExam.id)}`, '_blank');
@@ -3126,6 +3175,110 @@ Pulangkan JSON sahaja:
             populateQBankSubjectDropdown();
             showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan! Akses Bank Soalan dikemas kini.');
         });
+
+
+        // =====================================================================
+        // AUTO-SAVE DRAF PEMBENTUKAN SET & BORANG FASA 5 (KALIS PUTUS INTERNET)
+        // =====================================================================
+        const FASA5_DRAFT_FIELDS = [
+            'exp-group-id', 'exp-assessment-type', 'exp-template-id',
+            'exp-title', 'exp-paper-code', 'exp-duration', 'exp-pass-mark',
+            'ca-prog-noss', 'ca-level', 'ca-ability-title', 'ca-ability-stmt',
+            'ca-purpose', 'ca-instruction', 'ai-blueprint-prompt'
+        ];
+
+        function getSetDraftKey() {
+            if (!activeSubject?.subject_code) return null;
+            return 'sas_qb_set_draft_' + String(activeSubject.subject_code).trim().toUpperCase();
+        }
+
+        function setAutoSavePillState(mode) {
+            const pill = document.getElementById('qb-autosave-pill');
+            if (!pill) return;
+            if (!navigator.onLine || mode === 'offline') {
+                pill.textContent = '🔴 Offline (Draf Disimpan di Peranti)';
+                pill.style.background = '#fff8c5';
+                pill.style.color = '#9a6700';
+                pill.style.borderColor = 'rgba(154,103,0,0.35)';
+            } else if (mode === 'saving') {
+                pill.textContent = '🟡 Menyimpan Draf...';
+                pill.style.background = '#ddf4ff';
+                pill.style.color = '#0969da';
+                pill.style.borderColor = 'rgba(9,105,218,0.3)';
+            } else {
+                const now = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+                pill.textContent = `🟢 Auto-Save (${now})`;
+                pill.style.background = '#dafbe1';
+                pill.style.color = '#1a7f37';
+                pill.style.borderColor = 'rgba(26,127,55,0.3)';
+            }
+        }
+
+        let qbDraftTimer = null;
+        function saveSetDraftDebounced() {
+            const key = getSetDraftKey();
+            if (!key) return;
+            setAutoSavePillState('saving');
+            clearTimeout(qbDraftTimer);
+            qbDraftTimer = setTimeout(() => {
+                try {
+                    const fields = {};
+                    FASA5_DRAFT_FIELDS.forEach((id) => {
+                        const el = document.getElementById(id);
+                        if (el) fields[id] = el.value;
+                    });
+                    const payload = {
+                        ts: Date.now(),
+                        selected_ids: Array.from(selectedQIds),
+                        fields
+                    };
+                    localStorage.setItem(key, JSON.stringify(payload));
+                    setAutoSavePillState(navigator.onLine ? 'saved' : 'offline');
+                } catch (_) {}
+            }, 350);
+        }
+
+        function restoreSetDraftForActiveSubject() {
+            const key = getSetDraftKey();
+            if (!key) return;
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed?.selected_ids) && parsed.selected_ids.length) {
+                    const validIds = new Set(bankQuestions.map((q) => q.id));
+                    parsed.selected_ids.forEach((id) => {
+                        if (validIds.has(id)) selectedQIds.add(id);
+                    });
+                }
+                if (parsed?.fields && typeof parsed.fields === 'object') {
+                    FASA5_DRAFT_FIELDS.forEach((id) => {
+                        const el = document.getElementById(id);
+                        if (el && parsed.fields[id] !== undefined && parsed.fields[id] !== '') {
+                            el.value = parsed.fields[id];
+                        }
+                    });
+                    syncTemplateMetaFields();
+                }
+                renderQuestionBankList();
+                updateSetCounters();
+            } catch (_) {}
+        }
+
+        function clearSetDraftForActiveSubject() {
+            const key = getSetDraftKey();
+            if (key) localStorage.removeItem(key);
+        }
+
+        FASA5_DRAFT_FIELDS.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', saveSetDraftDebounced);
+                el.addEventListener('change', saveSetDraftDebounced);
+            }
+        });
+        window.addEventListener('online', () => setAutoSavePillState('saved'));
+        window.addEventListener('offline', () => setAutoSavePillState('offline'));
 
         document.addEventListener('DOMContentLoaded', initApp);
     </script>
