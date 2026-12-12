@@ -2866,9 +2866,20 @@ Pulangkan JSON sahaja:
                 const matchedCourse = courses.find((c) => String(c.code || '').toUpperCase() === String(resolvedCourseCode).toUpperCase());
                 const resolvedCourseName = (selectedGroup?.course_name || matchedCourse?.name || resolvedCourseCode || activeSubject.subject_name || 'UMUM').trim();
 
+                const answerKeyObj = {};
+                let qNumCounter = 0;
+                finalItems.forEach((item) => {
+                    if (item.question_type === 'ARAHAN') return;
+                    qNumCounter++;
+                    answerKeyObj[String(qNumCounter)] = item.question_type === 'MCQ'
+                        ? String(item.correct_answer || 'A').toUpperCase()
+                        : String(item.rubric || '').trim();
+                });
+
                 const baseExamPayload = {
                     group_id: groupId,
                     course_name: resolvedCourseName,
+                    answer_key: answerKeyObj,
                     title: document.getElementById('exp-title').value.trim().toUpperCase(),
                     paper_code: document.getElementById('exp-paper-code').value.trim().toUpperCase(),
                     subject_code: activeSubject.subject_code,
