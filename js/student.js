@@ -1,4 +1,4 @@
-// js/student.js (v13 - Auto-Save 2 Lapisan Kalis Putus Internet: IndexedDB + LocalStorage + Cloud Sync + Auto-Resume + Offline Submit Queue)
+// js/student.js (v14 - Auto-Save 2 Lapisan + Sokongan Penuh Templat JPK Core Abilities Z-009)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -742,7 +742,7 @@ async function tryAutoResumeActiveSessionIfAny() {
     return true;
 }
 
-function applyShuffledOrderMap(rawQuestions, shuffledMap) {
+function applyShuffledOrderMap(rawQuestions, shuffledMap, keepOriginalOrder = false) {
     return [...rawQuestions]
         .sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
         .map((q) => {
@@ -753,6 +753,7 @@ function applyShuffledOrderMap(rawQuestions, shuffledMap) {
                 { orig: 'C', text: q.option_c },
                 { orig: 'D', text: q.option_d }
             ];
+            if (keepOriginalOrder) return { ...q, shuffledOptions: baseOpts };
             const savedOrder = shuffledMap?.[q.id];
             if (Array.isArray(savedOrder) && savedOrder.length === 4) {
                 const ordered = savedOrder
@@ -983,12 +984,19 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
 
     let fullExamMeta = { ...pendingPinExam };
     try {
-        const { data: exMeta } = await supabaseClient
+        let metaRes = await supabaseClient
             .from('exams')
-            .select('paper_code, title, level, subject_code, subject_name, module_title, sub_modules, duration_minutes, semester, cover_template')
+            .select('paper_code, title, level, subject_code, subject_name, module_title, sub_modules, duration_minutes, semester, cover_template, template_id, assessment_type, paper_meta, total_marks')
             .eq('id', pendingPinExam.id)
             .maybeSingle();
-        if (exMeta) fullExamMeta = { ...fullExamMeta, ...exMeta };
+        if (metaRes.error) {
+            metaRes = await supabaseClient
+                .from('exams')
+                .select('paper_code, title, level, subject_code, subject_name, module_title, sub_modules, duration_minutes, semester, cover_template, total_marks')
+                .eq('id', pendingPinExam.id)
+                .maybeSingle();
+        }
+        if (metaRes.data) fullExamMeta = { ...fullExamMeta, ...metaRes.data };
     } catch (_) {}
 
     pendingPinExam = null;
@@ -1071,7 +1079,8 @@ async function launchDigitalExamSession(exam, rawQuestions) {
     if (Array.isArray(savedLocal?.examQuestions) && savedLocal.examQuestions.length === rawQuestions.length) {
         examQuestions = savedLocal.examQuestions;
     } else {
-        examQuestions = applyShuffledOrderMap(rawQuestions, savedShuffledMap);
+        const isJpkStd = Boolean(window.SAS_PAPER_TEMPLATES?.isJpkCoreAbilities?.(exam));
+        examQuestions = applyShuffledOrderMap(rawQuestions, savedShuffledMap, isJpkStd);
     }
 
     document.getElementById('active-exam-title').textContent =
@@ -1098,7 +1107,8 @@ function renderDigitalQuestions() {
     const displayLetters = ['A', 'B', 'C', 'D'];
 
     const questionSheets = paginateQuestionsForStudentPaper(examQuestions);
-    const totalPaperPages = 1 + questionSheets.length + 1;
+    const hasBack = typeof TPL.hasBackCover === 'function' ? TPL.hasBackCover(activeExam) : true;
+    const totalPaperPages = 1 + questionSheets.length + (hasBack ? 1 : 0);
     const paperCode = activeExam?.paper_code || '-';
 
     // 1. MUKA HADAPAN KERTAS SOALAN
@@ -1122,7 +1132,8 @@ function renderDigitalQuestions() {
         const pageNo = sIdx + 2;
         const sheetEl = document.createElement('div');
         sheetEl.className = 'ilkbs-a4-sheet';
-        sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true);
+        const isLastSheet = (sIdx === questionSheets.length - 1);
+        sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true, activeExam);
 
         const itemsWrap = document.createElement('div');
         itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
@@ -1323,20 +1334,25 @@ function renderDigitalQuestions() {
         });
 
         sheetEl.appendChild(itemsWrap);
-        sheetEl.insertAdjacentHTML('beforeend', TPL.renderFooter());
+        if (!hasBack && isLastSheet && typeof TPL.renderEndOfPaperMarker === 'function') {
+            sheetEl.insertAdjacentHTML('beforeend', TPL.renderEndOfPaperMarker());
+        }
+        sheetEl.insertAdjacentHTML('beforeend', TPL.renderFooter('Version 3.1 (2022)', activeExam));
         container.appendChild(sheetEl);
     });
 
-    // 3. MUKA BELAKANG KERTAS SOALAN
-    const backSheet = document.createElement('div');
-    backSheet.className = 'ilkbs-a4-sheet';
-    backSheet.innerHTML = TPL.renderBackCoverHtml({
-        exam: activeExam,
-        totalPages: totalPaperPages,
-        pageNo: totalPaperPages,
-        showMarks: false
-    });
-    container.appendChild(backSheet);
+    // 3. MUKA BELAKANG KERTAS SOALAN (HANYA UNTUK ILKBS v3.1 — TIADA BAGI JPK CORE ABILITIES TUGASAN)
+    if (hasBack) {
+        const backSheet = document.createElement('div');
+        backSheet.className = 'ilkbs-a4-sheet';
+        backSheet.innerHTML = TPL.renderBackCoverHtml({
+            exam: activeExam,
+            totalPages: totalPaperPages,
+            pageNo: totalPaperPages,
+            showMarks: false
+        });
+        container.appendChild(backSheet);
+    }
 
     postInitQueue.forEach((fn) => fn());
     updateAnswerProgress();
