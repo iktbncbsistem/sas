@@ -1,11 +1,16 @@
-// js/paper-templates.js (v13 - Enjin Templat Bersepadu: ILKBS v3.1 & JPK Core Abilities Kertas Tugasan)
+// js/paper-templates.js (v15 - Enjin Templat Bersepadu: ILKBS v3.1 + JPK Core Abilities Kertas Tugasan & Kertas Kerja dengan Logo JPK)
 window.SAS_PAPER_TEMPLATES = (function () {
+    const VERSION = 15;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
+    const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/jpk-logo.png';
+    const JPK_LOGO_FALLBACK_SVG = 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20180%20150%22%20width%3D%22180%22%20height%3D%22150%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22jpkBlue%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%230a2e73%22/%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%231d4ed8%22/%3E%0A%20%20%20%20%3C/linearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22jpkRed%22%20x1%3D%220%25%22%20y1%3D%22100%25%22%20x2%3D%22100%25%22%20y2%3D%220%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23b91c1c%22/%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ef4444%22/%3E%0A%20%20%20%20%3C/linearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22jpkGold%22%20x1%3D%220%25%22%20y1%3D%220%25%22%20x2%3D%22100%25%22%20y2%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23f59e0b%22/%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23fbbf24%22/%3E%0A%20%20%20%20%3C/linearGradient%3E%0A%20%20%3C/defs%3E%0A%20%20%3Cg%20transform%3D%22translate%2890%2C56%29%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-7%2C-46%20L7%2C-46%20L9%2C-37%20L18%2C-34%20L25%2C-40%20L35%2C-30%20L29%2C-22%20L33%2C-13%20L43%2C-11%20L43%2C3%20L33%2C5%20L29%2C14%20L35%2C22%20L25%2C32%20L18%2C26%20L9%2C29%20L7%2C38%20L-7%2C38%20L-9%2C29%20L-18%2C26%20L-25%2C32%20L-35%2C22%20L-29%2C14%20L-33%2C5%20L-43%2C3%20L-43%2C-11%20L-33%2C-13%20L-29%2C-22%20L-35%2C-30%20L-25%2C-40%20L-18%2C-34%20L-9%2C-37%20Z%22%20fill%3D%22url%28%23jpkBlue%29%22/%3E%0A%20%20%20%20%3Ccircle%20cx%3D%220%22%20cy%3D%22-4%22%20r%3D%2226%22%20fill%3D%22%23ffffff%22/%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-16%2C10%20C-10%2C-12%204%2C-20%2020%2C-22%20C10%2C-10%204%2C0%202%2C14%20Z%22%20fill%3D%22url%28%23jpkRed%29%22/%3E%0A%20%20%20%20%3Cpath%20d%3D%22M-4%2C15%20C0%2C-2%2010%2C-11%2022%2C-13%20C15%2C-3%2011%2C5%2010%2C15%20Z%22%20fill%3D%22url%28%23jpkGold%29%22/%3E%0A%20%20%20%20%3Ccircle%20cx%3D%22-4%22%20cy%3D%22-14%22%20r%3D%225.5%22%20fill%3D%22url%28%23jpkBlue%29%22/%3E%0A%20%20%3C/g%3E%0A%20%20%3Ctext%20x%3D%2290%22%20y%3D%22122%22%20text-anchor%3D%22middle%22%20font-family%3D%22Arial%20Black%2C%20Tahoma%2C%20sans-serif%22%20font-weight%3D%22900%22%20font-size%3D%2230%22%20letter-spacing%3D%222%22%20fill%3D%22%230a2e73%22%3EJPK%3C/text%3E%0A%20%20%3Crect%20x%3D%2226%22%20y%3D%22128%22%20width%3D%22128%22%20height%3D%223%22%20rx%3D%221.5%22%20fill%3D%22%23dc2626%22/%3E%0A%20%20%3Ctext%20x%3D%2290%22%20y%3D%22142%22%20text-anchor%3D%22middle%22%20font-family%3D%22Tahoma%2C%20Arial%2C%20sans-serif%22%20font-weight%3D%22700%22%20font-size%3D%227.6%22%20letter-spacing%3D%220.6%22%20fill%3D%22%231f2937%22%3EJABATAN%20PEMBANGUNAN%20KEMAHIRAN%3C/text%3E%0A%3C/svg%3E';
+    const JPK_META_DELIM = '---JPK_META---';
 
     const TEMPLATE_LIST = [
-        { id: 'UMUM_UJIAN_V31', label: 'Subjek Umum ILKBS — Ujian Teori / Peperiksaan Akhir (v3.1)' },
-        { id: 'JPK_CA_TUGASAN', label: 'JPK Core Abilities — Kertas Tugasan (Z-009)' }
+        { id: 'UMUM_UJIAN_V31', label: 'Subjek Umum / Teknikal ILKBS (v3.1)' },
+        { id: 'JPK_CA_TUGASAN', label: 'Kertas Tugasan (Core Abilities) — Format JPK' },
+        { id: 'JPK_CA_KERJA', label: 'Kertas Kerja (Core Abilities) — Format JPK' }
     ];
 
     function esc(str) {
@@ -39,22 +44,102 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return '';
     }
 
+    // Simpan & ekstrak metadata JPK dengan selamat dalam sub_modules + paper_meta (tanpa perlu tambah lajur SQL baharu)
+    function encodeJpkSubModules(abilityText, metaObj = {}) {
+        const cleanAbility = String(abilityText || '').split(JPK_META_DELIM)[0].trim();
+        const safeMeta = {
+            jpk_type: metaObj.jpk_type || 'TUGASAN',
+            custom_title: metaObj.custom_title || '',
+            program_noss: metaObj.program_noss || '',
+            tahap: metaObj.tahap || '',
+            ca_title: metaObj.ca_title || '',
+            purpose: metaObj.purpose || '',
+            instruction: metaObj.instruction || '',
+            force_ilkbs: Boolean(metaObj.force_ilkbs)
+        };
+        return `${cleanAbility}\n${JPK_META_DELIM}\n${JSON.stringify(safeMeta)}`;
+    }
+
+    function extractJpkMeta(exam = {}) {
+        const rawSub = String(exam.sub_modules || '');
+        let abilityFromSub = rawSub;
+        let embedded = {};
+        if (rawSub.includes(JPK_META_DELIM)) {
+            const parts = rawSub.split(JPK_META_DELIM);
+            abilityFromSub = (parts[0] || '').trim();
+            try {
+                embedded = JSON.parse((parts[1] || '').trim()) || {};
+            } catch (_) {
+                embedded = {};
+            }
+        }
+        const pm = (exam.paper_meta && typeof exam.paper_meta === 'object') ? exam.paper_meta : {};
+        const merged = { ...embedded, ...pm };
+        merged.ability_statement = String(pm.ability_statement || abilityFromSub || '').split(JPK_META_DELIM)[0].trim();
+        return merged;
+    }
+
+    // Pulangkan 'TUGASAN', 'KERJA', atau null (jika format ILKBS v3.1)
+    function getJpkPaperType(exam) {
+        if (!exam) return null;
+        const meta = extractJpkMeta(exam);
+        if (meta.force_ilkbs) return null;
+
+        const coverTpl = String(exam.cover_template || '').trim().toUpperCase();
+        const aType = String(exam.assessment_type || meta.assessment_type || '').trim().toUpperCase();
+        const titleUp = String(exam.title || '').trim().toUpperCase();
+        const pCode = String(exam.paper_code || '').trim().toUpperCase();
+        const sCode = String(exam.subject_code || '').trim().toUpperCase();
+
+        if (
+            coverTpl === 'JPK_CA_KERJA' ||
+            coverTpl.startsWith('TPL-D-KERJA') ||
+            meta.jpk_type === 'KERJA' ||
+            aType === 'KERTAS KERJA (CORE ABILITIES)' ||
+            aType === 'KERJA' ||
+            titleUp === 'KERTAS KERJA (CORE ABILITIES)'
+        ) {
+            return 'KERJA';
+        }
+
+        if (
+            coverTpl === 'JPK_CA_TUGASAN' ||
+            coverTpl.startsWith('TPL-D-') ||
+            meta.jpk_type === 'TUGASAN' ||
+            aType === 'KERTAS TUGASAN (CORE ABILITIES)' ||
+            titleUp === 'KERTAS TUGASAN (CORE ABILITIES)'
+        ) {
+            return 'TUGASAN';
+        }
+
+        // Auto-kesan rekod NCS / Z-009 sedia ada walaupun lajur cover_template di DB mempunyai nilai lalai 'UMUM_UJIAN_V31'
+        if (
+            meta.program_noss ||
+            meta.ca_title ||
+            String(exam.sub_modules || '').includes(JPK_META_DELIM) ||
+            pCode.startsWith('Z-009') ||
+            sCode.startsWith('NCS')
+        ) {
+            if (/\/K\s*\(/i.test(pCode) || aType.includes('KERJA')) return 'KERJA';
+            return 'TUGASAN';
+        }
+
+        return null;
+    }
+
     function isJpkCoreAbilities(exam) {
-        if (!exam) return false;
-        const coverTpl = String(exam.cover_template || '').toUpperCase();
-        if (coverTpl === 'JPK_CA_TUGASAN' || coverTpl.startsWith('TPL-D-')) return true;
-        if (coverTpl === 'UMUM_UJIAN_V31') return false;
-        const pm = exam.paper_meta || {};
-        if (pm.program_noss || pm.ca_title || pm.ability_statement) return true;
-        const pCode = String(exam.paper_code || '').toUpperCase();
-        const sCode = String(exam.subject_code || '').toUpperCase();
-        if (pCode.startsWith('Z-009') || sCode.startsWith('NCS')) return true;
-        return false;
+        return Boolean(getJpkPaperType(exam));
     }
 
     function hasBackCover(exam) {
-        // Kertas Tugasan Core Abilities JPK berakhir dengan "- KERTAS SOALAN TAMAT -" tanpa jadual muka belakang
-        return !isJpkCoreAbilities(exam);
+        const jpkType = getJpkPaperType(exam);
+        if (jpkType === 'TUGASAN') return false; // Kertas Tugasan JPK tamat dengan "- KERTAS SOALAN TAMAT -"
+        if (jpkType === 'KERJA') return true;    // Kertas Kerja JPK mempunyai Senarai Semak Kerja di belakang
+        return true;                             // ILKBS v3.1 mempunyai jadual pengesahan PS & PVS di belakang
+    }
+
+    function renderJpkLogoImgHtml(heightPx = 68) {
+        return `<img src="${JPK_LOGO_URL}" alt="Logo JPK" style="height:${heightPx}px;width:auto;max-width:100%;object-fit:contain;" onerror="this.onerror=null;this.src='${JPK_LOGO_FALLBACK_SVG}';">`;
     }
 
     // Bulatan Bujur Telur Pen Merah seakan goresan tangan sebenar Pengajar Subjek (PS)
@@ -71,9 +156,11 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles')) return;
+        if (document.getElementById('sas-ilkbs-paper-styles-v15')) return;
+        const oldSt = document.getElementById('sas-ilkbs-paper-styles');
+        if (oldSt) oldSt.remove();
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles';
+        st.id = 'sas-ilkbs-paper-styles-v15';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -111,12 +198,11 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 line-height: 1.38;
                 color: #000;
             }
-            .jpk-tbl td {
+            .jpk-tbl td, .jpk-tbl th {
                 border: 1.2px solid #000;
                 padding: 6px 9px;
                 vertical-align: top;
             }
-            /* Pen Biru Calon (Kali Pertama / Ulangan) */
             .ilkbs-pill-blue {
                 display: inline-block;
                 padding: 2px 9px;
@@ -138,7 +224,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 font-weight: 900;
                 background: rgba(219, 234, 254, 0.4);
             }
-            /* Bulatan Telur Pen Merah Tulisan Tangan PS (Lulus / Gagal / Ulang Nilai / Minimum Lulus) */
             .ilkbs-hand-oval-red {
                 position: relative;
                 display: inline-flex;
@@ -171,6 +256,17 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 margin-top: auto;
                 padding-top: 24px;
             }
+            @media print {
+                body { background: #fff !important; }
+                .ilkbs-a4-sheet {
+                    box-shadow: none !important;
+                    margin: 0 auto !important;
+                    page-break-after: always;
+                    min-height: 275mm;
+                    padding: 14mm 15mm 12mm 22mm;
+                }
+                .ilkbs-a4-sheet:last-child { page-break-after: auto; }
+            }
             @media (max-width: 640px) {
                 .ilkbs-a4-sheet { padding: 18px 14px 20px 22px; min-height: auto; }
                 .ilkbs-tbl, .jpk-tbl { font-size: 11px; }
@@ -187,7 +283,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     <tr>
                         <td style="border:1.2px solid #000;padding:4px 8px;width:28%;font-weight:700;">NO. KOD / CODE NO.</td>
                         <td style="border:1.2px solid #000;padding:4px 10px;font-weight:700;">${esc(paperCode || '-')}</td>
-                        <td style="border:1.2px solid #000;padding:4px 8px;width:27%;text-align:center;">
+                        <td style="border:1.2px solid #000;padding:4px 8px;width:29%;text-align:center;">
                             Muka Surat / Page : <strong>${pageNo}</strong> Drp / Of <strong>${totalPages}</strong>
                         </td>
                     </tr>
@@ -213,9 +309,11 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderFooter(versionText = 'Version 3.1 (2022)', exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
+            const jpkType = getJpkPaperType(exam);
+            const docLbl = jpkType === 'KERJA' ? 'Kertas Kerja (Core Abilities) — JPK' : 'Kertas Tugasan (Core Abilities) — JPK';
             return `
                 <div class="ilkbs-sheet-footer" style="border-top:1px solid #e2e8f0;padding-top:10px;">
-                    <span>Kebolehan Teras (Core Abilities) — JPK</span>
+                    <span>${esc(docLbl)}</span>
                     <span>${esc(exam.paper_code || 'Z-009-1:2015')}</span>
                 </div>
             `;
@@ -233,20 +331,38 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const student = opts.student || {};
         const sub = opts.submission || null;
         const totalPages = opts.totalPages || 2;
-        const pm = exam.paper_meta || {};
+        const jpkType = getJpkPaperType(exam) || 'TUGASAN';
+        const isKerja = jpkType === 'KERJA';
+        const pm = extractJpkMeta(exam);
         const up = (v) => String(v ?? '').trim().toUpperCase();
 
-        const paperCode = up(exam.paper_code || 'Z-009-1:2015-M01/T(1/3)');
-        const titleVal = up(exam.title || 'BAHASA DI TEMPAT KERJA');
+        const defaultCode = isKerja ? 'Z-009-1:2015-M01/K(1/1)' : 'Z-009-1:2015-M01/T(1/3)';
+        const paperCode = up(exam.paper_code || defaultCode);
+
+        const rawTitle = up(pm.custom_title || exam.title || '');
+        const cleanTitle = (rawTitle && !['KERTAS TUGASAN (CORE ABILITIES)', 'KERTAS KERJA (CORE ABILITIES)', 'TUGASAN'].includes(rawTitle))
+            ? rawTitle
+            : 'BAHASA DI TEMPAT KERJA';
+
         const progNoss = up(pm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS');
         const tahapVal = up(pm.tahap || (exam.level === '2' ? 'DUA (2)' : (exam.level === '3' ? 'TIGA (3)' : (exam.level === '4' ? 'EMPAT (4)' : 'SATU (1)'))));
         const caTitle = up(pm.ca_title || exam.module_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN');
-        const abilityRaw = String(pm.ability_statement || exam.sub_modules || '').trim();
+        const abilityRaw = String(pm.ability_statement || '').trim();
         const abilityHtml = abilityRaw
             ? abilityRaw.split(/\r?\n/).filter(Boolean).map((l) => `<div style="margin-bottom:2px;">${esc(l)}</div>`).join('')
             : '-';
-        const purposeTxt = pm.purpose || 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian di tempat kerja.';
-        const instructionTxt = pm.instruction || 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan yang berkaitan.';
+
+        const purposeLabelBm = isKerja ? 'OBJEKTIF PRESTASI AKHIRAN (TPO)' : 'TUJUAN';
+        const purposeLabelEn = isKerja ? 'TERMINAL PERFORMANCE OBJECTIVE' : 'PURPOSE';
+        const purposeTxt = pm.purpose || (isKerja
+            ? 'Pelatih yang berjaya menamatkan modul ini boleh melaksanakan komunikasi di tempat kerja dengan menggunakan bahasa dan saluran komunikasi yang bersesuaian mengikut prosedur organisasi.'
+            : 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian di tempat kerja.');
+        const instructionTxt = pm.instruction || (isKerja
+            ? 'Pelatih dikehendaki melaksanakan langkah kerja yang ditetapkan dengan mematuhi aspek keselamatan, kualiti kerja, serta etika komunikasi di tempat kerja.'
+            : 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan yang berkaitan.');
+
+        const sheetBannerBm = isKerja ? 'KERTAS KERJA' : 'KERTAS TUGASAN';
+        const sheetBannerEn = isKerja ? '(WORK SHEET)' : '(ASSIGNMENT SHEET)';
 
         const candidateName = up(student.full_name || sub?.student_name || '[AUTO: NAMA PELATIH LOG MASUK]');
         const candidateIc = (student.ic_number || sub?.student_ic)
@@ -266,15 +382,15 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
             <table class="jpk-tbl" style="margin-bottom:14px;">
                 <tr>
-                    <td style="width:22%;text-align:center;vertical-align:middle;padding:10px 6px;">
-                        <img src="${KBS_LOGO_URL}" style="height:64px;width:auto;object-fit:contain;" onerror="this.style.display='none'">
+                    <td style="width:23%;text-align:center;vertical-align:middle;padding:10px 8px;background:#fff;">
+                        ${renderJpkLogoImgHtml(70)}
                     </td>
                     <td style="text-align:center;vertical-align:middle;padding:10px;">
-                        <div style="font-size:14px;font-weight:800;line-height:1.3;">
+                        <div style="font-size:14.5px;font-weight:900;line-height:1.3;color:#000;">
                             JABATAN PEMBANGUNAN KEMAHIRAN<br>
                             KEMENTERIAN SUMBER MANUSIA
                         </div>
-                        <div style="font-size:10.5px;line-height:1.35;margin-top:3px;">
+                        <div style="font-size:10.5px;line-height:1.38;margin-top:3px;color:#111;">
                             ARAS 7 &amp; 8 BLOK D4, KOMPLEKS D<br>
                             PUSAT PENTADBIRAN KERAJAAN PERSEKUTUAN<br>
                             62530 PUTRAJAYA
@@ -283,8 +399,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tr>
                 <tr>
                     <td colspan="2" style="text-align:center;background:#f3f4f6;padding:8px;">
-                        <div style="font-size:15.5px;font-weight:900;letter-spacing:0.5px;">KERTAS TUGASAN</div>
-                        <div style="font-size:12.5px;font-weight:700;">(ASSIGNMENT SHEET)</div>
+                        <div style="font-size:16px;font-weight:900;letter-spacing:0.6px;">${sheetBannerBm}</div>
+                        <div style="font-size:12.5px;font-weight:700;font-style:italic;">${sheetBannerEn}</div>
                     </td>
                 </tr>
             </table>
@@ -327,11 +443,14 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
             <table class="jpk-tbl" style="margin-bottom:14px;">
                 <tr>
-                    <td style="width:26%;font-weight:700;">TAJUK / <span style="font-weight:400;font-style:italic;">TITLE</span></td>
-                    <td style="font-weight:800;font-size:13px;">${esc(titleVal)}</td>
+                    <td style="width:28%;font-weight:700;">TAJUK / <span style="font-weight:400;font-style:italic;">TITLE</span></td>
+                    <td style="font-weight:800;font-size:13px;">${esc(cleanTitle)}</td>
                 </tr>
                 <tr>
-                    <td style="font-weight:700;">TUJUAN / <span style="font-weight:400;font-style:italic;">PURPOSE</span></td>
+                    <td style="font-weight:700;">
+                        ${purposeLabelBm} /<br>
+                        <span style="font-weight:400;font-style:italic;font-size:11px;">${purposeLabelEn}</span>
+                    </td>
                     <td style="white-space:pre-line;line-height:1.45;">${esc(purposeTxt)}</td>
                 </tr>
                 <tr>
@@ -342,24 +461,26 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
             <table class="jpk-tbl">
                 <tr>
-                    <td style="width:26%;font-weight:700;">NAMA PELATIH</td>
+                    <td style="width:28%;font-weight:700;">NAMA PELATIH / <span style="font-weight:400;font-style:italic;">TRAINEE'S NAME</span></td>
                     <td style="font-weight:800;color:#1e3a8a;">${esc(candidateName)}</td>
-                    <td style="width:24%;text-align:center;" rowspan="3">
-                        <div style="font-weight:700;font-size:11.5px;">MARKAH / KEPUTUSAN</div>
-                        <div style="margin-top:14px;font-weight:800;">
+                    <td style="width:24%;text-align:center;vertical-align:middle;" rowspan="3">
+                        <div style="font-weight:700;font-size:11.5px;">${isKerja ? 'KEPUTUSAN AMALI' : 'MARKAH / KEPUTUSAN'}</div>
+                        <div style="margin-top:12px;font-weight:800;">
                             ${isGraded
-                                ? `<div style="color:#dc2626;font-size:17px;">${pct} %</div><div style="margin-top:4px;">${wrapRedHandOval(passed ? 'TERAMPIL / LULUS' : 'BELUM TERAMPIL')}</div>`
-                                : `________ / ${esc(exam.total_marks || 20)}<div style="margin-top:8px;font-size:11px;font-weight:600;">Tempoh: ${esc(exam.duration_minutes || 45)} Minit</div>`
+                                ? `<div style="color:#dc2626;font-size:17px;">${pct} %</div><div style="margin-top:4px;">${wrapRedHandOval(passed ? 'TERAMPIL' : 'BELUM TERAMPIL')}</div>`
+                                : (isKerja
+                                    ? `<div style="font-size:11.5px;line-height:1.6;">[ &nbsp; ] TERAMPIL<br>[ &nbsp; ] BELUM TERAMPIL</div><div style="margin-top:6px;font-size:11px;font-weight:600;">Tempoh: ${esc(exam.duration_minutes || 45)} Minit</div>`
+                                    : `________ / ${esc(exam.total_marks || 20)}<div style="margin-top:8px;font-size:11px;font-weight:600;">Tempoh: ${esc(exam.duration_minutes || 45)} Minit</div>`)
                             }
                         </div>
                     </td>
                 </tr>
                 <tr>
-                    <td style="font-weight:700;">NO. KAD PENGENALAN</td>
+                    <td style="font-weight:700;">NO. KAD PENGENALAN / <span style="font-weight:400;font-style:italic;">NRIC</span></td>
                     <td style="font-weight:800;font-family:monospace;color:#1e3a8a;">${esc(candidateIc)}</td>
                 </tr>
                 <tr>
-                    <td style="font-weight:700;">KOD PROGRAM / TARIKH</td>
+                    <td style="font-weight:700;">KOD PROGRAM &amp; TARIKH</td>
                     <td style="font-weight:700;color:#1e3a8a;">${esc(progCode)} &nbsp;|&nbsp; ${esc(dateStr)}</td>
                 </tr>
             </table>
@@ -387,7 +508,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const semNum = String(exam.semester || student.semester || '1').replace(/[^0-9]/g, '') || '1';
         const attemptNo = Number(opts.attemptNumber || sub?.attempt_number || exam.next_attempt || 1);
 
-        const subModsRaw = up(exam.sub_modules || '');
+        const subModsRaw = up(String(exam.sub_modules || '').split(JPK_META_DELIM)[0]);
         const subModsHtml = subModsRaw
             ? subModsRaw.split(/\r?\n/).map((l) => `<div>${esc(l)}</div>`).join('')
             : '-';
@@ -562,10 +683,103 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return `<div style="text-align:center;font-weight:800;font-size:12.5px;letter-spacing:1.2px;margin-top:26px;padding-top:10px;color:#000;">- KERTAS SOALAN TAMAT -</div>`;
     }
 
+    function renderJpkKerjaBackCoverHtml(opts = {}) {
+        const exam = opts.exam || {};
+        const sub = opts.submission || null;
+        const ps = opts.ps || null;
+        const totalPages = opts.totalPages || 2;
+        const pageNo = opts.pageNo || totalPages;
+        const isGraded = Boolean(sub && opts.showMarks);
+        const passed = isGraded ? Boolean(sub.is_passed) : null;
+
+        return `
+            ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, false, exam)}
+
+            <div style="font-weight:900;font-size:13.5px;margin-bottom:8px;text-transform:uppercase;">
+                SENARAI SEMAK KERJA / <span style="font-style:italic;font-weight:700;">WORK CHECKLIST</span>
+            </div>
+            <div style="font-size:11.5px;margin-bottom:10px;">
+                Tandakan (✓) pada ruang <strong>Terima</strong> atau <strong>Tidak Terima</strong> bagi setiap kriteria penilaian di bawah:
+            </div>
+
+            <table class="jpk-tbl" style="margin-bottom:16px;">
+                <thead>
+                    <tr style="background:#f3f4f6;text-align:center;font-weight:800;">
+                        <th style="width:7%;">BIL.</th>
+                        <th style="width:51%;">TAHAP PENCAPAIAN / KRITERIA SEMAKAN</th>
+                        <th style="width:12%;">TERIMA</th>
+                        <th style="width:14%;">TIDAK TERIMA</th>
+                        <th style="width:16%;">CATATAN</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td style="text-align:center;font-weight:700;">A.</td>
+                        <td><strong>PROSES KERJA</strong><br><span style="font-size:11px;">Kaedah pelaksanaan langkah kerja dan penggunaan bahasa/komunikasi mengikut prosedur.</span></td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center;font-weight:700;">B.</td>
+                        <td><strong>HASIL KERJA</strong><br><span style="font-size:11px;">Ketepatan maklumat, kekemasan penyampaian dan pencapaian objektif kerja.</span></td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
+                        <td></td>
+                    </tr>
+                    <tr>
+                        <td style="text-align:center;font-weight:700;">C.</td>
+                        <td><strong>SIKAP &amp; KESELAMATAN</strong><br><span style="font-size:11px;">Etika komunikasi, disiplin diri serta pematuhan keselamatan di tempat kerja.</span></td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
+                        <td style="text-align:center;vertical-align:middle;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <table class="jpk-tbl" style="margin-bottom:16px;">
+                <tr>
+                    <td style="width:34%;font-weight:800;">KEPUTUSAN PENILAIAN / <span style="font-weight:400;font-style:italic;">RESULT</span></td>
+                    <td style="width:33%;text-align:center;font-weight:800;">
+                        ${isGraded && passed ? wrapRedHandOval('TERAMPIL') : '[ &nbsp; ] TERAMPIL'}
+                    </td>
+                    <td style="width:33%;text-align:center;font-weight:800;">
+                        ${isGraded && !passed ? wrapRedHandOval('BELUM TERAMPIL') : '[ &nbsp; ] BELUM TERAMPIL'}
+                    </td>
+                </tr>
+                <tr>
+                    <td style="font-weight:700;">ULASAN PEGAWAI PENILAI</td>
+                    <td colspan="2" style="height:48px;">${sub?.ps_comment ? esc(sub.ps_comment) : ''}</td>
+                </tr>
+            </table>
+
+            <table class="jpk-tbl">
+                <tr style="background:#f3f4f6;font-weight:800;text-align:center;">
+                    <td style="width:50%;">TANDATANGAN PELATIH</td>
+                    <td style="width:50%;">TANDATANGAN PENGAJAR / PEGAWAI PENILAI</td>
+                </tr>
+                <tr>
+                    <td style="height:105px;vertical-align:bottom;padding:10px;">
+                        <div style="font-size:11.5px;">Tarikh: ${sub?.submitted_at ? esc(formatDateMY(sub.submitted_at)) : '____________________'}</div>
+                    </td>
+                    <td style="height:105px;vertical-align:bottom;padding:10px;">
+                        ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:48px;object-fit:contain;margin-bottom:4px;">` : ''}
+                        ${ps?.full_name ? `<div style="font-size:11.5px;font-weight:800;">${esc(ps.full_name)}</div>` : '<div style="font-size:11.5px;">Nama: ____________________</div>'}
+                        <div style="font-size:11.5px;margin-top:3px;">Tarikh: ${sub?.ps_verified_at ? esc(formatDateMY(sub.ps_verified_at)) : '____________________'}</div>
+                    </td>
+                </tr>
+            </table>
+
+            ${renderFooter('', exam)}
+        `;
+    }
+
     function renderBackCoverHtml(opts = {}) {
         injectPaperStyles();
         const exam = opts.exam || {};
-        if (!hasBackCover(exam)) return '';
+        const jpkType = getJpkPaperType(exam);
+        if (jpkType === 'TUGASAN') return '';
+        if (jpkType === 'KERJA') return renderJpkKerjaBackCoverHtml(opts);
 
         const sub = opts.submission || null;
         const ps = opts.ps || null;
@@ -651,9 +865,15 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     return {
+        VERSION,
+        JPK_META_DELIM,
         TEMPLATE_LIST,
+        encodeJpkSubModules,
+        extractJpkMeta,
+        getJpkPaperType,
         isJpkCoreAbilities,
         hasBackCover,
+        renderJpkLogoImgHtml,
         injectPaperStyles,
         wrapRedHandOval,
         renderRunningHeader,
