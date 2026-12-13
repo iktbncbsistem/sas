@@ -1,4 +1,4 @@
-// js/student.js (v12 - Simpan Urutan Kotak Kanan Matching & Pagination Padat Tanpa Gap Besar)
+// js/student.js (v13 - Auto-Save 2 Lapisan Kalis Putus Internet: IndexedDB + LocalStorage + Cloud Sync + Auto-Resume + Offline Submit Queue)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -23,6 +23,15 @@ let tabSwitchCount = 0;
 let lastWarnTime = 0;
 let cameraGraceUntil = 0;
 let antiCheatBound = false;
+
+// Pemboleh ubah Auto-Save 2 Lapisan & Baris Gilir Luar Talian (v13)
+let localSaveDebounceTimer = null;
+let cloudSyncInterval = null;
+let offlineRetryInterval = null;
+let cloudDraftDirty = false;
+let cloudDraftSyncing = false;
+let cloudDraftTableAvailable = true;
+let pendingSubmissionState = null; // { reason, sealedAt } jika menunggu internet pulih
 
 const canvasCtxMap = {};
 const canvasHistoryMap = {};
@@ -105,45 +114,698 @@ window.addEventListener('focus', () => {
     }
 });
 
+// =========================================================================
+// ENJIN AUTO-SAVE 2 LAPISAN (INDEXEDDB + LOCALSTORAGE + SUPABASE CLOUD SYNC)
+// =========================================================================
+const IDB_NAME = 'sas_exam_autosave_v13';
+const IDB_STORE = 'exam_drafts_store';
+let idbPromise = null;
+
+function openOfflineDraftDB() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+        if (!window.indexedDB) { resolve(null); return; }
+        try {
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+                const db = e.target.result;
+                if (!db.objectStoreNames.contains(IDB_STORE)) {
+                    db.createObjectStore(IDB_STORE, { keyPath: 'draftKey' });
+                }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = () => resolve(null);
+        } catch (_) {
+            resolve(null);
+        }
+    });
+    return idbPromise;
+}
+
+async function idbPutDraft(record) {
+    const db = await openOfflineDraftDB();
+    if (!db) return false;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put(record);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+        } catch (_) {
+            resolve(false);
+        }
+    });
+}
+
+async function idbGetDraft(draftKey) {
+    const db = await openOfflineDraftDB();
+    if (!db) return null;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(IDB_STORE, 'readonly');
+            const req = tx.objectStore(IDB_STORE).get(draftKey);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+        } catch (_) {
+            resolve(null);
+        }
+    });
+}
+
+async function idbDeleteDraft(draftKey) {
+    const db = await openOfflineDraftDB();
+    if (!db) return;
+    return new Promise((resolve) => {
+        try {
+            const tx = db.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).delete(draftKey);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+        } catch (_) {
+            resolve();
+        }
+    });
+}
+
+function getStudentKeyPart() {
+    return studentProfile?.ic_number || 'anon';
+}
+
 function getDraftStorageKey(examId, attempt) {
+    return `sas_v13_draft_${getStudentKeyPart()}_${examId}_${attempt || 1}`;
+}
+
+function getLegacyV12Key(examId, attempt) {
     return `sas_v12_draft_${examId}_${attempt || 1}`;
 }
 
-function saveLocalDraft() {
-    if (!activeExam) return;
+function getActiveSessionPointerKey(icNumber) {
+    return `sas_v13_active_session_${icNumber || getStudentKeyPart()}`;
+}
+
+function buildLiteAnswersMap(srcMap) {
+    const lite = {};
+    Object.keys(srcMap || {}).forEach((qId) => {
+        const a = srcMap[qId];
+        if (!a) return;
+        const copy = { ...a };
+        // Elakkan QuotaExceededError pada localStorage & Cloud Draft bagi gambar/PDF besar (IndexedDB simpan penuh)
+        if (copy.fileDataUrl && copy.fileDataUrl.length > 45000) {
+            delete copy.fileDataUrl;
+            copy.hasLocalAttachment = true;
+        }
+        lite[qId] = copy;
+    });
+    return lite;
+}
+
+function buildShuffledOrderMap(questions) {
+    const map = {};
+    (questions || []).forEach((q) => {
+        if ((q.question_type || 'MCQ') === 'MCQ' && Array.isArray(q.shuffledOptions)) {
+            map[q.id] = q.shuffledOptions.map((o) => o.orig);
+        }
+    });
+    return map;
+}
+
+function ensureAutoSaveStatusNode() {
+    let node = document.getElementById('autosave-status-lbl');
+    if (node) return node;
+    const prog = document.getElementById('answer-progress');
+    if (prog && prog.parentElement) {
+        const spans = prog.parentElement.querySelectorAll('span');
+        if (spans.length >= 2) {
+            node = spans[1];
+            node.id = 'autosave-status-lbl';
+            return node;
+        }
+    }
+    return null;
+}
+
+function formatTimeShort(ts = Date.now()) {
     try {
-        localStorage.setItem(getDraftStorageKey(activeExam.id, activeExam.next_attempt), JSON.stringify({
-            answersMap,
+        return new Date(ts).toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (_) {
+        return '';
+    }
+}
+
+function updateAutoSaveIndicator(state, extraText = '') {
+    const el = ensureAutoSaveStatusNode();
+    if (!el) return;
+    if (!navigator.onLine || state === 'offline') {
+        el.style.color = '#ffd33d';
+        el.textContent = `🟠 Tiada Internet — Tersimpan di Peranti (${formatTimeShort()})`;
+    } else if (state === 'saving') {
+        el.style.color = '#79c0ff';
+        el.textContent = '🟡 Menyimpan jawapan...';
+    } else if (state === 'syncing') {
+        el.style.color = '#79c0ff';
+        el.textContent = '🔄 Menyegerak ke Pelayan...';
+    } else if (state === 'queued') {
+        el.style.color = '#ffd33d';
+        el.textContent = '📡 Jawapan Dikunci — Menunggu Internet Pulih...';
+    } else {
+        el.style.color = '#56d364';
+        el.textContent = `🟢 Auto-Simpan (${extraText || formatTimeShort()})`;
+    }
+}
+
+function isNetworkError(err) {
+    if (!navigator.onLine) return true;
+    const msg = String(err?.message || err || '').toLowerCase();
+    return (
+        msg.includes('failed to fetch') ||
+        msg.includes('networkerror') ||
+        msg.includes('network request failed') ||
+        msg.includes('load failed') ||
+        msg.includes('internet') ||
+        msg.includes('timeout') ||
+        msg.includes('502') ||
+        msg.includes('503') ||
+        msg.includes('504')
+    );
+}
+
+// Lapisan 1: Simpan serta-merta ke LocalStorage (sinkron <1ms) + IndexedDB (penuh bersama gambar/lukisan/PDF)
+function saveLocalDraft(opts = {}) {
+    if (!activeExam) return;
+    const immediate = Boolean(opts.immediate);
+    const attemptNo = Number(activeExam.next_attempt) || 1;
+    const draftKey = getDraftStorageKey(activeExam.id, attemptNo);
+    const now = Date.now();
+    const status = pendingSubmissionState ? 'PENDING_FINAL_SUBMIT' : 'IN_PROGRESS';
+
+    updateAutoSaveIndicator('saving');
+    cloudDraftDirty = true;
+
+    // 1A. Tulis salinan ringan secara sinkron ke localStorage supaya tutup tab / elektrik terputus tak hilang teks & MCQ
+    try {
+        const litePayload = {
+            draftKey,
+            studentIc: studentProfile?.ic_number || '',
+            examId: activeExam.id,
+            attempt: attemptNo,
+            exam: activeExam,
+            shuffledMap: buildShuffledOrderMap(examQuestions),
+            answersLite: buildLiteAnswersMap(answersMap),
             examEndTimeMs,
-            tabSwitchCount
+            tabSwitchCount,
+            status,
+            pendingReason: pendingSubmissionState?.reason || null,
+            sealedAt: pendingSubmissionState?.sealedAt || null,
+            updatedAt: now
+        };
+        localStorage.setItem(draftKey, JSON.stringify(litePayload));
+        localStorage.setItem(getActiveSessionPointerKey(), JSON.stringify({
+            draftKey,
+            examId: activeExam.id,
+            attempt: attemptNo,
+            status,
+            updatedAt: now
         }));
     } catch (_) {}
+
+    // 1B. Tulis rekod penuh (termasuk gambar kamera, PDF, kanvas lukisan & senarai soalan penuh) ke IndexedDB
+    const writeFullToIdb = async () => {
+        const fullRecord = {
+            draftKey,
+            studentIc: studentProfile?.ic_number || '',
+            examId: activeExam.id,
+            attempt: attemptNo,
+            exam: activeExam,
+            examQuestions,
+            answersMap,
+            examEndTimeMs,
+            tabSwitchCount,
+            status,
+            pendingReason: pendingSubmissionState?.reason || null,
+            sealedAt: pendingSubmissionState?.sealedAt || null,
+            updatedAt: Date.now()
+        };
+        await idbPutDraft(fullRecord);
+        if (pendingSubmissionState) {
+            updateAutoSaveIndicator('queued');
+        } else {
+            updateAutoSaveIndicator(navigator.onLine ? 'saved' : 'offline');
+        }
+    };
+
+    if (localSaveDebounceTimer) clearTimeout(localSaveDebounceTimer);
+    if (immediate) {
+        writeFullToIdb();
+    } else {
+        localSaveDebounceTimer = setTimeout(writeFullToIdb, 220);
+    }
 }
 
-function clearLocalDraft(exam) {
+async function loadCombinedLocalDraft(examId, attempt) {
+    const attemptNo = Number(attempt) || 1;
+    const draftKey = getDraftStorageKey(examId, attemptNo);
+    const idbRec = await idbGetDraft(draftKey);
+
+    let lsRec = null;
+    try {
+        const raw = localStorage.getItem(draftKey) || localStorage.getItem(getLegacyV12Key(examId, attemptNo));
+        if (raw) lsRec = JSON.parse(raw);
+    } catch (_) {}
+
+    if (!idbRec && !lsRec) return null;
+
+    // Gabungkan jawapan penuh IndexedDB (ada gambar/kanvas) dengan jawapan teks terkini dari localStorage
+    const mergedAnswers = { ...(idbRec?.answersMap || {}) };
+    const lsAns = lsRec?.answersLite || lsRec?.answersMap || {};
+    if (!idbRec || (lsRec?.updatedAt || 0) >= (idbRec?.updatedAt || 0)) {
+        Object.keys(lsAns).forEach((qId) => {
+            const prevFull = mergedAnswers[qId] || {};
+            const newerLite = lsAns[qId] || {};
+            mergedAnswers[qId] = {
+                ...prevFull,
+                ...newerLite,
+                fileDataUrl: newerLite.fileDataUrl || prevFull.fileDataUrl,
+                fileMime: newerLite.fileMime || prevFull.fileMime,
+                fileName: newerLite.fileName || prevFull.fileName,
+                sizeKb: newerLite.sizeKb || prevFull.sizeKb,
+                hasCanvas: newerLite.hasCanvas || prevFull.hasCanvas
+            };
+        });
+    }
+
+    return {
+        draftKey,
+        exam: idbRec?.exam || lsRec?.exam || null,
+        examQuestions: idbRec?.examQuestions || null,
+        shuffledMap: lsRec?.shuffledMap || buildShuffledOrderMap(idbRec?.examQuestions),
+        answersMap: mergedAnswers,
+        examEndTimeMs: lsRec?.examEndTimeMs || idbRec?.examEndTimeMs || 0,
+        tabSwitchCount: Math.max(Number(lsRec?.tabSwitchCount) || 0, Number(idbRec?.tabSwitchCount) || 0),
+        status: lsRec?.status || idbRec?.status || 'IN_PROGRESS',
+        pendingReason: lsRec?.pendingReason || idbRec?.pendingReason || null,
+        sealedAt: lsRec?.sealedAt || idbRec?.sealedAt || null,
+        updatedAt: Math.max(Number(lsRec?.updatedAt) || 0, Number(idbRec?.updatedAt) || 0)
+    };
+}
+
+async function clearLocalDraft(exam) {
     if (!exam) return;
-    try { localStorage.removeItem(getDraftStorageKey(exam.id, exam.next_attempt)); } catch (_) {}
+    const attemptNo = Number(exam.next_attempt) || 1;
+    const draftKey = getDraftStorageKey(exam.id, attemptNo);
+    try {
+        localStorage.removeItem(draftKey);
+        localStorage.removeItem(getLegacyV12Key(exam.id, attemptNo));
+        localStorage.removeItem(getActiveSessionPointerKey());
+    } catch (_) {}
+    await idbDeleteDraft(draftKey);
+
+    // Bersihkan draf awan jika jadual exam_drafts aktif
+    if (cloudDraftTableAvailable && navigator.onLine && studentProfile?.ic_number) {
+        try {
+            await supabaseClient
+                .from('exam_drafts')
+                .delete()
+                .eq('student_ic', studentProfile.ic_number)
+                .eq('exam_id', exam.id)
+                .eq('attempt_no', attemptNo);
+        } catch (_) {}
+    }
 }
 
+// Lapisan 2: Segerak Draf Awan Berkala ke Supabase (Pemulihan Silang-Peranti jika PC Makmal Rosak)
+async function syncDraftToCloud(force = false) {
+    if (!activeExam || !studentProfile?.ic_number) return;
+    if (!cloudDraftTableAvailable || !navigator.onLine) return;
+    if (!force && !cloudDraftDirty) return;
+    if (cloudDraftSyncing) return;
+
+    cloudDraftSyncing = true;
+    const attemptNo = Number(activeExam.next_attempt) || 1;
+    const realQs = examQuestions.filter((q) => (q.question_type || 'MCQ') !== 'ARAHAN');
+    const answeredCount = realQs.filter(isQuestionAnswered).length;
+
+    try {
+        updateAutoSaveIndicator('syncing');
+        const payload = {
+            student_ic: studentProfile.ic_number,
+            exam_id: activeExam.id,
+            attempt_no: attemptNo,
+            answers_data: {
+                answersLite: buildLiteAnswersMap(answersMap),
+                shuffledMap: buildShuffledOrderMap(examQuestions)
+            },
+            answered_count: answeredCount,
+            tab_switches: tabSwitchCount,
+            exam_end_time_ms: examEndTimeMs,
+            updated_at: new Date().toISOString()
+        };
+
+        const { error } = await supabaseClient
+            .from('exam_drafts')
+            .upsert(payload, { onConflict: 'student_ic,exam_id,attempt_no' });
+
+        if (error) {
+            const em = String(error.message || '').toLowerCase();
+            if (error.code === '42P01' || error.code === 'PGRST205' || em.includes('exam_drafts') || em.includes('does not exist')) {
+                // Jadual pilihan exam_drafts belum dicipta; kekalkan Lapisan 1 tanpa ralat
+                cloudDraftTableAvailable = false;
+            }
+        } else {
+            cloudDraftDirty = false;
+        }
+    } catch (_) {
+        // Abaikan ralat rangkaian sementara; akan dicuba semula secara automatik
+    } finally {
+        cloudDraftSyncing = false;
+        if (pendingSubmissionState) updateAutoSaveIndicator('queued');
+        else updateAutoSaveIndicator(navigator.onLine ? 'saved' : 'offline');
+    }
+}
+
+async function fetchCloudDraftIfAny(examId, attempt) {
+    if (!cloudDraftTableAvailable || !navigator.onLine || !studentProfile?.ic_number) return null;
+    try {
+        const { data, error } = await supabaseClient
+            .from('exam_drafts')
+            .select('*')
+            .eq('student_ic', studentProfile.ic_number)
+            .eq('exam_id', examId)
+            .eq('attempt_no', Number(attempt) || 1)
+            .maybeSingle();
+
+        if (error) {
+            const em = String(error.message || '').toLowerCase();
+            if (error.code === '42P01' || error.code === 'PGRST205' || em.includes('exam_drafts')) {
+                cloudDraftTableAvailable = false;
+            }
+            return null;
+        }
+        return data || null;
+    } catch (_) {
+        return null;
+    }
+}
+
+function startCloudDraftSyncLoop() {
+    if (cloudSyncInterval) clearInterval(cloudSyncInterval);
+    cloudSyncInterval = setInterval(() => {
+        if (examRunning && cloudDraftDirty && navigator.onLine) {
+            syncDraftToCloud(false);
+        }
+    }, 15000);
+}
+
+function stopCloudDraftSyncLoop() {
+    if (cloudSyncInterval) {
+        clearInterval(cloudSyncInterval);
+        cloudSyncInterval = null;
+    }
+}
+
+// Pastikan draf disimpan serta-merta jika pelayar ditutup / refresh / komputer tidur
+window.addEventListener('pagehide', () => {
+    if (activeExam && (examRunning || pendingSubmissionState)) {
+        saveLocalDraft({ immediate: true });
+    }
+});
+window.addEventListener('beforeunload', () => {
+    if (activeExam && (examRunning || pendingSubmissionState)) {
+        saveLocalDraft({ immediate: true });
+    }
+});
+
+// Pengesan status sambungan internet masa-nyata
+window.addEventListener('offline', () => {
+    if (activeExam) {
+        saveLocalDraft({ immediate: true });
+        updateAutoSaveIndicator('offline');
+    }
+});
+
+window.addEventListener('online', async () => {
+    if (pendingSubmissionState && activeExam && !isSubmitting) {
+        updateAutoSaveIndicator('syncing');
+        await submitFinalExam(pendingSubmissionState.reason || 'NORMAL');
+    } else if (examRunning && activeExam) {
+        updateAutoSaveIndicator('syncing');
+        await syncDraftToCloud(true);
+    }
+});
+
+// =========================================================================
+// PAPARAN BARIS GILIR HANTAR LUAR TALIAN (JIKA INTERNET MATI SEMASA HANTAR)
+// =========================================================================
+function renderOfflineSubmitBanner(errMsg = '') {
+    let box = document.getElementById('offline-submit-banner');
+    if (!box) {
+        box = document.createElement('div');
+        box.id = 'offline-submit-banner';
+        box.style.cssText = 'max-width:820px;margin:18px auto 0;padding:0 14px;';
+        const submitBtnWrap = document.getElementById('btn-submit-exam')?.parentElement;
+        if (submitBtnWrap && submitBtnWrap.parentElement) {
+            submitBtnWrap.parentElement.insertBefore(box, submitBtnWrap);
+        } else {
+            viewExam.appendChild(box);
+        }
+    }
+
+    const realQs = examQuestions.filter((q) => (q.question_type || 'MCQ') !== 'ARAHAN');
+    const ansCount = realQs.filter(isQuestionAnswered).length;
+
+    box.classList.remove('hidden');
+    box.innerHTML = `
+        <div style="background:#fffbdd;border:2px solid #d4a72c;border-radius:10px;padding:16px 18px;box-shadow:0 4px 14px rgba(0,0,0,0.2);">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+                <span style="font-size:24px;">📡</span>
+                <div>
+                    <div style="font-weight:800;font-size:14.5px;color:#735c0f;">
+                        Sambungan Internet Terputus — Jawapan Akhir Anda Telah Disimpan &amp; Dikunci Selamat!
+                    </div>
+                    <div style="font-size:12.5px;color:#735c0f;">
+                        <strong>${ansCount} / ${realQs.length}</strong> jawapan telah disimpan di dalam memori peranti ini pada <strong>${formatTimeShort(pendingSubmissionState?.sealedAt || Date.now())}</strong>.
+                    </div>
+                </div>
+            </div>
+            <p style="font-size:12.5px;color:#5c4808;margin:8px 0 12px;">
+                <strong>Jangan risau:</strong> Sistem sedang memantau talian dan akan <strong>menghantar kertas anda secara automatik</strong> sebaik sahaja Wi-Fi / internet kembali pulih. Anda juga boleh memuat turun fail sandaran jawapan di bawah sebagai bukti kecemasan kepada Pengajar.
+                ${errMsg ? `<br><span style="font-size:11.5px;color:#9a6700;">Status teknikal: ${escapeHtml(errMsg)}</span>` : ''}
+            </p>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                <button type="button" id="btn-retry-offline-submit" class="btn btn-primary">🔄 Cuba Hantar Sekarang</button>
+                <button type="button" id="btn-download-backup-json" class="btn btn-outline">💾 Muat Turun Fail Sandaran Jawapan (.json)</button>
+            </div>
+        </div>
+    `;
+
+    box.querySelector('#btn-retry-offline-submit')?.addEventListener('click', async () => {
+        if (!isSubmitting && activeExam) {
+            await submitFinalExam(pendingSubmissionState?.reason || 'NORMAL');
+        }
+    });
+
+    box.querySelector('#btn-download-backup-json')?.addEventListener('click', () => {
+        activateCameraGrace();
+        const backupObj = {
+            exported_at: new Date().toISOString(),
+            student_name: studentProfile?.full_name || '',
+            student_ic: studentProfile?.ic_number || '',
+            exam_id: activeExam?.id || '',
+            paper_code: activeExam?.paper_code || '',
+            exam_title: activeExam?.title || '',
+            attempt: activeExam?.next_attempt || 1,
+            reason: pendingSubmissionState?.reason || 'NORMAL',
+            tab_switches: tabSwitchCount,
+            answers: answersMap
+        };
+        const blob = new Blob([JSON.stringify(backupObj, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Sandaran_Jawapan_${(studentProfile?.ic_number || 'Pelajar')}_${(activeExam?.paper_code || 'Kertas').replace(/[^a-zA-Z0-9]/g, '_')}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+    });
+}
+
+function hideOfflineSubmitBanner() {
+    document.getElementById('offline-submit-banner')?.classList.add('hidden');
+}
+
+function setExamInputsLocked(locked) {
+    const container = document.getElementById('digital-questions-container');
+    if (!container) return;
+    container.style.pointerEvents = locked ? 'none' : '';
+    container.style.opacity = locked ? '0.88' : '1';
+}
+
+function startOfflineSubmitAutoRetry() {
+    if (offlineRetryInterval) clearInterval(offlineRetryInterval);
+    offlineRetryInterval = setInterval(async () => {
+        if (!pendingSubmissionState || !activeExam || isSubmitting) return;
+        if (navigator.onLine) {
+            await submitFinalExam(pendingSubmissionState.reason || 'NORMAL');
+        }
+    }, 6000);
+}
+
+function stopOfflineSubmitAutoRetry() {
+    if (offlineRetryInterval) {
+        clearInterval(offlineRetryInterval);
+        offlineRetryInterval = null;
+    }
+}
+
+// Semak & pulihkan sesi penilaian aktif atau penghantaran tertangguh selepas refresh / gangguan elektrik / offline
+async function tryAutoResumeActiveSessionIfAny() {
+    if (!studentProfile?.ic_number) return false;
+    let ptr = null;
+    try {
+        const rawPtr = localStorage.getItem(getActiveSessionPointerKey(studentProfile.ic_number));
+        if (rawPtr) ptr = JSON.parse(rawPtr);
+    } catch (_) {}
+    if (!ptr?.examId) return false;
+
+    // Jika dalam talian, semak dahulu sama ada kertas ini sebenarnya sudah berjaya dihantar
+    if (navigator.onLine) {
+        try {
+            const { data: exRow } = await supabaseClient
+                .from('student_exams_view')
+                .select('id, already_submitted, next_attempt')
+                .eq('id', ptr.examId)
+                .maybeSingle();
+            if (exRow?.already_submitted && Number(exRow.next_attempt || 1) === Number(ptr.attempt || 1)) {
+                await clearLocalDraft({ id: ptr.examId, next_attempt: ptr.attempt });
+                return false;
+            }
+        } catch (_) {}
+    }
+
+    const saved = await loadCombinedLocalDraft(ptr.examId, ptr.attempt);
+    if (!saved || !saved.exam) return false;
+
+    // Jika examQuestions penuh tiada dalam IndexedDB (cth pelayar padam IDB tetapi localStorage masih ada) & online, cuba muat semula
+    let questionsToUse = saved.examQuestions;
+    if ((!Array.isArray(questionsToUse) || !questionsToUse.length) && navigator.onLine) {
+        try {
+            const { data: qRows } = await supabaseClient
+                .from('exam_questions')
+                .select('*')
+                .eq('exam_id', ptr.examId)
+                .order('question_no', { ascending: true });
+            if (Array.isArray(qRows) && qRows.length) {
+                questionsToUse = applyShuffledOrderMap(qRows, saved.shuffledMap);
+            }
+        } catch (_) {}
+    }
+    if (!Array.isArray(questionsToUse) || !questionsToUse.length) return false;
+
+    activeExam = saved.exam;
+    examQuestions = questionsToUse;
+    answersMap = saved.answersMap || {};
+    tabSwitchCount = Number(saved.tabSwitchCount) || 0;
+    examEndTimeMs = saved.examEndTimeMs || (Date.now() + ((Number(activeExam.duration_minutes) || 30) * 60 * 1000));
+    lastWarnTime = Date.now();
+
+    document.getElementById('active-exam-title').textContent =
+        `${activeExam.paper_code ? `[${activeExam.paper_code}] ` : ''}${activeExam.title}`;
+
+    updateWarnBadgeUI();
+    renderDigitalQuestions();
+    showMainView(viewExam);
+
+    if (saved.status === 'PENDING_FINAL_SUBMIT') {
+        pendingSubmissionState = {
+            reason: saved.pendingReason || 'NORMAL',
+            sealedAt: saved.sealedAt || saved.updatedAt || Date.now()
+        };
+        examRunning = false;
+        setExamInputsLocked(true);
+        updateAutoSaveIndicator('queued');
+        renderOfflineSubmitBanner();
+        startOfflineSubmitAutoRetry();
+        if (navigator.onLine) {
+            setTimeout(() => submitFinalExam(pendingSubmissionState.reason), 600);
+        }
+        return true;
+    }
+
+    pendingSubmissionState = null;
+    setExamInputsLocked(false);
+    hideOfflineSubmitBanner();
+    examRunning = true;
+    updateAutoSaveIndicator(navigator.onLine ? 'saved' : 'offline');
+    bindAntiCheatEvents();
+    startCountdownTimer();
+    startCloudDraftSyncLoop();
+    return true;
+}
+
+function applyShuffledOrderMap(rawQuestions, shuffledMap) {
+    return [...rawQuestions]
+        .sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
+        .map((q) => {
+            if ((q.question_type || 'MCQ') !== 'MCQ') return q;
+            const baseOpts = [
+                { orig: 'A', text: q.option_a },
+                { orig: 'B', text: q.option_b },
+                { orig: 'C', text: q.option_c },
+                { orig: 'D', text: q.option_d }
+            ];
+            const savedOrder = shuffledMap?.[q.id];
+            if (Array.isArray(savedOrder) && savedOrder.length === 4) {
+                const ordered = savedOrder
+                    .map((origLet) => baseOpts.find((o) => o.orig === origLet))
+                    .filter(Boolean);
+                if (ordered.length === 4) return { ...q, shuffledOptions: ordered };
+            }
+            return { ...q, shuffledOptions: shuffleArray(baseOpts) };
+        });
+}
+
+// =========================================================================
+// INIT & PORTAL PELAJAR
+// =========================================================================
 async function initStudent() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session) { window.location.replace('index.html'); return; }
 
-    const { data: profile } = await supabaseClient
-        .from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+    const cachedProfileKey = `sas_v13_student_profile_${session.user.id}`;
+    let student = null;
 
-    if (profile && ['lecturer', 'pvs', 'admin'].includes(profile.role)) {
-        window.location.replace('lecturer.html');
-        return;
+    if (navigator.onLine) {
+        try {
+            const { data: profile } = await supabaseClient
+                .from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+
+            if (profile && ['lecturer', 'pvs', 'admin'].includes(profile.role)) {
+                window.location.replace('lecturer.html');
+                return;
+            }
+
+            const { data: stRow, error } = await supabaseClient
+                .from('students_master')
+                .select('*')
+                .eq('user_id', session.user.id)
+                .maybeSingle();
+
+            if (!error && stRow) {
+                student = stRow;
+                try { localStorage.setItem(cachedProfileKey, JSON.stringify(stRow)); } catch (_) {}
+            }
+        } catch (_) {}
     }
 
-    const { data: student, error } = await supabaseClient
-        .from('students_master')
-        .select('*')
-        .eq('user_id', session.user.id)
-        .maybeSingle();
+    // Sandaran luar talian: jika pelajar ter-refresh halaman ketika Wi-Fi terputus, guna profil cache supaya sesi tak terkeluar!
+    if (!student) {
+        try {
+            const cachedRaw = localStorage.getItem(cachedProfileKey);
+            if (cachedRaw) student = JSON.parse(cachedRaw);
+        } catch (_) {}
+    }
 
-    if (error || !student) {
+    if (!student) {
         window.location.replace('index.html');
         return;
     }
@@ -163,14 +825,22 @@ async function initStudent() {
     renderPassportSettingsUI();
     renderPortfolioSemButtons();
 
+    // Semak dahulu jika ada kertas penilaian yang sedang berjalan / tertangguh hantar akibat gangguan internet/refresh
+    const resumed = await tryAutoResumeActiveSessionIfAny();
+
     if ((student.status || 'Aktif') !== 'Aktif') {
         document.getElementById('exam-list-container').innerHTML =
             `<div class="exam-row" style="color:#cf222e;">Akses penilaian ditutup kerana status latihan anda ialah "${escapeHtml(student.status)}".</div>`;
-    } else {
+    } else if (navigator.onLine) {
         await loadAvailableExams();
+    } else if (!resumed) {
+        document.getElementById('exam-list-container').innerHTML =
+            '<div class="exam-row" style="color:#9a6700;">🟠 Tiada sambungan internet buat masa ini. Sila sambung semula ke rangkaian untuk memuatkan senarai penilaian baharu.</div>';
     }
 
-    await refreshPortfolioInboxBadge();
+    if (navigator.onLine) {
+        await refreshPortfolioInboxBadge();
+    }
 }
 
 document.getElementById('tab-btn-hall').addEventListener('click', () => {
@@ -206,7 +876,7 @@ async function loadAvailableExams() {
         return;
     }
 
-    exams.forEach((ex) => {
+    for (const ex of exams) {
         const row = document.createElement('div');
         row.className = 'exam-row';
 
@@ -215,12 +885,22 @@ async function loadAvailableExams() {
             ? `<span class="repeat-badge">Ulangan ${nextAtt - 1}</span>`
             : '';
 
+        let savedDraft = null;
+        if (!ex.already_submitted) {
+            savedDraft = await loadCombinedLocalDraft(ex.id, nextAtt);
+        }
+        const savedAnsCount = savedDraft?.answersMap ? Object.keys(savedDraft.answersMap).length : 0;
+        const draftBadgeHtml = (!ex.already_submitted && savedAnsCount > 0)
+            ? `<span class="status-done" style="background:#ddf4ff;color:#0969da;border-color:#80ccff;">💾 Draf Tersimpan (${savedAnsCount} jawapan)</span>`
+            : '';
+
         const left = document.createElement('div');
         const subj = ex.subject_code ? `${ex.subject_code} ${ex.subject_name || ''}`.trim() : ex.course_name;
         left.innerHTML = `
             <div class="exam-title">
                 <span>${ex.paper_code ? `[${escapeHtml(ex.paper_code)}] ` : ''}${escapeHtml(ex.title)}</span>
                 ${repBadgeHtml}
+                ${draftBadgeHtml}
             </div>
             <div class="exam-meta">
                 ${escapeHtml(ex.semester || 'Sem 1')} • ${escapeHtml(subj)} • ${ex.total_questions || 0} Soalan (${ex.total_marks || ex.total_questions || 0} Markah) • Tempoh: ${ex.duration_minutes || 30} Minit
@@ -234,14 +914,28 @@ async function loadAvailableExams() {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'btn btn-primary';
-            btn.textContent = nextAtt > 1 ? `Jawab Ulangan ${nextAtt - 1}` : 'Masuk Dewan & Jawab';
-            btn.addEventListener('click', () => promptPinAndStart(ex));
+            if (savedDraft && Array.isArray(savedDraft.examQuestions) && savedDraft.examQuestions.length) {
+                btn.textContent = '🔄 Sambung Menjawab';
+                btn.addEventListener('click', async () => {
+                    localStorage.setItem(getActiveSessionPointerKey(), JSON.stringify({
+                        draftKey: savedDraft.draftKey,
+                        examId: ex.id,
+                        attempt: nextAtt,
+                        status: savedDraft.status || 'IN_PROGRESS',
+                        updatedAt: Date.now()
+                    }));
+                    await tryAutoResumeActiveSessionIfAny();
+                });
+            } else {
+                btn.textContent = nextAtt > 1 ? `Jawab Ulangan ${nextAtt - 1}` : 'Masuk Dewan & Jawab';
+                btn.addEventListener('click', () => promptPinAndStart(ex));
+            }
             right.appendChild(btn);
         }
 
         row.append(left, right);
         container.appendChild(row);
-    });
+    }
 }
 
 function promptPinAndStart(exam) {
@@ -341,42 +1035,54 @@ async function launchDigitalExamSession(exam, rawQuestions) {
     activeExam = exam;
     answersMap = {};
     tabSwitchCount = 0;
+    pendingSubmissionState = null;
+    stopOfflineSubmitAutoRetry();
+    hideOfflineSubmitBanner();
+    setExamInputsLocked(false);
 
     if (!String(exam.title || '').includes('TUGASAN')) {
         try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
     }
 
-    examQuestions = [...rawQuestions]
-        .sort((a, b) => (a.question_no || 1) - (b.question_no || 1))
-        .map((q) => ((q.question_type || 'MCQ') === 'MCQ' ? {
-            ...q,
-            shuffledOptions: shuffleArray([
-                { orig: 'A', text: q.option_a },
-                { orig: 'B', text: q.option_b },
-                { orig: 'C', text: q.option_c },
-                { orig: 'D', text: q.option_d }
-            ])
-        } : q));
-
     const durMs = (Number(exam.duration_minutes) || 30) * 60 * 1000;
     examEndTimeMs = Date.now() + durMs;
-    try {
-        const savedRaw = localStorage.getItem(getDraftStorageKey(exam.id, exam.next_attempt));
-        if (savedRaw) {
-            const parsed = JSON.parse(savedRaw);
-            if (parsed?.answersMap) answersMap = parsed.answersMap;
-            if (parsed?.examEndTimeMs && parsed.examEndTimeMs > Date.now()) examEndTimeMs = parsed.examEndTimeMs;
-            if (parsed?.tabSwitchCount) tabSwitchCount = parsed.tabSwitchCount;
+
+    // 1. Cuba pulihkan draf daripada peranti tempatan (IndexedDB + LocalStorage)
+    let savedLocal = await loadCombinedLocalDraft(exam.id, exam.next_attempt);
+    let savedShuffledMap = savedLocal?.shuffledMap || null;
+
+    if (savedLocal) {
+        if (savedLocal.answersMap) answersMap = savedLocal.answersMap;
+        if (savedLocal.examEndTimeMs && savedLocal.examEndTimeMs > Date.now()) examEndTimeMs = savedLocal.examEndTimeMs;
+        if (savedLocal.tabSwitchCount) tabSwitchCount = savedLocal.tabSwitchCount;
+    } else {
+        // 2. Jika tiada draf pada peranti ini (cth: pelajar tukar PC kerana PC asal rosak), semak draf awan Supabase
+        const cloudDraft = await fetchCloudDraftIfAny(exam.id, exam.next_attempt);
+        if (cloudDraft) {
+            if (cloudDraft.answers_data?.answersLite) answersMap = cloudDraft.answers_data.answersLite;
+            if (cloudDraft.answers_data?.shuffledMap) savedShuffledMap = cloudDraft.answers_data.shuffledMap;
+            if (cloudDraft.exam_end_time_ms && Number(cloudDraft.exam_end_time_ms) > Date.now()) {
+                examEndTimeMs = Number(cloudDraft.exam_end_time_ms);
+            }
+            if (cloudDraft.tab_switches) tabSwitchCount = Number(cloudDraft.tab_switches) || 0;
         }
-    } catch (_) {}
+    }
+
+    if (Array.isArray(savedLocal?.examQuestions) && savedLocal.examQuestions.length === rawQuestions.length) {
+        examQuestions = savedLocal.examQuestions;
+    } else {
+        examQuestions = applyShuffledOrderMap(rawQuestions, savedShuffledMap);
+    }
 
     document.getElementById('active-exam-title').textContent =
         `${exam.paper_code ? `[${exam.paper_code}] ` : ''}${exam.title}`;
 
+    lastWarnTime = Date.now();
     updateWarnBadgeUI();
     renderDigitalQuestions();
     examRunning = true;
-    saveLocalDraft();
+    saveLocalDraft({ immediate: true });
+    startCloudDraftSyncLoop();
     bindAntiCheatEvents();
     startCountdownTimer();
     showMainView(viewExam);
@@ -676,7 +1382,7 @@ function bindTextAndSnapInputs(q, bodyWrap) {
                     <div style="font-size:11.5px;font-weight:700;color:#1a7f37;">✓ Gambar disimpan (${approxKb} KB)</div>
                 `;
             }
-            saveLocalDraft();
+            saveLocalDraft({ immediate: true });
             clearQuestionError(q.id);
         } catch (err) {
             window.alert('Gagal memproses fail: ' + err.message);
@@ -692,6 +1398,9 @@ function bindTextAndSnapInputs(q, bodyWrap) {
         saveLocalDraft();
         if (txtInp.value.trim().length > 0) clearQuestionError(q.id);
         else updateAnswerProgress();
+    });
+    txtInp?.addEventListener('blur', () => {
+        saveLocalDraft({ immediate: true });
     });
 }
 
@@ -944,8 +1653,8 @@ function isQuestionAnswered(q) {
     if (!a) return false;
     if (qType === 'MCQ') return Boolean(a.selected_option);
     if (qType === 'MATCHING') return (a.matchCount || 0) >= (q.matching_left?.length || 1);
-    if (qType === 'LUKISAN_KANVAS') return Boolean(a.hasCanvas && a.fileDataUrl);
-    return Boolean(a.fileDataUrl || (a.answer_text && a.answer_text.trim().length > 0));
+    if (qType === 'LUKISAN_KANVAS') return Boolean(a.hasCanvas && (a.fileDataUrl || a.uploadedUrl));
+    return Boolean(a.fileDataUrl || a.uploadedUrl || (a.answer_text && a.answer_text.trim().length > 0));
 }
 
 function clearQuestionError(qId) {
@@ -993,14 +1702,15 @@ function bindAntiCheatEvents() {
     antiCheatBound = true;
 
     const recordViolation = () => {
-        if (!examRunning || isSubmitting) return;
+        if (!examRunning || isSubmitting || pendingSubmissionState) return;
         if (String(activeExam?.title || '').includes('TUGASAN')) return;
         if (Date.now() < cameraGraceUntil) return;
         if (Date.now() - lastWarnTime < 1500) return;
         lastWarnTime = Date.now();
 
         tabSwitchCount++;
-        saveLocalDraft();
+        saveLocalDraft({ immediate: true });
+        if (navigator.onLine) syncDraftToCloud(true);
         updateWarnBadgeUI();
 
         if (tabSwitchCount >= 3) {
@@ -1012,7 +1722,12 @@ function bindAntiCheatEvents() {
         }
     };
 
-    document.addEventListener('visibilitychange', () => { if (document.hidden) recordViolation(); });
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            if (activeExam && examRunning) saveLocalDraft({ immediate: true });
+            recordViolation();
+        }
+    });
     window.addEventListener('blur', recordViolation);
 }
 
@@ -1022,7 +1737,13 @@ document.getElementById('btn-resume-exam').addEventListener('click', async () =>
 });
 
 document.getElementById('btn-submit-exam').addEventListener('click', async () => {
-    if (!examRunning || isSubmitting) return;
+    if ((!examRunning && !pendingSubmissionState) || isSubmitting) return;
+
+    if (pendingSubmissionState) {
+        await submitFinalExam(pendingSubmissionState.reason || 'NORMAL');
+        return;
+    }
+
     let firstMissing = null;
     examQuestions.forEach((q) => {
         if ((q.question_type || 'MCQ') === 'ARAHAN') return;
@@ -1046,10 +1767,29 @@ async function submitFinalExam(reason = 'NORMAL') {
     isSubmitting = true;
     examRunning = false;
     if (timerInterval) clearInterval(timerInterval);
+    stopCloudDraftSyncLoop();
+
+    // Kunci draf akhir terlebih dahulu di dalam peranti sebelum cuba menghantar ke pelayan
+    if (!pendingSubmissionState) {
+        pendingSubmissionState = { reason, sealedAt: Date.now() };
+    }
+    saveLocalDraft({ immediate: true });
 
     const btn = document.getElementById('btn-submit-exam');
     btn.disabled = true;
     btn.textContent = 'Menyimpan & menghantar kertas jawapan...';
+
+    // Jika jelas tiada internet, terus aktifkan Baris Gilir Luar Talian tanpa menghilangkan jawapan
+    if (!navigator.onLine) {
+        setExamInputsLocked(true);
+        updateAutoSaveIndicator('queued');
+        renderOfflineSubmitBanner('Peranti sedang luar talian (Offline).');
+        startOfflineSubmitAutoRetry();
+        isSubmitting = false;
+        btn.disabled = false;
+        btn.textContent = '🔄 Cuba Hantar Semula Kertas Jawapan';
+        return;
+    }
 
     try {
         const itemsPayload = [];
@@ -1058,9 +1798,9 @@ async function submitFinalExam(reason = 'NORMAL') {
             if ((q.question_type || 'MCQ') === 'ARAHAN') continue;
 
             const ans = answersMap[q.id] || {};
-            let uploadedUrl = null;
+            let uploadedUrl = ans.uploadedUrl || null;
 
-            if (ans.fileDataUrl) {
+            if (!uploadedUrl && ans.fileDataUrl) {
                 const blob = dataUrlToBlob(ans.fileDataUrl);
                 const ext = ans.fileMime === 'application/pdf' ? 'pdf' : 'jpg';
                 const filePath = `jawapan_pelajar/${studentProfile.ic_number}_${activeExam.id}_${q.id}_${Date.now()}.${ext}`;
@@ -1070,6 +1810,10 @@ async function submitFinalExam(reason = 'NORMAL') {
 
                 if (upErr) throw new Error('Gagal memuat naik lampiran jawapan: ' + upErr.message);
                 uploadedUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(filePath).data.publicUrl;
+                // Simpan URL yang telah berjaya dimuat naik supaya jika terputus pada soalan seterusnya, tak perlu upload semula
+                ans.uploadedUrl = uploadedUrl;
+                answersMap[q.id] = ans;
+                saveLocalDraft({ immediate: true });
             }
 
             itemsPayload.push({
@@ -1088,10 +1832,20 @@ async function submitFinalExam(reason = 'NORMAL') {
         });
 
         if (error || !data?.success) {
-            throw new Error(data?.message || error?.message || 'Ralat menghantar jawapan.');
+            const srvMsg = String(data?.message || error?.message || 'Ralat menghantar jawapan.');
+            // Jika pelayan mengesahkan kertas sebenarnya telah pun diterima sebelum terputus tadi, anggap berjaya
+            if (!srvMsg.toLowerCase().includes('telah dihantar') && !srvMsg.toLowerCase().includes('already submitted')) {
+                throw new Error(srvMsg);
+            }
         }
 
-        clearLocalDraft(activeExam);
+        stopOfflineSubmitAutoRetry();
+        hideOfflineSubmitBanner();
+        setExamInputsLocked(false);
+        const finishedExam = activeExam;
+        pendingSubmissionState = null;
+        await clearLocalDraft(finishedExam);
+
         if (document.fullscreenElement && document.exitFullscreen) {
             try { await document.exitFullscreen(); } catch (_) {}
         }
@@ -1111,12 +1865,31 @@ async function submitFinalExam(reason = 'NORMAL') {
 
         showMainView(viewThankyou);
     } catch (err) {
-        examRunning = true;
-        window.alert(err.message);
+        if (isNetworkError(err)) {
+            setExamInputsLocked(true);
+            updateAutoSaveIndicator('queued');
+            renderOfflineSubmitBanner(err.message);
+            startOfflineSubmitAutoRetry();
+            btn.textContent = '🔄 Cuba Hantar Semula Kertas Jawapan';
+        } else {
+            // Ralat bukan rangkaian: benarkan pelajar semak semula jika masih ada masa
+            if (reason === 'NORMAL' && examEndTimeMs > Date.now()) {
+                pendingSubmissionState = null;
+                setExamInputsLocked(false);
+                examRunning = true;
+                startCountdownTimer();
+                startCloudDraftSyncLoop();
+            } else {
+                setExamInputsLocked(true);
+                renderOfflineSubmitBanner(err.message);
+                startOfflineSubmitAutoRetry();
+            }
+            window.alert(err.message);
+            btn.textContent = 'Hantar Kertas Jawapan Akhir ✓';
+        }
     } finally {
         isSubmitting = false;
         btn.disabled = false;
-        btn.textContent = 'Hantar Kertas Jawapan Akhir ✓';
     }
 }
 
@@ -1318,7 +2091,7 @@ async function loadPortfolioShelfData() {
                         <span>SET 3 • TEKNIKAL NOSS</span><span>${escapeHtml(studentProfile.course_code || 'NOSS')}</span>
                     </div>
                     <h3 style="margin:6px 0 2px;font-size:15px;color:#fff;">📙 Portfolio Pembangunan Kemahiran</h3>
-                    <div style="font-size:12px;opacity:0.85;">${escapeHtml(activePortfolioSem)}</div>
+                    <div style="font-size:12px;opacity:0.85;">${escapeHtml(studentProfile.course_code || 'NOSS')} • ${escapeHtml(activePortfolioSem)}</div>
                 </div>
                 <div class="panel-body">
                     <div style="font-weight:700;font-size:13px;margin-bottom:6px;">${tekCount} Evidens Difailkan</div>
@@ -1342,6 +2115,8 @@ document.getElementById('btn-ty-home').addEventListener('click', async () => {
 
 async function handleLogout() {
     if (timerInterval) clearInterval(timerInterval);
+    stopCloudDraftSyncLoop();
+    stopOfflineSubmitAutoRetry();
     await supabaseClient.auth.signOut();
     window.location.replace('index.html');
 }
