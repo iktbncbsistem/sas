@@ -207,7 +207,14 @@
             <!-- SEKSYEN 1: MAKLUMAT MUKA HADAPAN KERTAS SOALAN ILKBS -->
             <section class="panel">
                 <div class="panel-header">
-                    <h2>1. Maklumat Muka Hadapan Kertas Penilaian (Format ILKBS Version 3.1)</h2>
+                    <h2 id="sec1-cover-heading">1. Maklumat Muka Hadapan Kertas Penilaian</h2>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                        <label for="exam-cover-template" style="font-size:12px;font-weight:700;margin:0;color:var(--gh-muted);">Templat Kertas:</label>
+                        <select id="exam-cover-template" style="width:auto;padding:4px 10px;font-size:12.5px;font-weight:700;border:1.5px solid var(--gh-accent);border-radius:6px;background:#f0f8ff;color:#0969da;">
+                            <option value="UMUM_UJIAN_V31">ILKBS Version 3.1 (Subjek Umum / Teknikal)</option>
+                            <option value="JPK_CA_TUGASAN">JPK Core Abilities — Kertas Tugasan (Z-009)</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="panel-body">
                     <div class="grid-4">
@@ -271,9 +278,50 @@
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 0;">
+                    <div id="ilkbs-submodules-wrap" class="form-group" style="margin-bottom: 0;">
                         <label for="exam-sub-modules">Nombor &amp; Nama Sub Modul (Satu baris setiap sub-modul — dipapar pada Muka Hadapan Kertas)</label>
                         <textarea id="exam-sub-modules" rows="3" placeholder="2.1 MICROSOFT WORD&#10;2.2 MICROSOFT POWER POINT&#10;2.3 MICROSOFT EXCEL"></textarea>
+                    </div>
+
+                    <!-- MEDAN KHUSUS FORMAT JPK CORE ABILITIES (TUGASAN Z-009) -->
+                    <div id="jpk-meta-fields" class="hidden" style="background:#f0f8ff;border:1.5px solid #80ccff;border-radius:8px;padding:14px 16px;margin-top:12px;">
+                        <div style="font-size:13px;font-weight:800;color:#0969da;margin-bottom:10px;">
+                            🏛️ Maklumat Kepala Kertas Tugasan JPK (Core Abilities)
+                        </div>
+                        <div class="grid-2">
+                            <div class="form-group">
+                                <label for="jpk-custom-title">Tajuk Tugasan / Title *</label>
+                                <input type="text" id="jpk-custom-title" placeholder="cth: BAHASA DI TEMPAT KERJA" style="text-transform:uppercase;font-weight:700;">
+                            </div>
+                            <div class="form-group">
+                                <label for="jpk-prog-noss">Kod &amp; Nama Program NOSS</label>
+                                <input type="text" id="jpk-prog-noss" value="Z-009-1: 2015 KEBOLEHAN TERAS" style="text-transform:uppercase;">
+                            </div>
+                        </div>
+                        <div class="grid-2">
+                            <div class="form-group">
+                                <label for="jpk-tahap">Tahap / Level (Teks Rasmi JPK)</label>
+                                <input type="text" id="jpk-tahap" value="SATU (1)" style="text-transform:uppercase;">
+                            </div>
+                            <div class="form-group">
+                                <label for="jpk-ca-title">No. dan Tajuk Kebolehan Teras (Core Ability No. &amp; Title)</label>
+                                <input type="text" id="jpk-ca-title" placeholder="cth: CA01 ASAS KOMUNIKASI PEKERJAAN" style="text-transform:uppercase;">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="jpk-ability-stmt">No. dan Penyataan Kebolehan (Satu penyataan setiap baris)</label>
+                            <textarea id="jpk-ability-stmt" rows="3" placeholder="01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN&#10;01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN"></textarea>
+                        </div>
+                        <div class="grid-2">
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label for="jpk-purpose">Tujuan / Purpose</label>
+                                <textarea id="jpk-purpose" rows="2"></textarea>
+                            </div>
+                            <div class="form-group" style="margin-bottom:0;">
+                                <label for="jpk-instruction">Arahan / Instruction</label>
+                                <textarea id="jpk-instruction" rows="2"></textarea>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -344,6 +392,7 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
+    <script src="js/paper-templates.js?v=13"></script>
     <script>
         const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
         const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
@@ -355,6 +404,30 @@
         let currentUserId = null;
         let activeGroup = null;
         let draftQuestions = [];
+        let loadedTemplateId = null;
+        let loadedAssessmentType = null;
+
+        function isJpkTemplateSelected() {
+            return document.getElementById('exam-cover-template')?.value === 'JPK_CA_TUGASAN';
+        }
+
+        function syncCoverTemplateUI() {
+            const isJpk = isJpkTemplateSelected();
+            document.getElementById('jpk-meta-fields')?.classList.toggle('hidden', !isJpk);
+            document.getElementById('ilkbs-submodules-wrap')?.classList.toggle('hidden', isJpk);
+            const h2 = document.getElementById('sec1-cover-heading');
+            if (h2) {
+                h2.textContent = isJpk
+                    ? '1. Maklumat Muka Hadapan Kertas Tugasan (Format Rasmi JPK Core Abilities)'
+                    : '1. Maklumat Muka Hadapan Kertas Penilaian (Format ILKBS Version 3.1)';
+            }
+            const typeSel = document.getElementById('exam-type-select');
+            if (typeSel) {
+                if (isJpk) typeSel.value = 'TUGASAN';
+            }
+        }
+
+        document.getElementById('exam-cover-template')?.addEventListener('change', syncCoverTemplateUI);
 
         let draggedCardIdx = null;
         let lastMovedIdx = null;
@@ -455,9 +528,19 @@
                 }
                 targetGroupId = exam.group_id;
 
+                loadedTemplateId = exam.template_id || null;
+                loadedAssessmentType = exam.assessment_type || null;
+                const TPL = window.SAS_PAPER_TEMPLATES;
+                const isJpk = TPL ? TPL.isJpkCoreAbilities(exam) : false;
+
                 document.getElementById('exam-page-heading').textContent = `Edit Kertas Soalan: ${exam.paper_code || exam.title}`;
                 document.title = `Edit ${exam.paper_code || exam.title} | Studio Soalan`;
-                document.getElementById('exam-type-select').value = exam.title || 'UJIAN TEORI 1';
+                document.getElementById('exam-cover-template').value = isJpk ? 'JPK_CA_TUGASAN' : 'UMUM_UJIAN_V31';
+
+                const typeSel = document.getElementById('exam-type-select');
+                const optExists = Array.from(typeSel.options).some((o) => o.value === (exam.title || ''));
+                typeSel.value = isJpk ? 'TUGASAN' : (optExists ? exam.title : 'UJIAN TEORI 1');
+
                 document.getElementById('exam-paper-code').value = exam.paper_code || '';
                 document.getElementById('exam-level').value = exam.level || '1';
                 document.getElementById('exam-pin').value = exam.session_pin || randomPin();
@@ -467,6 +550,18 @@
                 document.getElementById('exam-sub-modules').value = exam.sub_modules || '';
                 document.getElementById('exam-duration').value = exam.duration_minutes || 30;
                 document.getElementById('exam-pass-mark').value = exam.pass_mark || 50;
+
+                if (isJpk) {
+                    const pm = exam.paper_meta || {};
+                    document.getElementById('jpk-custom-title').value = exam.title || 'BAHASA DI TEMPAT KERJA';
+                    document.getElementById('jpk-prog-noss').value = pm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS';
+                    document.getElementById('jpk-tahap').value = pm.tahap || 'SATU (1)';
+                    document.getElementById('jpk-ca-title').value = pm.ca_title || exam.module_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN';
+                    document.getElementById('jpk-ability-stmt').value = pm.ability_statement || exam.sub_modules || '';
+                    document.getElementById('jpk-purpose').value = pm.purpose || '';
+                    document.getElementById('jpk-instruction').value = pm.instruction || '';
+                }
+                syncCoverTemplateUI();
 
                 const { data: qRows } = await supabaseClient
                     .from('exam_questions')
@@ -496,6 +591,7 @@
                     return;
                 }
                 document.getElementById('exam-pin').value = randomPin();
+                syncCoverTemplateUI();
                 addBlankQuestion('MCQ', false);
             }
 
@@ -1184,22 +1280,41 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                 }
             }
 
+            const isJpk = isJpkTemplateSelected();
             const totalMarks = realQs.reduce((acc, q) => acc + (parseFloat(q.marks) || 0), 0);
+            const paperMetaObj = isJpk ? {
+                assessment_type: 'TUGASAN',
+                program_noss: document.getElementById('jpk-prog-noss').value.trim().toUpperCase(),
+                tahap: document.getElementById('jpk-tahap').value.trim().toUpperCase(),
+                ca_title: document.getElementById('jpk-ca-title').value.trim().toUpperCase(),
+                ability_statement: document.getElementById('jpk-ability-stmt').value.trim(),
+                purpose: document.getElementById('jpk-purpose').value.trim(),
+                instruction: document.getElementById('jpk-instruction').value.trim()
+            } : {};
+
+            const finalTitle = isJpk
+                ? (document.getElementById('jpk-custom-title').value.trim().toUpperCase() || 'KERTAS TUGASAN')
+                : document.getElementById('exam-type-select').value;
+
             const payload = {
-                title: document.getElementById('exam-type-select').value,
+                title: finalTitle,
                 paper_code: document.getElementById('exam-paper-code').value.trim().toUpperCase(),
                 level: document.getElementById('exam-level').value,
                 session_pin: document.getElementById('exam-pin').value.trim().toUpperCase(),
                 subject_code: document.getElementById('exam-subject-code').value.trim().toUpperCase(),
                 subject_name: document.getElementById('exam-subject-name').value.trim().toUpperCase(),
-                module_title: document.getElementById('exam-module-title').value.trim().toUpperCase(),
-                sub_modules: document.getElementById('exam-sub-modules').value.trim().toUpperCase(),
+                module_title: (isJpk && paperMetaObj.ca_title) ? paperMetaObj.ca_title : document.getElementById('exam-module-title').value.trim().toUpperCase(),
+                sub_modules: isJpk ? paperMetaObj.ability_statement : document.getElementById('exam-sub-modules').value.trim().toUpperCase(),
                 duration_minutes: parseInt(document.getElementById('exam-duration').value, 10) || 30,
                 pass_mark: parseFloat(document.getElementById('exam-pass-mark').value) || 50,
                 total_questions: realQs.length,
                 total_marks: totalMarks,
+                cover_template: isJpk ? 'JPK_CA_TUGASAN' : 'UMUM_UJIAN_V31',
+                assessment_type: isJpk ? 'TUGASAN' : (loadedAssessmentType || 'UJIAN TEORI'),
+                paper_meta: paperMetaObj,
                 answer_key: {}
             };
+            if (loadedTemplateId) payload.template_id = loadedTemplateId;
 
             const btnTop = document.getElementById('btn-save-top');
             const btnBot = document.getElementById('btn-save-bottom');
@@ -1209,8 +1324,19 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
             let newlyCreatedExamId = null;
             try {
                 let examId = editingExamId;
+                const stripMissingCols = (obj, msg) => {
+                    const m = String(msg || '').match(/Could not find the '([^']+)' column/i) || String(msg || '').match(/column "([^"]+)" of relation "exams" does not exist/i);
+                    if (m && m[1] in obj) { delete obj[m[1]]; return true; }
+                    return false;
+                };
+
                 if (examId) {
-                    const { error: upErr } = await supabaseClient.from('exams').update(payload).eq('id', examId);
+                    let upErr = null;
+                    for (let a = 0; a < 5; a++) {
+                        const r = await supabaseClient.from('exams').update(payload).eq('id', examId);
+                        upErr = r.error;
+                        if (!upErr || !stripMissingCols(payload, upErr.message)) break;
+                    }
                     if (upErr) throw new Error(upErr.message);
                     const { error: delErr } = await supabaseClient.from('exam_questions').delete().eq('exam_id', examId);
                     if (delErr) throw new Error('Kertas ini sudah mempunyai jawapan pelajar dan tidak boleh diubah struktur soalannya: ' + delErr.message);
@@ -1221,7 +1347,12 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     payload.group_id = targetGroupId;
                     payload.semester = activeGroup?.current_semester || 'Sem 1';
 
-                    const { data: created, error: insErr } = await supabaseClient.from('exams').insert(payload).select().single();
+                    let created = null, insErr = null;
+                    for (let a = 0; a < 5; a++) {
+                        const r = await supabaseClient.from('exams').insert(payload).select().single();
+                        created = r.data; insErr = r.error;
+                        if (!insErr || !stripMissingCols(payload, insErr.message)) break;
+                    }
                     if (insErr || !created) throw new Error(insErr?.message || 'Gagal mencipta kertas soalan.');
                     examId = created.id;
                     newlyCreatedExamId = created.id;
@@ -1321,23 +1452,39 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
         document.getElementById('btn-preview-student').addEventListener('click', () => {
             if (!draftQuestions.length) { window.alert('Tiada soalan untuk dipratonton.'); return; }
 
-            const titleVal = document.getElementById('exam-type-select').value || 'UJIAN TEORI 1';
-            const engSub = getEnglishExamSubtitle(titleVal);
-            const codeVal = document.getElementById('exam-paper-code').value.trim().toUpperCase() || 'KOD/KERTAS/TT(1/2)';
-            const levelVal = document.getElementById('exam-level').value || '1';
-            const subjCode = document.getElementById('exam-subject-code').value.trim().toUpperCase() || '-';
-            const subjName = document.getElementById('exam-subject-name').value.trim().toUpperCase() || '-';
-            const modTitle = document.getElementById('exam-module-title').value.trim().toUpperCase() || '-';
-            const subModsRaw = document.getElementById('exam-sub-modules').value.trim().toUpperCase();
-            const durVal = document.getElementById('exam-duration').value || '30';
-            const semNum = String(activeGroup?.current_semester || 'Sem 1').replace(/[^0-9]/g, '') || '1';
+            const TPL = window.SAS_PAPER_TEMPLATES;
+            TPL.injectPaperStyles();
+
+            const isJpk = isJpkTemplateSelected();
+            const realQs = draftQuestions.filter((q) => (q.question_type || 'MCQ') !== 'ARAHAN');
+            const totalMarks = realQs.reduce((acc, q) => acc + (parseFloat(q.marks) || 0), 0);
+
+            const previewExam = {
+                cover_template: isJpk ? 'JPK_CA_TUGASAN' : 'UMUM_UJIAN_V31',
+                title: isJpk
+                    ? (document.getElementById('jpk-custom-title').value.trim().toUpperCase() || 'KERTAS TUGASAN')
+                    : (document.getElementById('exam-type-select').value || 'UJIAN TEORI 1'),
+                paper_code: document.getElementById('exam-paper-code').value.trim().toUpperCase() || 'KOD/KERTAS',
+                level: document.getElementById('exam-level').value || '1',
+                subject_code: document.getElementById('exam-subject-code').value.trim().toUpperCase() || '-',
+                subject_name: document.getElementById('exam-subject-name').value.trim().toUpperCase() || '-',
+                module_title: document.getElementById('exam-module-title').value.trim().toUpperCase() || '-',
+                sub_modules: document.getElementById('exam-sub-modules').value.trim().toUpperCase(),
+                duration_minutes: document.getElementById('exam-duration').value || '30',
+                semester: activeGroup?.current_semester || 'Sem 1',
+                total_marks: totalMarks,
+                paper_meta: isJpk ? {
+                    program_noss: document.getElementById('jpk-prog-noss').value.trim().toUpperCase(),
+                    tahap: document.getElementById('jpk-tahap').value.trim().toUpperCase(),
+                    ca_title: document.getElementById('jpk-ca-title').value.trim().toUpperCase(),
+                    ability_statement: document.getElementById('jpk-ability-stmt').value.trim(),
+                    purpose: document.getElementById('jpk-purpose').value.trim(),
+                    instruction: document.getElementById('jpk-instruction').value.trim()
+                } : {}
+            };
+
             const progCode = activeGroup?.code || 'KOD PROGRAM PELAJAR';
-
-            const subModsHtml = subModsRaw
-                ? subModsRaw.split(/\r?\n/).map((line) => `<div>${escapeHtml(line)}</div>`).join('')
-                : '-';
-
-            document.getElementById('preview-exam-title').textContent = `[${codeVal}] ${titleVal} — Paparan Sebenar Pelajar`;
+            document.getElementById('preview-exam-title').textContent = `[${previewExam.paper_code}] ${previewExam.title} — Paparan Sebenar Pelajar`;
 
             const modalEl = document.getElementById('preview-modal');
             const container = document.getElementById('preview-questions-container');
@@ -1346,147 +1493,29 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
             modalEl.scrollTo({ top: 0 });
 
             const questionSheets = paginateQuestionsForPaper(draftQuestions);
-            const totalPaperPages = 1 + questionSheets.length + 1; // Muka Depan + Helaian Soalan + Muka Belakang
+            const hasBack = TPL.hasBackCover(previewExam);
+            const totalPaperPages = 1 + questionSheets.length + (hasBack ? 1 : 0);
 
-            // -----------------------------------------------------------------
-            // 1. MUKA HADAPAN KERTAS SOALAN (PAGE 1 OF X)
-            // -----------------------------------------------------------------
+            // 1. MUKA HADAPAN KERTAS SOALAN (AUTO-PILIH ILKBS v3.1 ATAU JPK CORE ABILITIES)
             const frontSheet = document.createElement('div');
             frontSheet.className = 'ilkbs-a4-sheet';
-            frontSheet.innerHTML = `
-                ${renderRunningHeaderHtml(codeVal, 1, totalPaperPages, false)}
-
-                <div style="text-align:center;margin:14px 0 18px;">
-                    <img src="${KBS_LOGO_URL}" style="height:80px;width:auto;object-fit:contain;margin-bottom:8px;" onerror="this.style.display='none'">
-                    <div style="font-size:15.5px;font-weight:800;line-height:1.28;letter-spacing:0.2px;">
-                        INSTITUSI LATIHAN<br>KEMAHIRAN BELIA DAN SUKAN
-                    </div>
-                    <div style="margin-top:14px;font-size:16px;font-weight:800;text-transform:uppercase;line-height:1.25;">
-                        ${escapeHtml(titleVal)}
-                    </div>
-                    ${engSub ? `<div style="font-size:14.5px;font-weight:400;margin-top:2px;">${escapeHtml(engSub)}</div>` : ''}
-                </div>
-
-                <table class="ilkbs-tbl">
-                    <tr>
-                        <td style="width:28%;">
-                            <strong>KOD DAN NAMA SUBJEK /</strong><br>
-                            <span style="font-size:11.5px;">SUBJECT'S CODE AND NAME</span>
-                        </td>
-                        <td colspan="5" style="text-align:center;">
-                            <div>${escapeHtml(subjCode)}</div>
-                            <div>${escapeHtml(subjName)}</div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>TAHAP /</strong> LEVEL</td>
-                        <td colspan="2" style="text-align:center;">${escapeHtml(levelVal)}</td>
-                        <td style="text-align:center;font-weight:700;">SEMESTER</td>
-                        <td colspan="2" style="text-align:center;">${escapeHtml(semNum)}</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>NOMBOR DAN TAJUK MODUL /</strong><br>
-                            <span style="font-size:11.5px;">MODULE TITLE AND NUMBER</span>
-                        </td>
-                        <td colspan="5">${escapeHtml(modTitle)}</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>NOMBOR DAN NAMA SUB MODUL /</strong><br>
-                            <span style="font-size:11.5px;">SUB MODULE NUMBER AND NAME</span>
-                        </td>
-                        <td colspan="5" style="font-weight:700;line-height:1.5;">${subModsHtml}</td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>NAMA CALON /</strong><br>
-                            <span style="font-size:11.5px;">CANDIDATE'S NAME</span>
-                        </td>
-                        <td colspan="3" style="font-weight:800;color:#1e3a8a;">
-                            [AUTO: NAMA PELAJAR LOG MASUK]
-                        </td>
-                        <td colspan="2" rowspan="2" style="width:25%;text-align:center;">
-                            <strong>TEMPOH /</strong><br>
-                            <span style="font-size:11.5px;">DURATION :</span>
-                            <div style="margin-top:12px;font-weight:800;">${escapeHtml(durVal)} MINIT</div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>NO. KAD PENGENALAN /</strong><br>
-                            <span style="font-size:11.5px;">IC NUMBER</span>
-                        </td>
-                        <td colspan="3" style="font-weight:800;font-family:monospace;font-size:13px;color:#1e3a8a;">
-                            [AUTO: NO. MYKAD PELAJAR]
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>KOD PROGRAM /</strong><br>
-                            <span style="font-size:11.5px;">PROGRAMME CODE</span>
-                        </td>
-                        <td colspan="3" style="font-weight:700;color:#1e3a8a;">${escapeHtml(progCode)}</td>
-                        <td colspan="2" rowspan="3" style="text-align:center;">
-                            <strong>MARKAH /</strong><br>
-                            <span style="font-size:11.5px;">SCORE :</span>
-                            <div style="margin-top:22px;font-weight:700;">_______________ %</div>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td rowspan="2">
-                            <strong>* PENILAIAN /</strong><br>
-                            <span style="font-size:11.5px;">ASSESSMENT</span>
-                        </td>
-                        <td rowspan="2" style="width:13%;text-align:center;font-size:11px;">
-                            <span class="ilkbs-pill-blue">KALI<br>PERTAMA</span>
-                        </td>
-                        <td colspan="2" style="text-align:center;padding:4px 6px;">
-                            <strong>ULANGAN /</strong> REPEAT
-                        </td>
-                    </tr>
-                    <tr>
-                        <td colspan="2" style="padding:0;">
-                            <table style="width:100%;border-collapse:collapse;border:none;text-align:center;">
-                                <tr>
-                                    <td style="border:none;border-right:1.2px solid #000;width:33.3%;padding:5px 0;">1</td>
-                                    <td style="border:none;border-right:1.2px solid #000;width:33.3%;padding:5px 0;">2</td>
-                                    <td style="border:none;width:33.3%;padding:5px 0;">3</td>
-                                </tr>
-                            </table>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>TARIKH PENILAIAN /</strong><br>
-                            <span style="font-size:11.5px;">ASSESSMENT DATE</span>
-                        </td>
-                        <td colspan="2" style="text-align:center;font-weight:800;color:#1e3a8a;">${todayFormattedMY()}</td>
-                        <td style="width:17%;text-align:center;">
-                            <strong>* KEPUTUSAN</strong><br>
-                            <span style="font-size:11.5px;">/ RESULT</span>
-                        </td>
-                        <td style="width:12.5%;text-align:center;">
-                            <strong>LULUS /</strong><br><span style="font-size:11px;">PASSED</span>
-                        </td>
-                        <td style="width:12.5%;text-align:center;">
-                            <strong>GAGAL /</strong><br><span style="font-size:11px;">FAILED</span>
-                        </td>
-                    </tr>
-                </table>
-                <div style="font-size:11px;font-weight:700;margin-top:8px;">Bulatkan pada yang bertanda (*)</div>
-            `;
+            frontSheet.innerHTML = TPL.renderFrontCoverHtml({
+                exam: previewExam,
+                programCode: progCode,
+                assessmentDate: new Date(),
+                totalPages: totalPaperPages,
+                showMarks: false
+            });
             container.appendChild(frontSheet);
 
-            // -----------------------------------------------------------------
-            // 2. HELAIAN-HELAIAN SOALAN (PAGE 2 .. X-1 OF X)
-            // -----------------------------------------------------------------
+            // 2. HELAIAN-HELAIAN SOALAN
             let pNo = 0;
             questionSheets.forEach((sheetItems, sIdx) => {
                 const pageNumber = sIdx + 2;
+                const isLastQuestionSheet = (sIdx === questionSheets.length - 1);
                 const sheetEl = document.createElement('div');
                 sheetEl.className = 'ilkbs-a4-sheet';
-                sheetEl.innerHTML = renderRunningHeaderHtml(codeVal, pageNumber, totalPaperPages, true);
+                sheetEl.innerHTML = TPL.renderRunningHeader(previewExam.paper_code, pageNumber, totalPaperPages, true, previewExam);
 
                 const itemsWrap = document.createElement('div');
                 itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:18px;';
@@ -1495,26 +1524,8 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     const qType = q.question_type || 'MCQ';
 
                     if (qType === 'ARAHAN') {
-                        const lines = String(q.question_text || '').trim().split(/\r?\n/);
-                        const headTitle = lines[0] || '';
-                        const bodyDesc = lines.slice(1).join('\n');
                         const secBlock = document.createElement('div');
-                        secBlock.innerHTML = `
-                            <table style="width:100%;border-collapse:collapse;border:1.5px solid #000;background:#fff;font-size:13px;">
-                                <tr>
-                                    <td style="width:105px;border:1.2px solid #000;background:#d1d5db;font-weight:800;text-align:center;padding:5px;">SECTION</td>
-                                    <td rowspan="2" style="border:1.2px solid #000;padding:9px 14px;vertical-align:top;">
-                                        <div style="font-weight:800;text-transform:uppercase;margin-bottom:3px;">${escapeHtml(headTitle)}</div>
-                                        <div style="white-space:pre-line;line-height:1.45;">${escapeHtml(bodyDesc)}</div>
-                                        ${q.rubric ? `<div style="margin-top:8px;padding:6px 10px;border:1.2px solid #000;background:#f8fafc;font-weight:700;text-align:center;">${escapeHtml(q.rubric)}</div>` : ''}
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td style="border:1.2px solid #000;font-weight:900;font-size:15px;text-align:center;padding:10px;">${escapeHtml(q.section_label || 'A')}</td>
-                                </tr>
-                            </table>
-                            ${q.image_url ? `<div style="margin-top:10px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:200px;max-width:100%;border:1px solid #ccc;padding:4px;"></div>` : ''}
-                        `;
+                        secBlock.innerHTML = TPL.renderSectionHeaderHtml(q);
                         itemsWrap.appendChild(secBlock);
                         return;
                     }
@@ -1697,65 +1708,25 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                 });
 
                 sheetEl.appendChild(itemsWrap);
+                if (!hasBack && isLastQuestionSheet) {
+                    sheetEl.insertAdjacentHTML('beforeend', TPL.renderEndOfPaperMarker());
+                }
+                sheetEl.insertAdjacentHTML('beforeend', TPL.renderFooter('', previewExam));
                 container.appendChild(sheetEl);
             });
 
-            // -----------------------------------------------------------------
-            // 3. MUKA BELAKANG: JADUAL PENGESAHAN PS & PVS (PAGE X OF X)
-            // -----------------------------------------------------------------
-            const backSheet = document.createElement('div');
-            backSheet.className = 'ilkbs-a4-sheet';
-            backSheet.innerHTML = `
-                ${renderRunningHeaderHtml(codeVal, totalPaperPages, totalPaperPages, true)}
-
-                <table class="ilkbs-tbl" style="margin-top:8px;">
-                    <tr>
-                        <td style="width:38%;padding:12px 10px;">
-                            <strong>MARKAH KESELURUHAN /</strong><br>TOTAL MARK
-                        </td>
-                        <td colspan="2" style="text-align:center;padding:12px 10px;font-size:15px;">
-                            _______________________ <strong style="font-size:17px;">%</strong>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td><strong>* KEPUTUSAN /</strong> RESULT</td>
-                        <td style="width:31%;text-align:center;font-weight:700;">LULUS</td>
-                        <td style="width:31%;text-align:center;font-weight:700;">GAGAL</td>
-                    </tr>
-                    <tr>
-                        <td style="height:135px;vertical-align:middle;">
-                            <span style="text-decoration:underline;">PENGAJAR SUBJEK (PS)</span> <strong>:</strong><br><br>
-                            <strong>NAMA DAN TANDATANGAN /</strong><br>NAME AND SIGNATURE
-                        </td>
-                        <td colspan="2"></td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>TARIKH SEMAKAN /</strong><br>MARKING DATE
-                        </td>
-                        <td colspan="2"></td>
-                    </tr>
-                    <tr>
-                        <td><strong>* ULASAN PS /</strong> PS's COMMENT</td>
-                        <td colspan="2" style="text-align:center;font-weight:700;">ULANG NILAI / MINIMUM LULUS</td>
-                    </tr>
-                    <tr>
-                        <td style="height:135px;vertical-align:middle;">
-                            <span style="text-decoration:underline;">PEGAWAI VERIFIKASI SUBJEK (PVS)</span> <strong>:</strong><br><br>
-                            <strong>NAMA DAN TANDATANGAN /</strong><br>NAME AND SIGNATURE
-                        </td>
-                        <td colspan="2"></td>
-                    </tr>
-                    <tr>
-                        <td>
-                            <strong>TARIKH PENGESAHAN /</strong><br>VALIDATION DATE
-                        </td>
-                        <td colspan="2"></td>
-                    </tr>
-                </table>
-                <div style="font-size:11px;font-weight:700;margin-top:10px;">Bulatkan pada yang bertanda (*)</div>
-            `;
-            container.appendChild(backSheet);
+            // 3. MUKA BELAKANG (HANYA UNTUK ILKBS v3.1 — TIADA BAGI JPK CORE ABILITIES TUGASAN)
+            if (hasBack) {
+                const backSheet = document.createElement('div');
+                backSheet.className = 'ilkbs-a4-sheet';
+                backSheet.innerHTML = TPL.renderBackCoverHtml({
+                    exam: previewExam,
+                    totalPages: totalPaperPages,
+                    pageNo: totalPaperPages,
+                    showMarks: false
+                });
+                container.appendChild(backSheet);
+            }
         });
 
         document.addEventListener('DOMContentLoaded', initBuilder);
