@@ -1,6 +1,6 @@
-// js/paper-templates.js (v23 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v24 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 23;
+    const VERSION = 24;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -8,9 +8,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     const JPK_META_DELIM = '---JPK_META---';
 
     const TEMPLATE_LIST = [
-        { id: 'UMUM_UJIAN_V31', label: 'Ujian Teori / Peperiksaan Akhir — Subjek Umum ILKBS v3.1 (2026)' },
-        { id: 'UMUM_KUIZ_V31', label: 'Kuiz — Subjek Umum ILKBS v3.1 (2026)' },
-        { id: 'UMUM_OA_V31', label: 'Kertas Tugasan Akhir / OA — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_KUIZ_V31', label: '1. Kuiz — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_TUGASAN_V31', label: '2. Tugasan — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_UJIAN_V31', label: '3. Ujian Teori — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_OA_V31', label: '4. Other Assessments (OA) — Subjek Umum ILKBS v3.1 (2026)' },
         { id: 'JPK_CA_TUGASAN', label: 'Kertas Tugasan (Core Abilities) — Format JPK' },
         { id: 'JPK_CA_KERJA', label: 'Kertas Kerja (Core Abilities) — Format JPK' }
     ];
@@ -45,9 +46,14 @@ window.SAS_PAPER_TEMPLATES = (function () {
         if (t.includes('KUIZ')) return '(QUIZ)';
         if (t.includes('KERTAS TUGASAN AKHIR')) return '(FINAL ASSIGNMENT SHEET)';
         if (t.includes('TUGASAN AKHIR')) return '(FINAL ASSIGNMENT SHEET)';
+        if (t.includes('KERTAS TUGASAN 1')) return '(ASSIGNMENT SHEET 1)';
+        if (t.includes('KERTAS TUGASAN 2')) return '(ASSIGNMENT SHEET 2)';
+        if (t.includes('KERTAS TUGASAN')) return '(ASSIGNMENT SHEET)';
+        if (t.includes('TUGASAN 1')) return '(ASSIGNMENT 1)';
+        if (t.includes('TUGASAN 2')) return '(ASSIGNMENT 2)';
         if (t.includes('OTHER ASSIGNMENT')) return '(FINAL ASSIGNMENT SHEET)';
-        if (t.includes('OTHER ASSESSMENT')) return '(FINAL ASSIGNMENT SHEET)';
-        if (t.includes('TUGASAN')) return '(ASSIGNMENT)';
+        if (t.includes('OTHER ASSESSMENT')) return '(OTHER ASSESSMENT)';
+        if (t.includes('TUGASAN')) return '(ASSIGNMENT SHEET)';
         if (t.includes('PEPERIKSAAN AKHIR')) return '(FINAL THEORY EXAMINATION)';
         return '';
     }
@@ -71,6 +77,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
         if (
             tpl === 'UMUM_OA_V31' ||
+            tpl === 'UMUM_TUGASAN_V31' ||
             tpl.includes('TPL-E-OA') ||
             tpl.includes('TPL-E-TUGASAN') ||
             aType.includes('OTHER ASSESSMENT') ||
@@ -421,10 +428,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v23')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v24')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v23';
+        st.id = 'sas-ilkbs-paper-styles-v24';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -906,9 +913,13 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const up = (v) => String(v ?? '').trim().toUpperCase();
 
         const paperCode = up(exam.paper_code || '-');
-        let rawTitle = up(exam.title || (umumType === 'KUIZ' ? 'KUIZ 1' : (umumType === 'OA' ? 'KERTAS TUGASAN AKHIR' : 'UJIAN TEORI 1')));
-        if (umumType === 'OA' && (rawTitle === 'OTHER ASSESSMENT (OA)' || rawTitle === 'TUGASAN')) {
-            rawTitle = 'KERTAS TUGASAN AKHIR';
+        const tplUp = up(exam.cover_template || '');
+        const aTypeUp = up(exam.assessment_type || '');
+        const isTugasanBiasa = tplUp === 'UMUM_TUGASAN_V31' || tplUp.includes('TPL-E-TUGASAN') || aTypeUp === 'TUGASAN';
+        let rawTitle = up(exam.title || (umumType === 'KUIZ' ? 'KUIZ 1' : (umumType === 'OA' ? (isTugasanBiasa ? 'KERTAS TUGASAN' : 'KERTAS TUGASAN AKHIR') : 'UJIAN TEORI 1')));
+        if (umumType === 'OA') {
+            if (rawTitle === 'TUGASAN' || rawTitle === 'TUGASAN (ILKBS)') rawTitle = 'KERTAS TUGASAN';
+            else if (rawTitle === 'OTHER ASSESSMENT (OA)' || rawTitle === 'OTHER ASSESSMENTS') rawTitle = 'KERTAS TUGASAN AKHIR';
         }
         const engSub = up(getEnglishSubtitle(rawTitle));
         const semNum = String(exam.semester || student.semester || '1').replace(/[^0-9]/g, '') || '1';
