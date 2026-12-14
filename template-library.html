@@ -120,8 +120,14 @@
         .a4-page-break { page-break-before: always; }
 
         .jpk-en { font-style: italic; font-weight: 400; }
-        .jpk-top-running-hdr { width: calc(100% + 8mm); margin: 0 -4mm 2px -4mm; border-collapse: collapse; font-size: 10pt; color: #6b7280; }
-        .jpk-top-running-hdr td { border: 1px solid #9ca3af; padding: 4px 8px; vertical-align: middle; }
+        .jpk-top-running-hdr { width: 100%; margin: 0 0 12px 0; border-collapse: collapse; font-size: 10pt; color: #000; }
+        .jpk-top-running-hdr td { border: 1px solid #000; padding: 4px 8px; vertical-align: middle; }
+        .a4-inline-blank {
+            display: inline-block; vertical-align: baseline; border: none; border-bottom: 1.2px solid #000;
+            background: rgba(239, 246, 255, 0.55); font-family: inherit; font-size: 10.8pt; font-weight: 700;
+            color: #1e3a8a; text-align: center; padding: 0 5px 1px; margin: 0 2px; outline: none;
+        }
+        @media print { .a4-inline-blank { background: transparent !important; } }
         .jpk-hdr-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10.5pt; }
         .jpk-hdr-table td { border: 1px solid #000; padding: 7px 10px; vertical-align: middle; }
         .jpk-top-banner { padding: 12px 10px !important; }
@@ -367,17 +373,7 @@
         }
 
         function getBuiltInCaTahap1Template() {
-            const frontHtml = `
-<table class="jpk-top-running-hdr">
-    <tr>
-        <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-        <td style="width:42%;text-align:center;font-weight:700;">{{KOD_KERTAS}}</td>
-        <td style="width:28%;font-size:9.5pt;line-height:1.25;">
-            <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> :</div>
-            <div style="display:flex;justify-content:space-between;max-width:125px;"><span><strong>Drpd /</strong> <em class="jpk-en">of</em></span><span>: {{JUMLAH_MUKA_SURAT}}</span></div>
-        </td>
-    </tr>
-</table>
+            const frontHtml = `<!-- jpk-v18-std -->
 <table class="jpk-hdr-table">
     <tr>
         <td colspan="3" class="jpk-top-banner">
@@ -417,33 +413,33 @@
     </tr>
     <tr>
         <td class="jpk-lbl-col"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-        <td class="jpk-val-col" style="width:38.4%;">{{KOD_KERTAS}}</td>
-        <td style="width:30%;font-size:10pt;line-height:1.35;">
-            <div style="display:flex;justify-content:space-between;"><span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em>:</span><span>1</span></div>
-            <div style="display:flex;justify-content:space-between;"><span><strong>Drpd /</strong> <em class="jpk-en">Of</em></span><span>{{JUMLAH_MUKA_SURAT}}</span></div>
+        <td class="jpk-val-col" style="width:40.4%;">{{KOD_KERTAS}}</td>
+        <td style="width:28%;font-size:10pt;line-height:1.35;">
+            <div style="display:grid;grid-template-columns:1fr auto 20px;gap:2px 4px;">
+                <span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em></span><span>:</span><span style="text-align:right;">1</span>
+                <span><strong>Drpd /</strong> <em class="jpk-en">Of</em></span><span>:</span><span style="text-align:right;">{{JUMLAH_MUKA_SURAT}}</span>
+            </div>
         </td>
     </tr>
 </table>
 <div class="jpk-intro-block">
-    <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> <strong>: {{TAJUK_PENILAIAN}}</strong></div>
+    <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> : <strong>{{TAJUK_PENILAIAN}}</strong></div>
     <div class="jpk-field-block">
-        <div><strong>TUJUAN /</strong> <em class="jpk-en">PURPOSE</em> <strong>:</strong></div>
-        <div class="jpk-purpose-text">{{TUJUAN}}</div>
-    </div>
-    <div class="jpk-field-block">
-        <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
-        <div class="jpk-instr-text">{{ARAHAN}}</div>
+        <div><strong>TUJUAN /</strong> <em class="jpk-en">PURPOSE</em> :</div>
+        <div class="jpk-purpose-text" style="text-align:justify;">{{TUJUAN}}</div>
     </div>
 </div>`;
 
             const runningHdr = `
 <table class="jpk-top-running-hdr">
     <tr>
-        <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-        <td style="width:42%;text-align:center;font-weight:700;">{{KOD_KERTAS}}</td>
-        <td style="width:28%;font-size:9.5pt;line-height:1.25;">
-            <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> : {{NO_MUKA_SURAT}}</div>
-            <div style="display:flex;justify-content:space-between;max-width:125px;"><span><strong>Drpd /</strong> <em class="jpk-en">of</em></span><span>: {{JUMLAH_MUKA_SURAT}}</span></div>
+        <td style="width:28%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+        <td style="width:44%;text-align:center;font-weight:700;">{{KOD_KERTAS}}</td>
+        <td style="width:28%;font-size:9.5pt;line-height:1.3;">
+            <div style="display:grid;grid-template-columns:1fr auto 20px;gap:2px 4px;">
+                <span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em></span><span>:</span><span style="text-align:right;">{{NO_MUKA_SURAT}}</span>
+                <span><strong>Drpd /</strong> <em class="jpk-en">of</em></span><span>:</span><span style="text-align:right;">{{JUMLAH_MUKA_SURAT}}</span>
+            </div>
         </td>
     </tr>
 </table>`;
@@ -607,8 +603,8 @@ ${base.running_header_html}
                     const existingCa = paperTemplates.find((t) => t.template_code === 'TPL-D-TUGASAN-T1');
                     const existingKj = paperTemplates.find((t) => t.template_code === 'TPL-D-KERJA-T1');
                     const needsUpgrade = !existingCa || !existingKj ||
-                        !String(existingCa.front_html || '').includes('logo-jpk.png') ||
-                        !String(existingKj.front_html || '').includes('logo-jpk.png');
+                        !String(existingCa.front_html || '').includes('jpk-v18-std') ||
+                        !String(existingKj.front_html || '').includes('jpk-v18-std');
                     if (needsUpgrade) {
                         const seedRows = [
                             { ...getBuiltInCaTahap1Template(), created_by: currentUserId },
@@ -734,10 +730,30 @@ ${base.running_header_html}
             ]);
 
             const isSeparateCover = (tpl.layout_mode || 'SEPARATE_COVER') === 'SEPARATE_COVER';
-            const qPagesCount = questions.length ? Math.max(1, Math.ceil(questions.length / 4)) : 0;
+            const paginateA4Questions = (qList) => {
+                if (!qList.length) return [];
+                const pages = [];
+                let cur = [];
+                let w = 1.0; // ruang ARAHAN + SOALAN di atas Muka Surat 2
+                qList.forEach((q, idx) => {
+                    const extra = Math.max(0, String(q.question_text || '').split(/\r?\n/).length - 2) * 0.16;
+                    const qw = (q.question_type === 'MCQ' ? 1.15 : 1.0) + extra;
+                    if (w + qw > 5.3 && cur.length) {
+                        pages.push(cur);
+                        cur = [];
+                        w = 0;
+                    }
+                    cur.push({ q, no: idx + 1 });
+                    w += qw;
+                });
+                if (cur.length) pages.push(cur);
+                return pages;
+            };
+            const pagedQSheets = isSeparateCover ? paginateA4Questions(questions) : [];
+            const qPagesCount = pagedQSheets.length || 1;
             const estPages = isCoverOnly
                 ? (dm.sample_total_pages || '5')
-                : String((isSeparateCover ? 1 : 0) + Math.max(1, qPagesCount) + (tpl.back_html ? 1 : 0));
+                : String((isSeparateCover ? 1 : 0) + qPagesCount + (tpl.back_html ? 1 : 0));
 
             const totalMarks = questions.reduce((s, q) => s + (Number(q.marks) || 1), 0);
             const rawAbilityStmt = isCoverOnly ? (dm.ability_statement || '') : (meta.ability_statement || dm.ability_statement || '');
@@ -782,13 +798,14 @@ ${base.running_header_html}
 
             const frontRendered = applyTags(tpl.front_html, 1);
             const backRendered = applyTags(tpl.back_html, Number(estPages) || 2);
-            const page2HdrRendered = applyTags(tpl.running_header_html || '', 2);
+            const arahanVal = replacements['{{ARAHAN}}'] || '';
+            const frontAlreadyHasArahan = String(tpl.front_html || '').includes('{{ARAHAN}}');
 
-            const qHtml = questions.map((q, i) => {
+            const renderSingleA4Question = (q, qNo) => {
                 const mLbl = `(${q.marks || 1} markah)`;
                 if (q.question_type === 'MCQ') {
                     return `<div class="a4-q-item">
-                        <div class="a4-q-row"><span class="a4-q-no">${i + 1}.</span><div class="a4-q-body">${escapeHtml(q.question_text)}</div></div>
+                        <div class="a4-q-row"><span class="a4-q-no">${qNo}.</span><div class="a4-q-body">${escapeHtml(q.question_text)}</div></div>
                         <div class="a4-opts">
                             <div>A. ${escapeHtml(q.option_a || '')}</div>
                             <div>B. ${escapeHtml(q.option_b || '')}</div>
@@ -798,12 +815,31 @@ ${base.running_header_html}
                         <div class="a4-mark-right">${mLbl}</div>
                     </div>`;
                 }
+                const blankRe = /_{3,}(?:[ \t]*\r?\n[ \t]*_{3,})*/g;
+                const rawTxt = String(q.question_text || '');
+                if (blankRe.test(rawTxt)) {
+                    blankRe.lastIndex = 0;
+                    let last = 0, bodyInline = '', m;
+                    while ((m = blankRe.exec(rawTxt)) !== null) {
+                        bodyInline += escapeHtml(rawTxt.slice(last, m.index));
+                        const chLen = Math.min(26, Math.max(12, Math.round(m[0].replace(/\s+/g, '').length * 1.1)));
+                        bodyInline += `<input type="text" class="a4-inline-blank" style="width:${chLen}ch;">`;
+                        last = blankRe.lastIndex;
+                    }
+                    bodyInline += escapeHtml(rawTxt.slice(last));
+                    return `<div class="a4-q-item">
+                        <div class="a4-q-row"><span class="a4-q-no">${qNo}.</span><div class="a4-q-body" style="line-height:1.85;">${bodyInline}</div></div>
+                        <div class="a4-mark-right">${mLbl}</div>
+                    </div>`;
+                }
                 return `<div class="a4-q-item">
-                    <div class="a4-q-row"><span class="a4-q-no">${i + 1}.</span><div class="a4-q-body">${escapeHtml(q.question_text)}</div></div>
+                    <div class="a4-q-row"><span class="a4-q-no">${qNo}.</span><div class="a4-q-body">${escapeHtml(rawTxt)}</div></div>
                     <div class="a4-lines"><div></div><div></div></div>
                     <div class="a4-mark-right">${mLbl}</div>
                 </div>`;
-            }).join('');
+            };
+
+            const qHtml = questions.map((q, i) => renderSingleA4Question(q, i + 1)).join('');
 
             let sheetsHtml = '';
             if (isCoverOnly) {
@@ -811,15 +847,30 @@ ${base.running_header_html}
                 if (backRendered.trim()) sheetsHtml += `<div class="a4-sheet a4-page-break">${backRendered}</div>`;
             } else if (isSeparateCover) {
                 sheetsHtml = `<div class="a4-sheet">${frontRendered}</div>`;
-                sheetsHtml += `
-                <div class="a4-sheet a4-page-break">
-                    ${page2HdrRendered}
-                    <div style="margin-top:14px;margin-bottom:14px;font-size:11pt;">
-                        <strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> <strong>:</strong>
-                    </div>
-                    <div class="a4-questions-wrap">${qHtml}</div>
-                    ${(!tpl.back_html) ? '<div style="text-align:center;font-weight:700;margin-top:28px;font-size:10.5pt;">- KERTAS SOALAN TAMAT -</div>' : ''}
-                </div>`;
+                const sheetsList = pagedQSheets.length ? pagedQSheets : [questions.map((q, i) => ({ q, no: i + 1 }))];
+                sheetsList.forEach((items, sIdx) => {
+                    const pageNo = sIdx + 2;
+                    const isLastQPage = (sIdx === sheetsList.length - 1);
+                    const hdrHtml = applyTags(tpl.running_header_html || '', pageNo);
+                    const page2Intro = (sIdx === 0) ? `
+                        ${(!frontAlreadyHasArahan && arahanVal) ? `
+                        <div style="margin-top:8px;margin-bottom:16px;font-size:11pt;">
+                            <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
+                            <div style="margin-top:4px;line-height:1.48;white-space:pre-line;">${arahanVal}</div>
+                        </div>` : ''}
+                        <div style="margin-top:8px;margin-bottom:14px;font-size:11pt;">
+                            <strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> <strong>:</strong>
+                        </div>
+                    ` : '<div style="margin-top:10px;"></div>';
+
+                    sheetsHtml += `
+                    <div class="a4-sheet a4-page-break">
+                        ${hdrHtml}
+                        ${page2Intro}
+                        <div class="a4-questions-wrap">${items.map((it) => renderSingleA4Question(it.q, it.no)).join('')}</div>
+                        ${(isLastQPage && !tpl.back_html) ? '<div style="text-align:center;font-weight:700;margin-top:28px;font-size:10.5pt;">- KERTAS SOALAN TAMAT -</div>' : ''}
+                    </div>`;
+                });
                 if (backRendered.trim()) sheetsHtml += `<div class="a4-sheet a4-page-break">${backRendered}</div>`;
             } else {
                 sheetsHtml = `
