@@ -1,6 +1,6 @@
-// js/paper-templates.js (v19 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v20 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 19;
+    const VERSION = 20;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -235,10 +235,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v19')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v20')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v19';
+        st.id = 'sas-ilkbs-paper-styles-v20';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -424,22 +424,22 @@ window.SAS_PAPER_TEMPLATES = (function () {
         document.head.appendChild(st);
     }
 
-    function renderJpkPageGrid(pageNo, totalPages, capOf = false) {
+    function renderJpkPageGrid(pageNo, totalPages, capOf = false, blankPage = false, boldTotal = false) {
         return `
             <div style="display:grid;grid-template-columns:1fr auto 22px;gap:2px 4px;font-size:11.5px;line-height:1.35;color:#000;">
-                <span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em></span><span>:</span><span style="text-align:right;">${esc(pageNo)}</span>
-                <span><strong>Drpd /</strong> <em class="jpk-en">${capOf ? 'Of' : 'of'}</em></span><span>:</span><span style="text-align:right;">${esc(totalPages)}</span>
+                <span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em></span><span>:</span><span style="text-align:right;">${blankPage ? '' : esc(pageNo)}</span>
+                <span><strong>Drpd /</strong> <em class="jpk-en">${capOf ? 'Of' : 'of'}</em></span><span>:</span><span style="text-align:right;${boldTotal ? 'font-weight:700;' : ''}">${esc(totalPages)}</span>
             </div>
         `;
     }
 
-    function renderJpkTopRunningBar(paperCode, pageNo, totalPages) {
+    function renderJpkTopRunningBar(paperCode, pageNo, totalPages, blankPageOnCover = false) {
         return `
             <table class="jpk-top-running-hdr">
                 <tr>
                     <td style="width:28%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-                    <td style="width:44%;text-align:center;font-weight:700;">${esc(paperCode || '-')}</td>
-                    <td style="width:28%;">${renderJpkPageGrid(pageNo, totalPages, false)}</td>
+                    <td style="width:44%;text-align:left;font-weight:700;">${esc(paperCode || '-')}</td>
+                    <td style="width:28%;">${renderJpkPageGrid(pageNo, totalPages, false, blankPageOnCover, false)}</td>
                 </tr>
             </table>
         `;
@@ -521,38 +521,59 @@ window.SAS_PAPER_TEMPLATES = (function () {
         }).join('');
     }
 
+    function formatJpkPurposeHtml(rawPurpose, isKerja) {
+        const txt = String(rawPurpose || '').trim();
+        if (!isKerja) {
+            return esc(txt).replace(/^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i, '<strong>$1</strong>');
+        }
+        const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        return lines.map((line) => {
+            if (/^Pelatih berketerampilan untuk/i.test(line)) {
+                const formatted = esc(line).replace(/^(Pelatih berketerampilan untuk)/i, '<strong>$1</strong>');
+                return `<div style="padding-left:6px;margin-bottom:6px;">${formatted}</div>`;
+            }
+            const numMatch = line.match(/^(\d+\.|[a-z]\)|[•\-])\s+(.*)$/i);
+            if (numMatch) {
+                return `<div style="padding-left:44px;margin-bottom:5px;display:flex;gap:6px;"><span style="min-width:18px;">${esc(numMatch[1])}</span><span style="flex:1;">${esc(numMatch[2])}</span></div>`;
+            }
+            return `<div style="margin-bottom:5px;">${esc(line)}</div>`;
+        }).join('');
+    }
+
     function renderJpkFrontCoverHtml(opts = {}) {
         const exam = opts.exam || {};
         const student = opts.student || {};
         const sub = opts.submission || null;
-        const totalPages = opts.totalPages || 2;
+        const totalPages = opts.totalPages || 3;
         const jpkType = getJpkPaperType(exam) || 'TUGASAN';
         const isKerja = jpkType === 'KERJA';
         const pm = extractJpkMeta(exam);
         const up = (v) => String(v ?? '').trim().toUpperCase();
 
-        const defaultCode = isKerja ? 'Z-009-1:2015-M01/K(1/1)' : 'Z-009-1:2015-M01/T(1/3)';
+        const defaultCode = isKerja ? 'Z-009-1:2015-M01/K(1/3)' : 'Z-009-1:2015-M01/T(1/3)';
         const paperCode = up(exam.paper_code || defaultCode);
 
         const rawTitle = up(pm.custom_title || exam.title || '');
         const cleanTitle = (rawTitle && !['KERTAS TUGASAN (CORE ABILITIES)', 'KERTAS KERJA (CORE ABILITIES)', 'TUGASAN', 'KERTAS KERJA'].includes(rawTitle))
             ? rawTitle
-            : 'BAHASA DI TEMPAT KERJA';
+            : (isKerja ? 'GUNA BAHASA BERSESUAIAN DI TEMPAT KERJA' : 'BAHASA DI TEMPAT KERJA');
 
         const progNoss = up(pm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS');
         const tahapVal = up(pm.tahap || (exam.level === '2' ? 'DUA (2)' : (exam.level === '3' ? 'TIGA (3)' : (exam.level === '4' ? 'EMPAT (4)' : 'SATU (1)'))));
         const caTitle = up(pm.ca_title || exam.module_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN');
         const abilityHtml = formatCaStatementsHtml(pm.ability_statement || '');
 
-        const purposeLabelBm = isKerja ? 'OBJEKTIF PRESTASI AKHIRAN (TPO)' : 'TUJUAN';
-        const purposeLabelEn = isKerja ? 'TERMINAL PERFORMANCE OBJECTIVE' : 'PURPOSE';
         const rawPurpose = pm.purpose || (isKerja
-            ? 'Pelatih yang berjaya menamatkan modul ini boleh melaksanakan komunikasi di tempat kerja dengan menggunakan bahasa dan saluran komunikasi yang bersesuaian mengikut prosedur organisasi.'
+            ? 'Pelatih berketerampilan untuk:-\n1. Terapkan bahasa kerja sewajarnya.\n2. Kenalpasti perkataan atau jargon yang berkenaan.\n3. Kenalpasti tanggungjawab pekerjaan.\n4. Kenalpasti prosedur kerja.'
             : 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian ditempat kerja.');
-        const purposeHtml = esc(rawPurpose).replace(/^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i, '<strong>$1</strong>');
+        const purposeHtml = formatJpkPurposeHtml(rawPurpose, isKerja);
+
+        const purposeHeadingHtml = isKerja
+            ? `<div><strong>TUJUAN PEMBELAJARAN</strong> / INSTRUCTIONAL AIMS</div>`
+            : `<div><strong>TUJUAN /</strong> <em class="jpk-en">PURPOSE</em> :</div>`;
 
         const sheetBannerBm = isKerja ? 'KERTAS KERJA' : 'KERTAS TUGASAN';
-        const sheetBannerEn = isKerja ? 'WORK SHEET' : 'ASSIGNMENT SHEET';
+        const sheetBannerEn = isKerja ? 'WORKSHEET' : 'ASSIGNMENT SHEET';
 
         const hasStudent = Boolean(student.full_name || sub?.student_name);
         const candidateName = up(student.full_name || sub?.student_name || '');
@@ -565,8 +586,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const pct = isGraded ? Number(sub.percentage) : null;
         const passed = isGraded ? Boolean(sub.is_passed) : null;
 
-        // Muka Surat 1 Standard JPK: Tiada running header di atas kotak; hanya Jadual Kepala JPK + TAJUK + TUJUAN
+        // Kertas Kerja mempunyai bar NO. KOD di atas kotak Muka Depan; Kertas Tugasan bermula terus dengan kotak utama
         return `
+            ${isKerja ? renderJpkTopRunningBar(paperCode, 1, totalPages, true) : ''}
             <table class="jpk-hdr-table">
                 <tr>
                     <td colspan="3" class="jpk-top-banner">
@@ -607,15 +629,15 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 <tr>
                     <td class="jpk-lbl-col"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
                     <td class="jpk-val-col" style="width:40.4%;">${esc(paperCode)}</td>
-                    <td style="width:28%;">${renderJpkPageGrid(1, totalPages, true)}</td>
+                    <td style="width:28%;">${renderJpkPageGrid(1, totalPages, true, false, isKerja)}</td>
                 </tr>
             </table>
 
             <div class="jpk-intro-block">
-                <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> : <strong>${esc(cleanTitle)}</strong></div>
+                <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> <strong>: ${esc(cleanTitle)}</strong></div>
                 <div class="jpk-field-block">
-                    <div><strong>${purposeLabelBm} /</strong> <em class="jpk-en">${purposeLabelEn}</em> :</div>
-                    <div class="jpk-purpose-text">${purposeHtml}</div>
+                    ${purposeHeadingHtml}
+                    <div class="jpk-purpose-text" style="${isKerja ? 'text-align:left;white-space:normal;' : ''}">${purposeHtml}</div>
                 </div>
             </div>
 
