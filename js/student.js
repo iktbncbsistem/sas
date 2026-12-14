@@ -1,4 +1,4 @@
-// js/student.js (v14 - Auto-Save 2 Lapisan + Sokongan Penuh Templat JPK Core Abilities Z-009)
+// js/student.js (v15 - Auto-Save 2 Lapisan + Format Standard JPK + Input Terus Di Atas Garisan Tempat Kosong)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -1005,27 +1005,34 @@ document.getElementById('btn-confirm-pin').addEventListener('click', async () =>
 });
 
 // Pagination Padat: Muatkan 5 soalan Isian Tempat Kosong bersama kotak SECTION C dalam 1 muka surat tanpa gap besar
-function paginateQuestionsForStudentPaper(questions) {
+function paginateQuestionsForStudentPaper(questions, examObj = null) {
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const isJpk = Boolean(TPL?.isJpkCoreAbilities?.(examObj));
+    const filtered = (questions || []).filter((q) => !(TPL?.shouldSkipJpkAutoSection?.(q, examObj)));
+
     const pages = [];
     let current = [];
-    let weight = 0;
+    // Muka surat 2 JPK mempunyai blok ARAHAN + SOALAN di bahagian atas
+    let weight = isJpk ? 1.05 : 0;
 
-    questions.forEach((q) => {
+    filtered.forEach((q) => {
         const qType = q.question_type || 'MCQ';
         const hasRealInCurrent = current.some((x) => (x.question_type || 'MCQ') !== 'ARAHAN');
 
-        if (qType === 'ARAHAN' && hasRealInCurrent) {
+        if (qType === 'ARAHAN' && hasRealInCurrent && !isJpk) {
             pages.push(current);
             current = [];
             weight = 0;
         }
 
-        const w = qType === 'ARAHAN' ? 0.9
+        const extraLines = Math.max(0, String(q.question_text || '').split(/\r?\n/).length - 2) * 0.14;
+        const w = (qType === 'ARAHAN' ? 0.85
             : (qType === 'MATCHING' ? 4.4
-            : (qType === 'MCQ' ? (q.image_url ? 1.85 : 1.0)
-            : (qType === 'STRUKTUR_TEKS' ? (q.image_url ? 1.65 : 0.78) : 2.8)));
+            : (qType === 'MCQ' ? (q.image_url ? 1.85 : 1.05)
+            : (qType === 'STRUKTUR_TEKS' ? (q.image_url ? 1.65 : 0.95) : 2.8)))) + extraLines;
 
-        if (weight + w > 5.6 && hasRealInCurrent) {
+        const maxW = isJpk ? 5.45 : 5.6;
+        if (weight + w > maxW && hasRealInCurrent) {
             pages.push(current);
             current = [];
             weight = 0;
@@ -1048,7 +1055,7 @@ async function launchDigitalExamSession(exam, rawQuestions) {
     hideOfflineSubmitBanner();
     setExamInputsLocked(false);
 
-    if (!String(exam.title || '').includes('TUGASAN')) {
+    if (!String(exam.title || '').includes('TUGASAN') && window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(exam) !== 'TUGASAN') {
         try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
     }
 
@@ -1106,7 +1113,8 @@ function renderDigitalQuestions() {
     container.innerHTML = '';
     const displayLetters = ['A', 'B', 'C', 'D'];
 
-    const questionSheets = paginateQuestionsForStudentPaper(examQuestions);
+    const isJpkPaper = Boolean(TPL.isJpkCoreAbilities?.(activeExam));
+    const questionSheets = paginateQuestionsForStudentPaper(examQuestions, activeExam);
     const hasBack = typeof TPL.hasBackCover === 'function' ? TPL.hasBackCover(activeExam) : true;
     const totalPaperPages = 1 + questionSheets.length + (hasBack ? 1 : 0);
     const paperCode = activeExam?.paper_code || '-';
@@ -1133,39 +1141,58 @@ function renderDigitalQuestions() {
         const sheetEl = document.createElement('div');
         sheetEl.className = 'ilkbs-a4-sheet';
         const isLastSheet = (sIdx === questionSheets.length - 1);
-        sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true, activeExam);
+        sheetEl.innerHTML = TPL.renderRunningHeader(paperCode, pageNo, totalPaperPages, true, activeExam) +
+            (isJpkPaper && sIdx === 0 && typeof TPL.renderJpkPage2IntroHtml === 'function' ? TPL.renderJpkPage2IntroHtml(activeExam) : '');
 
         const itemsWrap = document.createElement('div');
-        itemsWrap.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
+        itemsWrap.style.cssText = `display:flex;flex-direction:column;gap:${isJpkPaper ? '16px' : '14px'};`;
 
         sheetItems.forEach((q) => {
             const qType = q.question_type || 'MCQ';
 
             if (qType === 'ARAHAN') {
-                const secDiv = document.createElement('div');
-                secDiv.innerHTML = TPL.renderSectionHeaderHtml(q);
-                itemsWrap.appendChild(secDiv);
+                const secHtml = TPL.renderSectionHeaderHtml(q, activeExam);
+                if (secHtml) {
+                    const secDiv = document.createElement('div');
+                    secDiv.innerHTML = secHtml;
+                    itemsWrap.appendChild(secDiv);
+                }
                 return;
             }
 
             displayNo++;
             const saved = answersMap[q.id] || {};
+            const isInlineBlank = Boolean(TPL.hasInlineBlanks?.(q));
+            const numBlanks = isInlineBlank ? TPL.countInlineBlanks(q.question_text) : 0;
+            const savedBlanks = isInlineBlank ? TPL.parseSavedBlanks(saved, numBlanks) : [];
+
             const card = document.createElement('div');
             card.className = 'paper-q-block';
+            if (isJpkPaper) {
+                card.style.borderBottom = 'none';
+                card.style.padding = '4px 10px 10px';
+            }
             card.id = `qcard_${q.id}`;
 
             const imgHtml = q.image_url
                 ? `<div style="margin:8px 0 12px;text-align:center;"><img src="${escapeHtml(q.image_url)}" style="max-height:220px;max-width:100%;border:1px solid #cbd5e1;border-radius:4px;padding:4px;background:#fff;"></div>`
                 : '';
 
+            const stemContentHtml = isInlineBlank
+                ? TPL.renderInlineBlanksHtml(q.question_text, savedBlanks, { mode: 'interactive' })
+                : escapeHtml(q.question_text);
+
             card.innerHTML = `
-                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:8px;">
-                    <div style="font-size:13.5px;line-height:1.5;white-space:pre-line;color:#000;"><strong>${displayNo}.</strong> &nbsp;${escapeHtml(q.question_text)}</div>
-                    <span style="font-size:11px;font-weight:700;color:#475569;border:1px solid #cbd5e1;padding:1px 8px;border-radius:999px;white-space:nowrap;">[${q.marks || 1} Markah]</span>
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:${isInlineBlank ? '4px' : '8px'};">
+                    <div style="display:flex;gap:8px;align-items:baseline;font-size:13.5px;line-height:${isInlineBlank ? '2.05' : '1.52'};color:#000;flex:1;">
+                        <span style="min-width:20px;font-weight:${isJpkPaper ? '400' : '700'};flex-shrink:0;">${displayNo}.</span>
+                        <div style="flex:1;white-space:pre-line;">${stemContentHtml}</div>
+                    </div>
+                    ${!isJpkPaper ? `<span style="font-size:11px;font-weight:700;color:#475569;border:1px solid #cbd5e1;padding:1px 8px;border-radius:999px;white-space:nowrap;">[${q.marks || 1} Markah]</span>` : ''}
                 </div>
                 ${imgHtml}
                 <div id="qerr_${q.id}" class="hidden" style="color:#cf222e;background:#ffebe9;border:1px solid #ff8182;padding:6px 10px;border-radius:6px;font-size:12px;font-weight:700;margin-bottom:10px;">
-                    ⚠️ Sila lengkapkan jawapan anda bagi soalan ini sebelum menghantar kertas.
+                    ⚠️ ${isInlineBlank ? 'Sila lengkapkan semua ruang jawapan kosong pada soalan ini sebelum menghantar kertas.' : 'Sila lengkapkan jawapan anda bagi soalan ini sebelum menghantar kertas.'}
                 </div>
             `;
 
@@ -1250,32 +1277,37 @@ function renderDigitalQuestions() {
                 postInitQueue.push(() => initMatchingWidget(q, card, rightArr));
 
             } else if (qType === 'STRUKTUR_TEKS') {
-                const hasSnap = Boolean(saved.fileDataUrl);
-                bodyWrap.innerHTML = `
-                    <input type="text" class="allow-input opt-text-ans" value="${escapeHtml(saved.answer_text || '')}" placeholder="Taip jawapan anda di sini..."
-                        style="width:100%;max-width:480px;box-sizing:border-box;padding:7px 12px;border:none;border-bottom:2px solid #1d4ed8;background:#f8fafc;font-family:inherit;font-size:14px;font-weight:700;color:#1e3a8a;outline:none;">
+                if (isInlineBlank) {
+                    // Pelajar menaip jawapan terus di atas garisan kosong dalam ayat soalan (tiada kotak senarai berasingan di bawah)
+                    bindInlineBlankInputs(q, card, numBlanks);
+                } else {
+                    const hasSnap = Boolean(saved.fileDataUrl);
+                    bodyWrap.innerHTML = `
+                        <input type="text" class="allow-input opt-text-ans" value="${escapeHtml(saved.answer_text || '')}" placeholder="Taip jawapan anda di sini..."
+                            style="width:100%;max-width:480px;box-sizing:border-box;padding:7px 12px;border:none;border-bottom:2px solid #1d4ed8;background:#f8fafc;font-family:inherit;font-size:14px;font-weight:700;color:#1e3a8a;outline:none;">
 
-                    <details style="margin-top:6px;font-size:11.5px;">
-                        <summary style="cursor:pointer;color:#64748b;font-weight:600;">📷 Lampirkan gambar kiraan / lakaran tambahan (Pilihan)</summary>
-                        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-                            <label class="btn btn-sm btn-outline" style="cursor:pointer;">
-                                📷 Snap Kamera
-                                <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
-                            </label>
-                            <label class="btn btn-sm btn-outline" style="cursor:pointer;">
-                                🖼️ Pilih Galeri / PDF
-                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
-                            </label>
-                        </div>
-                        <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
-                            ${hasSnap && saved.fileMime === 'application/pdf'
-                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12px;">📄 Fail PDF: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
-                                : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Lampiran">`
-                            }
-                        </div>
-                    </details>
-                `;
-                bindTextAndSnapInputs(q, bodyWrap);
+                        <details style="margin-top:6px;font-size:11.5px;">
+                            <summary style="cursor:pointer;color:#64748b;font-weight:600;">📷 Lampirkan gambar kiraan / lakaran tambahan (Pilihan)</summary>
+                            <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                                <label class="btn btn-sm btn-outline" style="cursor:pointer;">
+                                    📷 Snap Kamera
+                                    <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
+                                </label>
+                                <label class="btn btn-sm btn-outline" style="cursor:pointer;">
+                                    🖼️ Pilih Galeri / PDF
+                                    <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
+                                </label>
+                            </div>
+                            <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
+                                ${hasSnap && saved.fileMime === 'application/pdf'
+                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12px;">📄 Fail PDF: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                    : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Lampiran">`
+                                }
+                            </div>
+                        </details>
+                    `;
+                    bindTextAndSnapInputs(q, bodyWrap);
+                }
 
             } else if (qType === 'LUKISAN_KANVAS') {
                 bodyWrap.innerHTML = `
@@ -1329,7 +1361,15 @@ function renderDigitalQuestions() {
                 bindTextAndSnapInputs(q, bodyWrap);
             }
 
-            card.appendChild(bodyWrap);
+            if (bodyWrap.childNodes.length > 0 || bodyWrap.innerHTML.trim() !== '') {
+                card.appendChild(bodyWrap);
+            }
+            if (isJpkPaper) {
+                const mDiv = document.createElement('div');
+                mDiv.style.cssText = 'text-align:right;font-size:13px;color:#000;margin-top:4px;';
+                mDiv.textContent = `(${q.marks || 1} markah)`;
+                card.appendChild(mDiv);
+            }
             itemsWrap.appendChild(card);
         });
 
@@ -1356,6 +1396,56 @@ function renderDigitalQuestions() {
 
     postInitQueue.forEach((fn) => fn());
     updateAnswerProgress();
+}
+
+function bindInlineBlankInputs(q, cardEl, numBlanks) {
+    const inputs = Array.from(cardEl.querySelectorAll('.sas-inline-blank-inp'));
+    if (!inputs.length) return;
+
+    const syncBlanksToDraft = (immediate = false) => {
+        const vals = inputs.map((inp) => inp.value);
+        const trimmed = vals.map((v) => v.trim());
+        const filledCount = trimmed.filter((v) => v.length > 0).length;
+        const cur = answersMap[q.id] || {};
+        cur.blanks = vals;
+        cur.blankCount = numBlanks;
+        cur.filledBlankCount = filledCount;
+        cur.answer_text = filledCount > 0
+            ? trimmed.map((v) => v || '-').join(', ')
+            : '';
+        answersMap[q.id] = cur;
+        saveLocalDraft({ immediate });
+
+        inputs.forEach((inp) => {
+            if (inp.value.trim().length > 0) inp.classList.remove('blank-missing');
+        });
+
+        if (filledCount >= numBlanks) clearQuestionError(q.id);
+        else updateAnswerProgress();
+    };
+
+    inputs.forEach((inp, idx) => {
+        const autoResize = () => {
+            const minCh = Number(inp.dataset.minCh) || 12;
+            inp.style.width = `${Math.max(minCh, inp.value.length + 3)}ch`;
+        };
+        autoResize();
+
+        inp.addEventListener('input', () => {
+            autoResize();
+            syncBlanksToDraft(false);
+        });
+        inp.addEventListener('blur', () => {
+            syncBlanksToDraft(true);
+        });
+        inp.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                if (idx + 1 < inputs.length) inputs[idx + 1].focus();
+                else inp.blur();
+            }
+        });
+    });
 }
 
 function bindTextAndSnapInputs(q, bodyWrap) {
@@ -1670,11 +1760,19 @@ function isQuestionAnswered(q) {
     if (qType === 'MCQ') return Boolean(a.selected_option);
     if (qType === 'MATCHING') return (a.matchCount || 0) >= (q.matching_left?.length || 1);
     if (qType === 'LUKISAN_KANVAS') return Boolean(a.hasCanvas && (a.fileDataUrl || a.uploadedUrl));
+    if (window.SAS_PAPER_TEMPLATES?.hasInlineBlanks?.(q)) {
+        if (a.fileDataUrl || a.uploadedUrl) return true;
+        const reqBlanks = window.SAS_PAPER_TEMPLATES.countInlineBlanks(q.question_text);
+        const parsed = window.SAS_PAPER_TEMPLATES.parseSavedBlanks(a, reqBlanks);
+        return parsed.length >= reqBlanks && parsed.every((v) => String(v || '').trim().length > 0);
+    }
     return Boolean(a.fileDataUrl || a.uploadedUrl || (a.answer_text && a.answer_text.trim().length > 0));
 }
 
 function clearQuestionError(qId) {
-    document.getElementById(`qcard_${qId}`)?.classList.remove('unanswered-err');
+    const card = document.getElementById(`qcard_${qId}`);
+    card?.classList.remove('unanswered-err');
+    card?.querySelectorAll('.sas-inline-blank-inp').forEach((inp) => inp.classList.remove('blank-missing'));
     document.getElementById(`qerr_${qId}`)?.classList.add('hidden');
     updateAnswerProgress();
 }
@@ -1719,7 +1817,7 @@ function bindAntiCheatEvents() {
 
     const recordViolation = () => {
         if (!examRunning || isSubmitting || pendingSubmissionState) return;
-        if (String(activeExam?.title || '').includes('TUGASAN')) return;
+        if (String(activeExam?.title || '').includes('TUGASAN') || window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(activeExam) === 'TUGASAN') return;
         if (Date.now() < cameraGraceUntil) return;
         if (Date.now() - lastWarnTime < 1500) return;
         lastWarnTime = Date.now();
@@ -1764,9 +1862,15 @@ document.getElementById('btn-submit-exam').addEventListener('click', async () =>
     examQuestions.forEach((q) => {
         if ((q.question_type || 'MCQ') === 'ARAHAN') return;
         const ok = isQuestionAnswered(q);
-        document.getElementById(`qcard_${q.id}`)?.classList.toggle('unanswered-err', !ok);
+        const cardEl = document.getElementById(`qcard_${q.id}`);
+        cardEl?.classList.toggle('unanswered-err', !ok);
         document.getElementById(`qerr_${q.id}`)?.classList.toggle('hidden', ok);
-        if (!ok && !firstMissing) firstMissing = document.getElementById(`qcard_${q.id}`);
+        if (cardEl && window.SAS_PAPER_TEMPLATES?.hasInlineBlanks?.(q)) {
+            cardEl.querySelectorAll('.sas-inline-blank-inp').forEach((inp) => {
+                inp.classList.toggle('blank-missing', !ok && inp.value.trim().length === 0);
+            });
+        }
+        if (!ok && !firstMissing) firstMissing = cardEl;
     });
 
     if (firstMissing) {
