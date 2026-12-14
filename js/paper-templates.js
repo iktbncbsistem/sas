@@ -1,6 +1,6 @@
-// js/paper-templates.js (v21 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v23 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 21;
+    const VERSION = 23;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -8,7 +8,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
     const JPK_META_DELIM = '---JPK_META---';
 
     const TEMPLATE_LIST = [
-        { id: 'UMUM_UJIAN_V31', label: 'Subjek Umum / Teknikal ILKBS (v3.1)' },
+        { id: 'UMUM_UJIAN_V31', label: 'Ujian Teori / Peperiksaan Akhir — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_KUIZ_V31', label: 'Kuiz — Subjek Umum ILKBS v3.1 (2026)' },
+        { id: 'UMUM_OA_V31', label: 'Kertas Tugasan Akhir / OA — Subjek Umum ILKBS v3.1 (2026)' },
         { id: 'JPK_CA_TUGASAN', label: 'Kertas Tugasan (Core Abilities) — Format JPK' },
         { id: 'JPK_CA_KERJA', label: 'Kertas Kerja (Core Abilities) — Format JPK' }
     ];
@@ -36,12 +38,55 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const t = String(title || '').toUpperCase().trim();
         if (t.includes('UJIAN TEORI 1')) return '(THEORY TEST 1)';
         if (t.includes('UJIAN TEORI 2')) return '(THEORY TEST 2)';
+        if (t.includes('UJIAN TEORI')) return '(THEORY TEST)';
         if (t.includes('KUIZ 1')) return '(QUIZ 1)';
         if (t.includes('KUIZ 2')) return '(QUIZ 2)';
+        if (t.includes('KUIZ 3')) return '(QUIZ 3)';
+        if (t.includes('KUIZ')) return '(QUIZ)';
+        if (t.includes('KERTAS TUGASAN AKHIR')) return '(FINAL ASSIGNMENT SHEET)';
+        if (t.includes('TUGASAN AKHIR')) return '(FINAL ASSIGNMENT SHEET)';
+        if (t.includes('OTHER ASSIGNMENT')) return '(FINAL ASSIGNMENT SHEET)';
+        if (t.includes('OTHER ASSESSMENT')) return '(FINAL ASSIGNMENT SHEET)';
         if (t.includes('TUGASAN')) return '(ASSIGNMENT)';
-        if (t.includes('OTHER ASSESSMENT')) return '(OTHER ASSESSMENT)';
         if (t.includes('PEPERIKSAAN AKHIR')) return '(FINAL THEORY EXAMINATION)';
         return '';
+    }
+
+    function getIlkbsUmumSubtype(exam = {}) {
+        if (!exam || isJpkCoreAbilities(exam)) return null;
+        const tpl = String(exam.cover_template || '').toUpperCase().trim();
+        const aType = String(exam.assessment_type || '').toUpperCase().trim();
+        const titleUp = String(exam.title || '').toUpperCase().trim();
+        const pCode = String(exam.paper_code || '').toUpperCase().trim();
+
+        if (
+            tpl === 'UMUM_KUIZ_V31' ||
+            tpl.includes('TPL-E-KUIZ') ||
+            aType.startsWith('KUIZ') ||
+            titleUp.startsWith('KUIZ') ||
+            /\/QZ\s*\(/i.test(pCode)
+        ) {
+            return 'KUIZ';
+        }
+
+        if (
+            tpl === 'UMUM_OA_V31' ||
+            tpl.includes('TPL-E-OA') ||
+            tpl.includes('TPL-E-TUGASAN') ||
+            aType.includes('OTHER ASSESSMENT') ||
+            aType.includes('OTHER ASSIGNMENT') ||
+            aType === 'TUGASAN AKHIR' ||
+            aType === 'TUGASAN' ||
+            titleUp.includes('KERTAS TUGASAN AKHIR') ||
+            titleUp.includes('OTHER ASSESSMENT') ||
+            titleUp.includes('OTHER ASSIGNMENT') ||
+            titleUp === 'TUGASAN' ||
+            /\/(FA|OA)\s*\(/i.test(pCode)
+        ) {
+            return 'OA';
+        }
+
+        return 'UJIAN_TEORI';
     }
 
     // =====================================================================
@@ -130,9 +175,42 @@ window.SAS_PAPER_TEMPLATES = (function () {
             work_question: metaObj.work_question || '',
             gdrive_mode: metaObj.gdrive_mode || 'OPTIONAL',
             checklist_group: metaObj.checklist_group || '',
+            anti_cheat: Boolean(metaObj.anti_cheat),
             force_ilkbs: Boolean(metaObj.force_ilkbs)
         };
         return `${cleanAbility}\n${JPK_META_DELIM}\n${JSON.stringify(safeMeta)}`;
+    }
+
+    // Semak status fungsi Anti-Curang (Default: FALSE / Untick supaya pelajar dibenarkan buat rujukan melainkan ditanda PP/PS)
+    function isAntiCheatEnabled(exam = {}) {
+        if (!exam) return false;
+        if (typeof exam.anti_cheat === 'boolean') return exam.anti_cheat;
+        if (typeof exam.anti_cheat_enabled === 'boolean') return exam.anti_cheat_enabled;
+        const pm = extractJpkMeta(exam);
+        return Boolean(pm.anti_cheat);
+    }
+
+    // Bina payload kemas kini exams (sub_modules + paper_meta) apabila PP/PS menanda atau nyah-tanda kotak Anti-Curang
+    function buildUpdatedAntiCheatPayload(exam = {}, enabled = false) {
+        const flag = Boolean(enabled);
+        const cleanSub = String(exam.sub_modules || '').split(JPK_META_DELIM)[0].trim();
+        const existingMeta = extractJpkMeta(exam);
+        const isJpk = isJpkCoreAbilities(exam);
+        const nextMeta = {
+            ...existingMeta,
+            anti_cheat: flag
+        };
+        if (!isJpk && existingMeta.force_ilkbs === undefined) {
+            nextMeta.force_ilkbs = true;
+        }
+        return {
+            sub_modules: encodeJpkSubModules(cleanSub, nextMeta),
+            paper_meta: {
+                ...(exam.paper_meta && typeof exam.paper_meta === 'object' ? exam.paper_meta : {}),
+                ...nextMeta,
+                anti_cheat: flag
+            }
+        };
     }
 
     function parseGoogleDriveUrl(rawInput) {
@@ -343,10 +421,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v21')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v23')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v21';
+        st.id = 'sas-ilkbs-paper-styles-v23';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -587,17 +665,28 @@ window.SAS_PAPER_TEMPLATES = (function () {
         if (exam && isJpkCoreAbilities(exam)) {
             return renderJpkTopRunningBar(paperCode, pageNo, totalPages);
         }
+        const umumType = getIlkbsUmumSubtype(exam);
+        const isOa = umumType === 'OA';
+        const codeLbl = isOa ? 'Kod Kertas' : 'Code';
+        const pageLbl = isOa ? 'Muka Surat' : 'Page';
+        const showDualLogos = pageNo === 1;
+
         return `
-            <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
-                ${showShieldLogo
-                    ? `<img src="${ILKBS_LOGO_URL}" style="height:28px;width:28px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'">`
-                    : `<div style="width:28px;height:28px;flex-shrink:0;"></div>`
+            <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;">
+                ${showDualLogos
+                    ? `<div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                           <img src="${KBS_LOGO_URL}" style="height:26px;width:26px;object-fit:contain;" onerror="this.style.display='none'">
+                           <img src="${ILKBS_LOGO_URL}" style="height:26px;width:26px;object-fit:contain;" onerror="this.style.display='none'">
+                       </div>`
+                    : (showShieldLogo
+                        ? `<img src="${ILKBS_LOGO_URL}" style="height:28px;width:28px;object-fit:contain;flex-shrink:0;" onerror="this.style.display='none'">`
+                        : `<div style="width:28px;height:28px;flex-shrink:0;"></div>`)
                 }
                 <table style="flex:1;border-collapse:collapse;border:1px solid #777;font-size:11px;color:#555;">
                     <tr>
-                        <td style="border:1px solid #777;padding:3px 8px;text-align:center;width:15%;">Code</td>
+                        <td style="border:1px solid #777;padding:3px 8px;text-align:center;width:16%;">${codeLbl}</td>
                         <td style="border:1px solid #777;padding:3px 10px;text-align:center;font-weight:700;color:#444;">${esc(paperCode || '-')}</td>
-                        <td style="border:1px solid #777;padding:3px 8px;text-align:center;width:23%;">Page : <strong style="color:#222;">${pageNo} of ${totalPages}</strong></td>
+                        <td style="border:1px solid #777;padding:3px 8px;text-align:center;width:25%;">${pageLbl} : <strong style="color:#222;">${pageNo} of ${totalPages}</strong></td>
                     </tr>
                 </table>
             </div>
@@ -628,7 +717,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    function renderFooter(versionText = 'Version 3.1 (2022)', exam = null) {
+    function renderFooter(versionText = 'Versi 3.1 (2026)', exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
             return `<div style="margin-top:auto;padding-top:12px;"></div>`;
         }
@@ -810,20 +899,27 @@ window.SAS_PAPER_TEMPLATES = (function () {
             return renderJpkFrontCoverHtml(opts);
         }
 
+        const umumType = getIlkbsUmumSubtype(exam); // 'UJIAN_TEORI' | 'KUIZ' | 'OA'
         const student = opts.student || {};
         const sub = opts.submission || null;
         const totalPages = opts.totalPages || 2;
         const up = (v) => String(v ?? '').trim().toUpperCase();
 
         const paperCode = up(exam.paper_code || '-');
-        const titleVal = up(exam.title || 'UJIAN TEORI 1');
-        const engSub = up(getEnglishSubtitle(titleVal));
+        let rawTitle = up(exam.title || (umumType === 'KUIZ' ? 'KUIZ 1' : (umumType === 'OA' ? 'KERTAS TUGASAN AKHIR' : 'UJIAN TEORI 1')));
+        if (umumType === 'OA' && (rawTitle === 'OTHER ASSESSMENT (OA)' || rawTitle === 'TUGASAN')) {
+            rawTitle = 'KERTAS TUGASAN AKHIR';
+        }
+        const engSub = up(getEnglishSubtitle(rawTitle));
         const semNum = String(exam.semester || student.semester || '1').replace(/[^0-9]/g, '') || '1';
         const attemptNo = Number(opts.attemptNumber || sub?.attempt_number || exam.next_attempt || 1);
 
+        const modRaw = up(exam.module_title || '-');
+        const modHtml = modRaw.split(/\r?\n/).filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join('') || '-';
+
         const subModsRaw = up(String(exam.sub_modules || '').split(JPK_META_DELIM)[0]);
         const subModsHtml = subModsRaw
-            ? subModsRaw.split(/\r?\n/).map((l) => `<div>${esc(l)}</div>`).join('')
+            ? subModsRaw.split(/\r?\n/).filter(Boolean).map((l) => `<div>${esc(l)}</div>`).join('')
             : '-';
 
         const candidateName = up(student.full_name || sub?.student_name || '[AUTO: NAMA PELAJAR LOG MASUK]');
@@ -836,100 +932,283 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const pct = isGraded ? Number(sub.percentage) : null;
         const passed = isGraded ? Boolean(sub.is_passed) : null;
 
-        const lulusFrontTxt = `<strong>LULUS /</strong><br><span style="font-size:11px;font-weight:400;">PASSED</span>`;
-        const gagalFrontTxt = `<strong>GAGAL /</strong><br><span style="font-size:11px;font-weight:400;">FAILED</span>`;
+        const topHeaderBlock = `
+            ${renderRunningHeader(paperCode, 1, totalPages, false, exam)}
+
+            <div style="text-align:center;margin:8px 0 16px;">
+                <img src="${KBS_LOGO_URL}" style="height:82px;width:auto;object-fit:contain;margin-bottom:8px;" onerror="this.style.display='none'">
+                <div style="font-size:15px;font-weight:800;line-height:1.28;letter-spacing:0.2px;">
+                    ${umumType === 'OA' ? 'INSTITUSI LATIHAN KEMAHIRAN BELIA DAN SUKAN' : 'INSTITUSI LATIHAN<br>KEMAHIRAN BELIA DAN SUKAN'}
+                </div>
+                <div style="margin-top:12px;font-size:16px;font-weight:800;text-transform:uppercase;line-height:1.25;">
+                    ${esc(rawTitle)}
+                </div>
+                ${engSub ? `<div style="font-size:14px;font-weight:400;font-style:italic;margin-top:2px;">${esc(engSub)}</div>` : ''}
+            </div>
+        `;
+
+        // =================================================================
+        // FORMAT 2: KUIZ SUBJEK UMUM (QZ 1 - Versi 3.1 2026)
+        // Tiada baris *PENILAIAN (Kali Pertama/Ulangan) & tiada baris *KEPUTUSAN (Lulus/Gagal)
+        // =================================================================
+        if (umumType === 'KUIZ') {
+            return `
+                ${topHeaderBlock}
+
+                <table class="ilkbs-tbl">
+                    <tr>
+                        <td style="width:30%;">
+                            <strong>KOD DAN NAMA SUBJEK /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">SUBJECT’S CODE AND NAME</em>
+                        </td>
+                        <td colspan="3" style="text-align:center;font-weight:700;">
+                            <div>${esc(exam.subject_code || '-')}</div>
+                            <div>${esc(exam.subject_name || '-')}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>TAHAP /</strong> <em style="font-weight:400;">LEVEL</em></td>
+                        <td style="width:22%;text-align:center;font-weight:700;">${esc(exam.level || '')}</td>
+                        <td style="width:22%;text-align:center;"><strong>SEMESTER</strong></td>
+                        <td style="width:26%;text-align:center;font-weight:700;">${esc(semNum)}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NOMBOR DAN TAJUK MODUL /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">MODULE TITLE AND NUMBER</em>
+                        </td>
+                        <td colspan="3" style="font-weight:700;line-height:1.45;">${modHtml}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NOMBOR DAN NAMA SUB MODUL /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">SUB MODULE NUMBER AND NAME</em>
+                        </td>
+                        <td colspan="3" style="font-weight:700;line-height:1.48;">${subModsHtml}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NAMA CALON /</strong> <em style="font-size:11.5px;font-weight:400;">CANDIDATE’S NAME</em>
+                        </td>
+                        <td colspan="2" style="font-weight:800;color:#1e3a8a;text-transform:uppercase;">${esc(candidateName)}</td>
+                        <td style="text-align:center;">
+                            <strong>TEMPOH /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">DURATION :</em>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NO. KAD PENGENALAN /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">IC NUMBER</em>
+                        </td>
+                        <td colspan="2" style="font-weight:800;font-family:monospace;font-size:13.5px;color:#1e3a8a;">${esc(candidateIc)}</td>
+                        <td style="text-align:center;font-weight:800;">${esc(exam.duration_minutes || 15)} MINIT</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>KOD PROGRAM /</strong> <em style="font-size:11.5px;font-weight:400;">PROGRAMME CODE</em>
+                        </td>
+                        <td colspan="2" style="font-weight:700;color:#1e3a8a;text-transform:uppercase;">${esc(progCode)}</td>
+                        <td style="text-align:center;">
+                            <strong>MARKAH /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">SCORE :</em>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH PENILAIAN /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">ASSESSMENT DATE</em>
+                        </td>
+                        <td colspan="2" style="font-weight:800;color:#1e3a8a;">${esc(dateStr)}</td>
+                        <td style="text-align:center;font-weight:800;">
+                            ${isGraded
+                                ? `<span style="color:#dc2626;font-size:17px;border-bottom:2px solid #dc2626;padding:0 6px;">${pct} %</span>`
+                                : `_____________ %`
+                            }
+                        </td>
+                    </tr>
+                </table>
+
+                <div style="text-align:center;font-weight:800;font-size:12px;margin-top:16px;">
+                    JAWAB SEMUA SOALAN / <em style="font-weight:700;">ANSWER ALL QUESTIONS</em>
+                </div>
+                ${renderFooter('Versi 3.1 (2026)', exam)}
+            `;
+        }
+
+        // =================================================================
+        // FORMAT 3: KERTAS TUGASAN AKHIR / OA (OA - Versi 3.1 2026)
+        // Tiada Kod Program & Tempoh dalam kotak; ada *PENILAIAN KALI KE | 1 | 2 | 3 | MARKAH/SCORE: | %
+        // =================================================================
+        if (umumType === 'OA') {
+            return `
+                ${topHeaderBlock}
+
+                <table class="ilkbs-tbl">
+                    <tr>
+                        <td style="width:28%;">
+                            <strong>KOD DAN NAMA SUBJEK</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">/ SUBJECT’S CODE &amp; NAME</em>
+                        </td>
+                        <td colspan="7" style="text-align:center;font-weight:700;">
+                            <div>${esc(exam.subject_code || '-')}</div>
+                            <div>${esc(exam.subject_name || '-')}</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>TAHAP /</strong> <em style="font-weight:400;">LEVEL</em></td>
+                        <td colspan="3" style="text-align:center;font-weight:700;">${esc(exam.level || '')}</td>
+                        <td colspan="2" style="text-align:center;"><strong>SEMESTER</strong></td>
+                        <td colspan="2" style="text-align:center;font-weight:700;">${esc(semNum)}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NO DAN TAJUK MODUL /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">MODULE TITLE AND NO.</em>
+                        </td>
+                        <td colspan="7" style="font-weight:700;line-height:1.45;">${modHtml}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NO. DAN NAMA SUB MODUL /</strong><br>
+                            <em style="font-size:11.5px;font-weight:400;">SUB MODULE NO. AND NAME</em>
+                        </td>
+                        <td colspan="7" style="font-weight:700;line-height:1.48;">${subModsHtml}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NAMA CALON/</strong><em style="font-size:11.5px;font-weight:400;">CANDIDATE’S NAME</em>
+                        </td>
+                        <td colspan="7" style="font-weight:800;color:#1e3a8a;text-transform:uppercase;">${esc(candidateName)}</td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>NO. KAD PENGENALAN/</strong><em style="font-size:11.5px;font-weight:400;">NRIC NUMBER</em>
+                        </td>
+                        <td colspan="7" style="font-weight:800;font-family:monospace;font-size:13.5px;color:#1e3a8a;">${esc(candidateIc)}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>*PENILAIAN KALI KE</strong></td>
+                        ${[1, 2, 3].map((n) => `
+                            <td style="width:7%;text-align:center;font-weight:700;">
+                                ${attemptNo === n ? `<span class="ilkbs-circle-blue">${n}</span>` : n}
+                            </td>
+                        `).join('')}
+                        <td colspan="2" style="width:19%;text-align:center;">
+                            <strong>MARKAH/</strong><em style="font-size:11.5px;font-weight:400;">SCORE:</em>
+                        </td>
+                        <td colspan="2" style="width:25%;text-align:center;font-weight:800;">
+                            ${isGraded
+                                ? `<span style="color:#dc2626;font-size:17px;border-bottom:2px solid #dc2626;padding:0 6px;">${pct} %</span>`
+                                : `_____________ %`
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH/</strong><em style="font-size:11.5px;font-weight:400;">DATE</em>
+                        </td>
+                        <td colspan="3" style="text-align:center;font-weight:800;color:#1e3a8a;">${esc(dateStr)}</td>
+                        <td colspan="2" style="text-align:center;">
+                            <strong>*KEPUTUSAN/</strong><br><em style="font-size:11.5px;font-weight:400;">RESULT</em>
+                        </td>
+                        <td style="width:12.5%;text-align:center;font-weight:700;">
+                            ${isGraded && passed ? wrapRedHandOval('LULUS') : 'LULUS'}
+                        </td>
+                        <td style="width:12.5%;text-align:center;font-weight:700;">
+                            ${isGraded && !passed ? wrapRedHandOval('GAGAL') : 'GAGAL'}
+                        </td>
+                    </tr>
+                </table>
+                <div style="font-size:11.5px;font-style:italic;margin-top:8px;">Mesti dihantar selewat-lewatnya pada tarikh tersebut (*)</div>
+                ${renderFooter('Versi 3.1 (2026)', exam)}
+            `;
+        }
+
+        // =================================================================
+        // FORMAT 1 (LALAI): UJIAN TEORI / PEPERIKSAAN AKHIR (TT 1 - Versi 3.1 2026)
+        // =================================================================
+        const lulusFrontTxt = `<strong>LULUS /</strong><br><em style="font-size:11px;font-weight:400;">PASSED</em>`;
+        const gagalFrontTxt = `<strong>GAGAL /</strong><br><em style="font-size:11px;font-weight:400;">FAILED</em>`;
 
         return `
-            ${renderRunningHeader(paperCode, 1, totalPages, false)}
-
-            <div style="text-align:center;margin:10px 0 18px;">
-                <img src="${KBS_LOGO_URL}" style="height:80px;width:auto;object-fit:contain;margin-bottom:8px;" onerror="this.style.display='none'">
-                <div style="font-size:15.5px;font-weight:800;line-height:1.28;letter-spacing:0.2px;">
-                    INSTITUSI LATIHAN<br>KEMAHIRAN BELIA DAN SUKAN
-                </div>
-                <div style="margin-top:14px;font-size:16px;font-weight:800;text-transform:uppercase;line-height:1.25;">
-                    ${esc(titleVal)}
-                </div>
-                ${engSub ? `<div style="font-size:14.5px;font-weight:400;margin-top:2px;">${esc(engSub)}</div>` : ''}
-            </div>
+            ${topHeaderBlock}
 
             <table class="ilkbs-tbl">
                 <tr>
                     <td style="width:28%;">
                         <strong>KOD DAN NAMA SUBJEK /</strong><br>
-                        <span style="font-size:11.5px;">SUBJECT'S CODE AND NAME</span>
+                        <em style="font-size:11.5px;font-weight:400;">SUBJECT’S CODE AND NAME</em>
                     </td>
-                    <td colspan="5" style="text-align:center;">
+                    <td colspan="5" style="text-align:center;font-weight:700;">
                         <div>${esc(exam.subject_code || '-')}</div>
                         <div>${esc(exam.subject_name || '-')}</div>
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>TAHAP /</strong> LEVEL</td>
-                    <td colspan="2" style="text-align:center;">${esc(exam.level || '1')}</td>
+                    <td><strong>TAHAP /</strong> <em style="font-weight:400;">LEVEL</em></td>
+                    <td colspan="2" style="text-align:center;font-weight:700;">${esc(exam.level || '')}</td>
                     <td style="text-align:center;font-weight:700;">SEMESTER</td>
-                    <td colspan="2" style="text-align:center;">${esc(semNum)}</td>
+                    <td colspan="2" style="text-align:center;font-weight:700;">${esc(semNum)}</td>
                 </tr>
                 <tr>
                     <td>
                         <strong>NOMBOR DAN TAJUK MODUL /</strong><br>
-                        <span style="font-size:11.5px;">MODULE TITLE AND NUMBER</span>
+                        <em style="font-size:11.5px;font-weight:400;">MODULE TITLE AND NUMBER</em>
                     </td>
-                    <td colspan="5">${esc(exam.module_title || '-')}</td>
+                    <td colspan="5" style="font-weight:700;line-height:1.45;">${modHtml}</td>
                 </tr>
                 <tr>
                     <td>
                         <strong>NOMBOR DAN NAMA SUB MODUL /</strong><br>
-                        <span style="font-size:11.5px;">SUB MODULE NUMBER AND NAME</span>
+                        <em style="font-size:11.5px;font-weight:400;">SUB MODULE NUMBER AND NAME</em>
                     </td>
                     <td colspan="5" style="font-weight:700;line-height:1.5;">${subModsHtml}</td>
                 </tr>
                 <tr>
                     <td>
-                        <strong>NAMA CALON /</strong><br>
-                        <span style="font-size:11.5px;">CANDIDATE'S NAME</span>
+                        <strong>NAMA CALON /</strong> <em style="font-size:11.5px;font-weight:400;">CANDIDATE’S NAME</em>
                     </td>
                     <td colspan="3" style="font-weight:800;color:#1e3a8a;text-transform:uppercase;">${esc(candidateName)}</td>
-                    <td colspan="2" rowspan="2" style="width:25%;text-align:center;">
+                    <td colspan="2" style="width:25%;text-align:center;">
                         <strong>TEMPOH /</strong><br>
-                        <span style="font-size:11.5px;">DURATION :</span>
-                        <div style="margin-top:12px;font-weight:800;">${esc(exam.duration_minutes || 30)} MINIT</div>
+                        <em style="font-size:11.5px;font-weight:400;">DURATION :</em>
                     </td>
                 </tr>
                 <tr>
                     <td>
                         <strong>NO. KAD PENGENALAN /</strong><br>
-                        <span style="font-size:11.5px;">IC NUMBER</span>
+                        <em style="font-size:11.5px;font-weight:400;">IC NUMBER</em>
                     </td>
                     <td colspan="3" style="font-weight:800;font-family:monospace;font-size:13.5px;color:#1e3a8a;">${esc(candidateIc)}</td>
+                    <td colspan="2" style="text-align:center;font-weight:800;">${esc(exam.duration_minutes || 45)} MINIT</td>
                 </tr>
                 <tr>
                     <td>
-                        <strong>KOD PROGRAM /</strong><br>
-                        <span style="font-size:11.5px;">PROGRAMME CODE</span>
+                        <strong>KOD PROGRAM /</strong> <em style="font-size:11.5px;font-weight:400;">PROGRAMME CODE</em>
                     </td>
                     <td colspan="3" style="font-weight:700;color:#1e3a8a;text-transform:uppercase;">${esc(progCode)}</td>
-                    <td colspan="2" rowspan="3" style="text-align:center;">
+                    <td colspan="2" style="text-align:center;">
                         <strong>MARKAH /</strong><br>
-                        <span style="font-size:11.5px;">SCORE :</span>
-                        <div style="margin-top:20px;font-weight:800;">
-                            ${isGraded
-                                ? `<span style="color:#dc2626;font-size:17px;border-bottom:2px solid #dc2626;padding:0 6px;">${pct} %</span>`
-                                : `_______________ %`
-                            }
-                        </div>
+                        <em style="font-size:11.5px;font-weight:400;">SCORE :</em>
                     </td>
                 </tr>
                 <tr>
                     <td rowspan="2">
                         <strong>* PENILAIAN /</strong><br>
-                        <span style="font-size:11.5px;">ASSESSMENT</span>
+                        <em style="font-size:11.5px;font-weight:400;">ASSESSMENT</em>
                     </td>
-                    <td rowspan="2" style="width:13%;text-align:center;font-size:11px;">
+                    <td rowspan="2" style="width:13%;text-align:center;font-size:11px;font-weight:700;">
                         ${attemptNo === 1 ? '<span class="ilkbs-pill-blue">KALI<br>PERTAMA</span>' : 'KALI<br>PERTAMA'}
                     </td>
                     <td colspan="2" style="text-align:center;padding:4px 6px;">
-                        <strong>ULANGAN /</strong> REPEAT
+                        <strong>ULANGAN /</strong> <em style="font-weight:400;">REPEAT</em>
+                    </td>
+                    <td colspan="2" rowspan="2" style="text-align:center;font-weight:800;">
+                        ${isGraded
+                            ? `<span style="color:#dc2626;font-size:17px;border-bottom:2px solid #dc2626;padding:0 6px;">${pct} %</span>`
+                            : `_____________ %`
+                        }
                     </td>
                 </tr>
                 <tr>
@@ -937,7 +1216,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         <table style="width:100%;border-collapse:collapse;border:none;text-align:center;">
                             <tr>
                                 ${[1, 2, 3].map((n, idx) => `
-                                    <td style="border:none;${idx < 2 ? 'border-right:1.2px solid #000;' : ''}width:33.3%;padding:5px 0;">
+                                    <td style="border:none;${idx < 2 ? 'border-right:1.2px solid #000;' : ''}width:33.3%;padding:5px 0;font-weight:700;">
                                         ${attemptNo - 1 === n ? `<span class="ilkbs-circle-blue">${n}</span>` : n}
                                     </td>
                                 `).join('')}
@@ -948,12 +1227,12 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 <tr>
                     <td>
                         <strong>TARIKH PENILAIAN /</strong><br>
-                        <span style="font-size:11.5px;">ASSESSMENT DATE</span>
+                        <em style="font-size:11.5px;font-weight:400;">ASSESSMENT DATE</em>
                     </td>
                     <td colspan="2" style="text-align:center;font-weight:800;color:#1e3a8a;">${esc(dateStr)}</td>
                     <td style="width:17%;text-align:center;">
-                        <strong>* KEPUTUSAN</strong><br>
-                        <span style="font-size:11.5px;">/ RESULT</span>
+                        <strong>* KEPUTUSAN /</strong><br>
+                        <em style="font-size:11.5px;font-weight:400;">RESULT</em>
                     </td>
                     <td style="width:12.5%;text-align:center;">
                         ${isGraded && passed ? wrapRedHandOval(lulusFrontTxt) : lulusFrontTxt}
@@ -962,9 +1241,14 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         ${isGraded && !passed ? wrapRedHandOval(gagalFrontTxt) : gagalFrontTxt}
                     </td>
                 </tr>
+                <tr>
+                    <td colspan="6" style="font-size:11px;font-style:italic;padding:5px 10px;">Bulatkan pada yang bertanda (*)</td>
+                </tr>
             </table>
-            <div style="font-size:11px;font-weight:700;margin-top:8px;">Bulatkan pada yang bertanda (*)</div>
-            ${renderFooter()}
+            <div style="text-align:center;font-weight:800;font-size:12px;margin-top:14px;">
+                JAWAB SEMUA SOALAN / <em style="font-weight:700;">ANSWER ALL QUESTIONS</em>
+            </div>
+            ${renderFooter('Versi 3.1 (2026)', exam)}
         `;
     }
 
@@ -986,7 +1270,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
             <div>
                 <table style="width:100%;border-collapse:collapse;border:1.5px solid #000;background:#fff;font-size:13px;color:#000;">
                     <tr>
-                        <td style="width:105px;border:1.2px solid #000;background:#d1d5db;font-weight:800;text-align:center;padding:5px;">SECTION</td>
+                        <td style="width:105px;border:1.2px solid #000;background:#e5e7eb;font-weight:800;text-align:center;padding:5px;">BAHAGIAN</td>
                         <td rowspan="2" style="border:1.2px solid #000;padding:9px 14px;vertical-align:top;">
                             <div style="font-weight:800;text-transform:uppercase;margin-bottom:3px;">${esc(headTitle)}</div>
                             <div style="white-space:pre-line;line-height:1.45;">${esc(bodyDesc)}</div>
@@ -1323,6 +1607,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
         if (jpkType === 'TUGASAN') return '';
         if (jpkType === 'KERJA') return renderJpkKerjaBackCoverHtml(opts);
 
+        const umumType = getIlkbsUmumSubtype(exam); // 'UJIAN_TEORI' | 'KUIZ' | 'OA'
         const sub = opts.submission || null;
         const ps = opts.ps || null;
         const pvs = opts.pvs || null;
@@ -1336,23 +1621,94 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const isUlang = isGraded && !passed;
         const isMin = isGraded && passed && att > 1;
 
+        // FORMAT BELAKANG KUIZ & KERTAS TUGASAN AKHIR (OA):
+        // Jadual 2 lajur x 6 baris (MARKAH KESELURUHAN -> ULASAN PS (*Jika perlu) -> PS -> TARIKH SEMAKAN -> PVS -> TARIKH PENGESAHAN)
+        if (umumType === 'KUIZ' || umumType === 'OA') {
+            return `
+                ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, true, exam)}
+
+                <table class="ilkbs-tbl" style="margin-top:8px;">
+                    <tr>
+                        <td style="width:42%;padding:12px 10px;">
+                            <strong>MARKAH KESELURUHAN /</strong><br>
+                            <em style="font-weight:400;">TOTAL MARK</em>
+                        </td>
+                        <td style="text-align:center;padding:12px 10px;font-size:15px;">
+                            ${isGraded
+                                ? `<strong style="color:#dc2626;font-size:18px;border-bottom:2px solid #dc2626;padding:0 10px;">${pct} %</strong>`
+                                : `_____________ <strong style="font-size:16px;">%</strong>`
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:12px 10px;">
+                            <strong>${umumType === 'OA' ? '*ULASAN PS / ' : 'ULASAN PS / '}</strong><em style="font-weight:400;">COMMENT</em><br>
+                            <em style="font-size:11px;font-weight:400;">* Jika perlu / If necessary</em>
+                        </td>
+                        <td style="padding:10px 12px;min-height:46px;font-weight:700;color:#1e3a8a;">
+                            ${sub?.ps_comment ? esc(sub.ps_comment) : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height:125px;vertical-align:middle;">
+                            <strong>PENGAJAR SUBJEK (PS) :</strong><br><br>
+                            <strong>NAMA DAN TANDATANGAN /</strong><br>
+                            <em style="font-weight:400;">NAME AND SIGNATURE</em>
+                        </td>
+                        <td style="vertical-align:bottom;padding:12px;">
+                            ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
+                            ${ps?.full_name ? `<div style="font-size:12px;font-weight:800;color:#1e3a8a;text-transform:uppercase;">${esc(ps.full_name)}<br><span style="font-size:11px;font-weight:600;">${esc(ps.job_title || 'PENGAJAR SUBJEK (PS)')}</span></div>` : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH SEMAKAN /</strong><br>
+                            <em style="font-weight:400;">MARKING DATE</em>
+                        </td>
+                        <td style="font-weight:700;">${sub?.ps_verified_at ? esc(formatDateMY(sub.ps_verified_at)) : ''}</td>
+                    </tr>
+                    <tr>
+                        <td style="height:125px;vertical-align:middle;">
+                            <strong>PEGAWAI VERIFIKASI SUBJEK (PVS) :</strong><br><br>
+                            <strong>NAMA DAN TANDATANGAN /</strong><br>
+                            <em style="font-weight:400;">NAME AND SIGNATURE</em>
+                        </td>
+                        <td style="vertical-align:bottom;padding:12px;">
+                            ${pvs?.signature_url ? `<img src="${esc(pvs.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
+                            ${pvs?.full_name ? `<div style="font-size:12px;font-weight:800;color:#065f46;text-transform:uppercase;">${esc(pvs.full_name)}<br><span style="font-size:11px;font-weight:600;">${esc(pvs.job_title || 'PEGAWAI VERIFIKASI SUBJEK (PVS)')}</span></div>` : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH PENGESAHAN /</strong><br>
+                            <em style="font-weight:400;">VALIDATION DATE</em>
+                        </td>
+                        <td style="font-weight:700;">${sub?.pvs_verified_at ? esc(formatDateMY(sub.pvs_verified_at)) : ''}</td>
+                    </tr>
+                </table>
+                ${renderFooter('Versi 3.1 (2026)', exam)}
+            `;
+        }
+
+        // FORMAT BELAKANG UJIAN TEORI / PEPERIKSAAN AKHIR (TT 1 - Versi 3.1 2026):
         return `
-            ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, true)}
+            ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, true, exam)}
 
             <table class="ilkbs-tbl" style="margin-top:8px;">
                 <tr>
                     <td style="width:38%;padding:12px 10px;">
-                        <strong>MARKAH KESELURUHAN /</strong><br>TOTAL MARK
+                        <strong>MARKAH KESELURUHAN /</strong><br>
+                        <em style="font-weight:400;">TOTAL MARK</em>
                     </td>
                     <td colspan="2" style="text-align:center;padding:12px 10px;font-size:15px;">
                         ${isGraded
                             ? `<strong style="color:#dc2626;font-size:18px;border-bottom:2px solid #dc2626;padding:0 10px;">${pct} %</strong>`
-                            : `_______________________ <strong style="font-size:17px;">%</strong>`
+                            : `_____________ <strong style="font-size:16px;">%</strong>`
                         }
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>* KEPUTUSAN /</strong> RESULT</td>
+                    <td><strong>* KEPUTUSAN /</strong> <em style="font-weight:400;">RESULT</em></td>
                     <td style="width:31%;text-align:center;font-weight:700;">
                         ${isGraded && passed ? wrapRedHandOval('LULUS') : 'LULUS'}
                     </td>
@@ -1361,9 +1717,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     </td>
                 </tr>
                 <tr>
-                    <td style="height:135px;vertical-align:middle;">
-                        <span style="text-decoration:underline;">PENGAJAR SUBJEK (PS)</span> <strong>:</strong><br><br>
-                        <strong>NAMA DAN TANDATANGAN /</strong><br>NAME AND SIGNATURE
+                    <td style="height:130px;vertical-align:middle;">
+                        <span style="text-decoration:underline;font-weight:700;">PENGAJAR SUBJEK (PS)</span> <strong>:</strong><br><br>
+                        <strong>NAMA DAN TANDATANGAN /</strong><br>
+                        <em style="font-weight:400;">NAME AND SIGNATURE</em>
                     </td>
                     <td colspan="2" style="vertical-align:bottom;padding:12px;">
                         ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
@@ -1372,12 +1729,13 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tr>
                 <tr>
                     <td>
-                        <strong>TARIKH SEMAKAN /</strong><br>MARKING DATE
+                        <strong>TARIKH SEMAKAN /</strong><br>
+                        <em style="font-weight:400;">MARKING DATE</em>
                     </td>
                     <td colspan="2" style="font-weight:700;">${sub?.ps_verified_at ? esc(formatDateMY(sub.ps_verified_at)) : ''}</td>
                 </tr>
                 <tr>
-                    <td><strong>* ULASAN PS /</strong> PS's COMMENT</td>
+                    <td><strong>* ULASAN PS /</strong> <em style="font-weight:400;">PS’s COMMENT</em></td>
                     <td colspan="2" style="text-align:center;font-weight:700;">
                         ${isUlang ? wrapRedHandOval('ULANG NILAI') : 'ULANG NILAI'}
                         <span style="margin:0 8px;">/</span>
@@ -1385,9 +1743,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     </td>
                 </tr>
                 <tr>
-                    <td style="height:135px;vertical-align:middle;">
-                        <span style="text-decoration:underline;">PEGAWAI VERIFIKASI SUBJEK (PVS)</span> <strong>:</strong><br><br>
-                        <strong>NAMA DAN TANDATANGAN /</strong><br>NAME AND SIGNATURE
+                    <td style="height:130px;vertical-align:middle;">
+                        <span style="text-decoration:underline;font-weight:700;">PEGAWAI VERIFIKASI SUBJEK (PVS)</span> <strong>:</strong><br><br>
+                        <strong>NAMA DAN TANDATANGAN /</strong><br>
+                        <em style="font-weight:400;">NAME AND SIGNATURE</em>
                     </td>
                     <td colspan="2" style="vertical-align:bottom;padding:12px;">
                         ${pvs?.signature_url ? `<img src="${esc(pvs.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
@@ -1396,13 +1755,17 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tr>
                 <tr>
                     <td>
-                        <strong>TARIKH PENGESAHAN /</strong><br>VALIDATION DATE
+                        <strong>TARIKH PENGESAHAN /</strong><br>
+                        <em style="font-weight:400;">VALIDATION DATE</em>
                     </td>
                     <td colspan="2" style="font-weight:700;">${sub?.pvs_verified_at ? esc(formatDateMY(sub.pvs_verified_at)) : ''}</td>
                 </tr>
+                <tr>
+                    <td style="font-size:11px;font-style:italic;">Bulatkan pada yang bertanda (*)</td>
+                    <td colspan="2"></td>
+                </tr>
             </table>
-            <div style="font-size:11px;font-weight:700;margin-top:10px;">Bulatkan pada yang bertanda (*)</div>
-            ${renderFooter()}
+            ${renderFooter('Versi 3.1 (2026)', exam)}
         `;
     }
 
@@ -1416,7 +1779,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
         parseSavedBlanks,
         renderInlineBlanksHtml,
         encodeJpkSubModules,
+        isAntiCheatEnabled,
+        buildUpdatedAntiCheatPayload,
         extractJpkMeta,
+        getIlkbsUmumSubtype,
         getJpkPaperType,
         isJpkCoreAbilities,
         shouldSkipJpkAutoSection,
