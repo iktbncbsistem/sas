@@ -260,9 +260,76 @@
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
+            #official-print-content .ilkbs-a4-sheet:has(.jpk-hdr-table),
+            #official-print-content .ilkbs-a4-sheet:has(.jpk-top-running-hdr) {
+                padding: 14mm 18mm 14mm 18mm !important;
+            }
             #official-print-content .ilkbs-a4-sheet:last-child {
                 page-break-after: auto !important;
                 break-after: auto !important;
+            }
+        }
+
+        /* Panel Auto-Buka Laporan Google Drive Pelajar Pada Meja Semakan PP */
+        .grade-workspace {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            min-height: 0;
+        }
+        .grade-workspace.split-mode {
+            flex-direction: row;
+            align-items: flex-start;
+        }
+        .gdrive-live-panel {
+            background: #0f172a;
+            border-bottom: 2px solid #0969da;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            z-index: 20;
+        }
+        .grade-workspace.split-mode .gdrive-live-panel {
+            width: 45%;
+            min-width: 360px;
+            max-width: 680px;
+            position: sticky;
+            top: 57px;
+            height: calc(100vh - 122px);
+            border-bottom: none;
+            border-right: 2px solid #0969da;
+        }
+        .gdrive-panel-hdr {
+            padding: 9px 14px;
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 12.5px;
+        }
+        .gdrive-iframe-box {
+            width: 100%;
+            height: 460px;
+            border: none;
+            background: #f8fafc;
+            display: block;
+            flex: 1;
+        }
+        @media (max-width: 1080px) {
+            .grade-workspace.split-mode {
+                flex-direction: column;
+            }
+            .grade-workspace.split-mode .gdrive-live-panel {
+                width: 100%;
+                max-width: none;
+                position: static;
+                height: 440px;
+                border-right: none;
+                border-bottom: 2px solid #0969da;
             }
         }
     </style>
@@ -666,10 +733,10 @@
         </div>
     </div>
 
-    <!-- MODAL MEJA SEMAKAN SKRIP CALON DI ATAS KERTAS FIZIKAL A4 ILKBS (PS & PVS) -->
+    <!-- MODAL MEJA SEMAKAN SKRIP CALON DI ATAS KERTAS FIZIKAL A4 ILKBS / JPK (PS / PP & PVS) -->
     <div id="grade-modal" class="desk-fullscreen-modal hidden">
         <div class="desk-topbar no-print">
-            <div class="desk-topbar-inner">
+            <div class="desk-topbar-inner" style="max-width: 1380px;">
                 <div>
                     <span id="grade-stage-badge" class="status-pill status-warn">Peringkat 1: Semakan PS</span>
                     <div style="margin-top: 3px;">
@@ -677,19 +744,41 @@
                         <span id="grade-student-meta" style="font-size: 12px; color: #9ca3af; margin-left: 8px;"></span>
                     </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                    <a id="btn-top-open-gdrive" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-accent hidden" style="text-decoration:none;">📄 Buka Tab Penuh Google Drive ↗</a>
+                    <button id="btn-toggle-gdrive-panel" class="btn btn-sm btn-outline hidden" type="button" style="background:#30363d;color:#fff;border-color:#484f58;">◫ Paparan Laporan</button>
                     <button id="btn-ai-grade-all" class="btn btn-sm btn-purple hidden" type="button">🤖 Cadang Markah dengan AI</button>
                     <button id="btn-close-grade-modal" class="btn btn-sm btn-danger-outline" type="button">✕ Tutup Meja Semakan</button>
                 </div>
             </div>
         </div>
 
-        <div id="grade-answers-list" class="desk-sheets-stage"></div>
+        <div id="grade-workspace" class="grade-workspace split-mode">
+            <!-- PANEL AUTO-BUKA LAPORAN GOOGLE DRIVE PELAJAR (KHUSUS KERTAS KERJA / TUGASAN BERLAPORAN) -->
+            <aside id="grade-gdrive-panel" class="gdrive-live-panel hidden no-print">
+                <div class="gdrive-panel-hdr">
+                    <div>
+                        <strong id="gdrive-panel-title" style="color:#79c0ff;">📄 Laporan Amali Pelajar (Google Drive)</strong>
+                        <div id="gdrive-panel-note" style="font-size:11.5px;color:#cbd5e1;margin-top:1px;"></div>
+                    </div>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                        <button type="button" id="btn-gdrive-layout-mode" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;background:#334155;color:#fff;border-color:#475569;" title="Tukar susun atur Bersebelahan / Atas-Bawah">◫ Bersebelahan</button>
+                        <a id="gdrive-panel-ext-btn" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="padding:2px 9px;font-size:11.5px;text-decoration:none;">Buka Tab Penuh ↗</a>
+                    </div>
+                </div>
+                <iframe id="grade-gdrive-iframe" class="gdrive-iframe-box" src="about:blank" allow="autoplay"></iframe>
+                <div style="padding:6px 12px;background:#0f172a;color:#94a3b8;font-size:11px;border-top:1px solid #1e293b;">
+                    💡 Jika dokumen tidak muncul dalam bingkai (sekatan akses Google), klik <strong>"Buka Tab Penuh ↗"</strong> di atas.
+                </div>
+            </aside>
+
+            <div id="grade-answers-list" class="desk-sheets-stage" style="flex:1;min-width:0;"></div>
+        </div>
 
         <div class="desk-bottom-bar no-print">
-            <div class="desk-bottom-inner">
+            <div class="desk-bottom-inner" style="max-width: 1380px;">
                 <div style="flex: 1; min-width: 240px;">
-                    <label for="grade-ps-comment" style="font-size: 11.5px; font-weight: 700; color: #93c5fd; display: block; margin-bottom: 3px;">Ulasan Rasmi Pengajar Subjek (PS):</label>
+                    <label id="lbl-grade-ps-comment" for="grade-ps-comment" style="font-size: 11.5px; font-weight: 700; color: #93c5fd; display: block; margin-bottom: 3px;">Ulasan Rasmi Pengajar Subjek (PS):</label>
                     <input type="text" id="grade-ps-comment" placeholder="CTH: LULUS / MINIMUM LULUS / ULANG NILAI" style="width: 100%; max-width: 360px; padding: 6px 10px; border: 1px solid #484f58; background: #0d1117; color: #fff; border-radius: 6px; font-weight: 700; text-transform: uppercase; font-size: 12.5px;">
                 </div>
                 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px;">
@@ -786,7 +875,7 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/paper-templates.js?v=11"></script>
-    <script src="js/lecturer.js?v=12"></script>
+    <script src="js/paper-templates.js?v=21"></script>
+    <script src="js/lecturer.js?v=14"></script>
 </body>
 </html>
