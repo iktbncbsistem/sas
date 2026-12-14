@@ -321,7 +321,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.6</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.7</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -2196,7 +2196,7 @@
                         <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
                             <span class="status-pill comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
                             <span class="status-pill comp-d">${escapeHtml(q.assessment_category || 'UJIAN TEORI')}</span>
-                            <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
+                            <span class="status-pill comp-e">${(q.question_type === 'STRUKTUR_TEKS' && /_{3,}/.test(q.question_text || '')) ? '✍️ ISI TEMPAT KOSONG' : escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                             ${visBadge}
                         </div>
                         <div style="font-weight: 600; white-space: pre-line;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
@@ -2839,28 +2839,38 @@ Pulangkan JSON sahaja:
             btn.textContent = '⏳ Menjana Kertas Rasmi...';
 
             try {
-                const mcqs = picked.filter((q) => q.question_type === 'MCQ');
-                const others = picked.filter((q) => q.question_type !== 'MCQ');
+                const assessTypeEarly = document.getElementById('exp-assessment-type')?.value || 'UJIAN TEORI';
+                const isJpkFormatEarly = (getActiveSubjectComponentKey() === 'D') && ['TUGASAN', 'KERTAS KERJA'].includes(assessTypeEarly);
+                const applyTaxOnExport = Boolean(document.getElementById('exp-use-taxonomy')?.checked);
                 const finalItems = [];
 
-                if (mcqs.length) {
-                    finalItems.push({
-                        section_label: 'A',
-                        question_type: 'ARAHAN',
-                        question_text: `BAHAGIAN A: SOALAN OBJEKTIF (${mcqs.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan. Pilih satu jawapan yang paling tepat.`,
-                        marks: 0
+                if (isJpkFormatEarly) {
+                    // Format Standard JPK: Tiada kepala BAHAGIAN A / BAHAGIAN B; kekalkan urutan soalan 1..N secara berterusan
+                    picked.forEach((q) => {
+                        const itemCopy = (q.question_type === 'MCQ' && applyTaxOnExport) ? sortMcqTaxonomy({ ...q }) : { ...q };
+                        finalItems.push({ ...itemCopy, section_label: 'A' });
                     });
-                    const applyTaxOnExport = Boolean(document.getElementById('exp-use-taxonomy')?.checked);
-                    mcqs.forEach((q) => finalItems.push({ ...(applyTaxOnExport ? sortMcqTaxonomy({ ...q }) : { ...q }), section_label: 'A' }));
-                }
-                if (others.length) {
-                    finalItems.push({
-                        section_label: mcqs.length ? 'B' : 'A',
-                        question_type: 'ARAHAN',
-                        question_text: `BAHAGIAN ${mcqs.length ? 'B' : 'A'}: SOALAN STRUKTUR / SUBJEKTIF (${others.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan di ruangan yang disediakan.`,
-                        marks: 0
-                    });
-                    others.forEach((q) => finalItems.push({ ...q, section_label: mcqs.length ? 'B' : 'A' }));
+                } else {
+                    const mcqs = picked.filter((q) => q.question_type === 'MCQ');
+                    const others = picked.filter((q) => q.question_type !== 'MCQ');
+                    if (mcqs.length) {
+                        finalItems.push({
+                            section_label: 'A',
+                            question_type: 'ARAHAN',
+                            question_text: `BAHAGIAN A: SOALAN OBJEKTIF (${mcqs.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan. Pilih satu jawapan yang paling tepat.`,
+                            marks: 0
+                        });
+                        mcqs.forEach((q) => finalItems.push({ ...(applyTaxOnExport ? sortMcqTaxonomy({ ...q }) : { ...q }), section_label: 'A' }));
+                    }
+                    if (others.length) {
+                        finalItems.push({
+                            section_label: mcqs.length ? 'B' : 'A',
+                            question_type: 'ARAHAN',
+                            question_text: `BAHAGIAN ${mcqs.length ? 'B' : 'A'}: SOALAN STRUKTUR / SUBJEKTIF (${others.reduce((s, x) => s + (Number(x.marks) || 1), 0)} MARKAH)\nArahan: Jawab semua soalan di ruangan yang disediakan.`,
+                            marks: 0
+                        });
+                        others.forEach((q) => finalItems.push({ ...q, section_label: mcqs.length ? 'B' : 'A' }));
+                    }
                 }
 
                 const totalMarks = picked.reduce((s, q) => s + (Number(q.marks) || 1), 0);
