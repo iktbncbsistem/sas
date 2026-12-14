@@ -321,7 +321,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.8</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.9</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -677,10 +677,11 @@
                                     <label style="font-size: 12px; font-weight: 600;">Jenis Penilaian</label>
                                     <select id="flt-category">
                                         <option value="">Semua Penilaian</option>
-                                        <option value="KUIZ">Kuiz</option>
-                                        <option value="UJIAN TEORI">Ujian Teori</option>
-                                        <option value="TUGASAN">Kertas Tugasan</option>
-                                        <option value="KERTAS KERJA">Kertas Kerja</option>
+                                        <option value="KUIZ">1. Kuiz</option>
+                                        <option value="TUGASAN">2. Tugasan</option>
+                                        <option value="UJIAN TEORI">3. Ujian Teori</option>
+                                        <option value="OTHER ASSESSMENT (OA)">4. Other Assessments (OA)</option>
+                                        <option value="KERTAS KERJA">Kertas Kerja (Core Abilities)</option>
                                         <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                                     </select>
                                 </div>
@@ -774,11 +775,11 @@
                                     <div class="form-group">
                                         <label>Jenis Penilaian *</label>
                                         <select id="exp-assessment-type" required>
-                                            <option value="UJIAN TEORI">Ujian Teori</option>
-                                            <option value="KUIZ">Kuiz</option>
-                                            <option value="TUGASAN">Kertas Tugasan (Core Abilities / Assignment)</option>
+                                            <option value="KUIZ">1. Kuiz</option>
+                                            <option value="TUGASAN">2. Tugasan (Subjek Umum / Core Abilities)</option>
+                                            <option value="UJIAN TEORI" selected>3. Ujian Teori</option>
+                                            <option value="OTHER ASSESSMENT (OA)">4. Other Assessments (OA / Tugasan Akhir)</option>
                                             <option value="KERTAS KERJA">Kertas Kerja (Core Abilities / Worksheet)</option>
-                                            <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                                         </select>
                                     </div>
                                 </div>
@@ -1029,10 +1030,11 @@
                     <div class="form-group">
                         <label>Kategori Penilaian</label>
                         <select id="mq-category">
-                            <option value="UJIAN TEORI">Ujian Teori</option>
-                            <option value="KUIZ">Kuiz</option>
-                            <option value="TUGASAN">Kertas Tugasan</option>
-                            <option value="KERTAS KERJA">Kertas Kerja</option>
+                            <option value="KUIZ">1. Kuiz</option>
+                            <option value="TUGASAN">2. Tugasan</option>
+                            <option value="UJIAN TEORI" selected>3. Ujian Teori</option>
+                            <option value="OTHER ASSESSMENT (OA)">4. Other Assessments (OA)</option>
+                            <option value="KERTAS KERJA">Kertas Kerja (Core Abilities)</option>
                             <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                         </select>
                     </div>
@@ -1128,10 +1130,11 @@
                     <div class="form-group">
                         <label>Kategori Penilaian</label>
                         <select id="up-category">
-                            <option value="UJIAN TEORI">Ujian Teori</option>
-                            <option value="KUIZ">Kuiz</option>
-                            <option value="TUGASAN">Kertas Tugasan</option>
-                            <option value="KERTAS KERJA">Kertas Kerja</option>
+                            <option value="KUIZ">1. Kuiz</option>
+                            <option value="TUGASAN">2. Tugasan</option>
+                            <option value="UJIAN TEORI" selected>3. Ujian Teori</option>
+                            <option value="OTHER ASSESSMENT (OA)">4. Other Assessments (OA)</option>
+                            <option value="KERTAS KERJA">Kertas Kerja (Core Abilities)</option>
                             <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                         </select>
                     </div>
@@ -1511,11 +1514,35 @@
 
         document.getElementById('exp-assessment-type')?.addEventListener('change', (e) => {
             const val = e.target.value;
+            const isCa = getActiveSubjectComponentKey() === 'D';
             const titleInp = document.getElementById('exp-title');
-            if (titleInp && ['UJIAN TEORI 1', 'KUIZ 1', 'PEPERIKSAAN AKHIR', 'BAHASA DI TEMPAT KERJA'].includes(titleInp.value)) {
+            const durInp = document.getElementById('exp-duration');
+            const codeInp = document.getElementById('exp-paper-code');
+            const autoTitles = [
+                'UJIAN TEORI 1', 'KUIZ 1', 'KERTAS TUGASAN 1', 'KERTAS TUGASAN AKHIR',
+                'OTHER ASSESSMENT (OA)', 'PEPERIKSAAN AKHIR', 'BAHASA DI TEMPAT KERJA', 'GUNA BAHASA BERSESUAIAN DI TEMPAT KERJA'
+            ];
+            if (titleInp && autoTitles.includes(titleInp.value.trim().toUpperCase())) {
                 if (val === 'KUIZ') titleInp.value = 'KUIZ 1';
                 else if (val === 'UJIAN TEORI') titleInp.value = 'UJIAN TEORI 1';
-                else if (val === 'PEPERIKSAAN AKHIR') titleInp.value = 'PEPERIKSAAN AKHIR';
+                else if (val === 'TUGASAN') titleInp.value = isCa ? 'BAHASA DI TEMPAT KERJA' : 'KERTAS TUGASAN 1';
+                else if (val === 'OTHER ASSESSMENT (OA)') titleInp.value = 'KERTAS TUGASAN AKHIR';
+                else if (val === 'KERTAS KERJA') titleInp.value = 'GUNA BAHASA BERSESUAIAN DI TEMPAT KERJA';
+            }
+            if (durInp && !isCa) {
+                if (val === 'KUIZ') durInp.value = '15';
+                else if (val === 'UJIAN TEORI') durInp.value = '45';
+                else if (val === 'TUGASAN' || val === 'OTHER ASSESSMENT (OA)') durInp.value = '60';
+            }
+            if (codeInp && activeSubject && !isCa) {
+                const sClean = activeSubject.subject_code.replace(/\s+/g, '');
+                const curC = codeInp.value.trim();
+                if (!curC || curC.startsWith(sClean + '/') || curC.startsWith('Z-009')) {
+                    if (val === 'KUIZ') codeInp.value = `${sClean}/M01/QZ(1/2)`;
+                    else if (val === 'UJIAN TEORI') codeInp.value = `${sClean}/M01/TT(1/2)`;
+                    else if (val === 'TUGASAN') codeInp.value = `${sClean}/M01/TG(1/1)`;
+                    else if (val === 'OTHER ASSESSMENT (OA)') codeInp.value = `${sClean}/M05/FA(1/1)`;
+                }
             }
             autoMatchPaperTemplate();
         });
@@ -2946,7 +2973,13 @@ Pulangkan JSON sahaja:
                     subject_name: activeSubject.subject_name,
                     module_title: (isCoreAbilitiesJpk && paperMetaObj.ca_title) ? paperMetaObj.ca_title : (topicsCovered || activeSubject.cocu_note || activeSubject.subject_name),
                     sub_modules: encodedSubModules,
-                    cover_template: isCoreAbilitiesJpk ? (jpkTypeVal === 'KERJA' ? 'JPK_CA_KERJA' : 'JPK_CA_TUGASAN') : 'UMUM_UJIAN_V31',
+                    cover_template: isCoreAbilitiesJpk
+                        ? (jpkTypeVal === 'KERJA' ? 'JPK_CA_KERJA' : 'JPK_CA_TUGASAN')
+                        : (assessType === 'KUIZ'
+                            ? 'UMUM_KUIZ_V31'
+                            : (assessType === 'TUGASAN'
+                                ? 'UMUM_TUGASAN_V31'
+                                : (assessType === 'OTHER ASSESSMENT (OA)' ? 'UMUM_OA_V31' : 'UMUM_UJIAN_V31'))),
                     semester: activeSubject.semester || 'Sem 1',
                     duration_minutes: parseInt(document.getElementById('exp-duration').value, 10) || 45,
                     pass_mark: parseFloat(document.getElementById('exp-pass-mark').value) || 50,
