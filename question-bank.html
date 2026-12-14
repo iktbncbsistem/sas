@@ -321,7 +321,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.7</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.8</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -777,7 +777,7 @@
                                             <option value="UJIAN TEORI">Ujian Teori</option>
                                             <option value="KUIZ">Kuiz</option>
                                             <option value="TUGASAN">Kertas Tugasan (Core Abilities / Assignment)</option>
-                                            <option value="KERTAS KERJA">Kertas Kerja (Core Abilities / Work Sheet)</option>
+                                            <option value="KERTAS KERJA">Kertas Kerja (Core Abilities / Worksheet)</option>
                                             <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
                                         </select>
                                     </div>
@@ -828,8 +828,8 @@
                                         <textarea id="ca-ability-stmt" rows="3" placeholder="01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN&#10;01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN"></textarea>
                                     </div>
                                     <div class="form-group" style="margin-bottom:8px;">
-                                        <label style="font-size:11.5px;">Tujuan / Purpose</label>
-                                        <textarea id="ca-purpose" rows="2"></textarea>
+                                        <label id="lbl-ca-purpose" style="font-size:11.5px;">Tujuan / Purpose</label>
+                                        <textarea id="ca-purpose" rows="4"></textarea>
                                     </div>
                                     <div class="form-group" style="margin-bottom:2px;">
                                         <label style="font-size:11.5px;">Arahan / Instruction</label>
@@ -1456,35 +1456,53 @@
             const isJpkTugasanOrKerja = isCoreAbilitiesSubj && ['TUGASAN', 'KERTAS KERJA'].includes(assessType);
 
             if (isJpkTugasanOrKerja) {
+                const isKerja = assessType === 'KERTAS KERJA';
                 const hdrDiv = caBox.querySelector('div');
                 if (hdrDiv) {
-                    hdrDiv.textContent = assessType === 'KERTAS KERJA'
+                    hdrDiv.textContent = isKerja
                         ? '🏛️ Maklumat Kepala Kertas Kerja JPK (Core Abilities — Logo JPK)'
                         : '🏛️ Maklumat Kepala Kertas Tugasan JPK (Core Abilities — Logo JPK)';
                 }
+                const purpLbl = document.getElementById('lbl-ca-purpose');
+                if (purpLbl) {
+                    purpLbl.textContent = isKerja ? 'Tujuan Pembelajaran / Instructional Aims' : 'Tujuan / Purpose';
+                }
                 caBox.classList.remove('hidden');
                 const dm = tpl?.default_meta || {};
+                const samplePurposeTugasan = 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian ditempat kerja.';
+                const samplePurposeKerja = 'Pelatih berketerampilan untuk:-\n1. Terapkan bahasa kerja sewajarnya.\n2. Kenalpasti perkataan atau jargon yang berkenaan.\n3. Kenalpasti tanggungjawab pekerjaan.\n4. Kenalpasti prosedur kerja.';
+                const sampleStmt = '01.01 GUNAKAN BAHASA KERJA YANG BERSESUAIAN\n(INGGERIS / BAHASA KEBANGSAAN dll)\n01.02 GUNAKAN KOMUNIKASI LISAN DAN BERTUTUR MENGIKUT KESESUAIAN\n01.03 FAHAMI BAHAN-BAHAN BACAAN';
+
                 document.getElementById('ca-prog-noss').value = dm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS';
                 document.getElementById('ca-level').value = dm.tahap || 'SATU (1)';
                 if (!document.getElementById('ca-ability-title').value) {
                     document.getElementById('ca-ability-title').value = dm.ca_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN';
                 }
                 if (!document.getElementById('ca-ability-stmt').value) {
-                    document.getElementById('ca-ability-stmt').value = dm.ability_statement || '';
+                    document.getElementById('ca-ability-stmt').value = dm.ability_statement || sampleStmt;
                 }
-                if (!document.getElementById('ca-purpose').value) {
-                    document.getElementById('ca-purpose').value = dm.purpose || '';
+                const purpEl = document.getElementById('ca-purpose');
+                if (purpEl) {
+                    const curP = purpEl.value.trim();
+                    if (!curP || (isKerja && curP.startsWith('Kertas Tugasan ini bertujuan')) || (!isKerja && curP.startsWith('Pelatih berketerampilan untuk'))) {
+                        purpEl.value = dm.purpose || (isKerja ? samplePurposeKerja : samplePurposeTugasan);
+                    }
                 }
                 if (!document.getElementById('ca-instruction').value) {
-                    document.getElementById('ca-instruction').value = dm.instruction || '';
+                    document.getElementById('ca-instruction').value = dm.instruction || (isKerja
+                        ? 'Pelatih dikehendaki melaksanakan langkah kerja yang ditetapkan dengan mematuhi aspek keselamatan, kualiti kerja, serta etika komunikasi di tempat kerja.'
+                        : 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan Z-009-1:2015-M01/P(1/3)');
                 }
                 const codeInp = document.getElementById('exp-paper-code');
-                if (codeInp && (!codeInp.value || codeInp.value.includes('/UT1/'))) {
-                    codeInp.value = dm.paper_code_sample || 'Z-009-1:2015-M01/T(1/3)';
+                if (codeInp) {
+                    const curC = codeInp.value.trim();
+                    if (!curC || curC.includes('/UT1/') || (isKerja && curC === 'Z-009-1:2015-M01/T(1/3)') || (!isKerja && curC === 'Z-009-1:2015-M01/K(1/3)')) {
+                        codeInp.value = dm.paper_code_sample || (isKerja ? 'Z-009-1:2015-M01/K(1/3)' : 'Z-009-1:2015-M01/T(1/3)');
+                    }
                 }
                 const titleInp = document.getElementById('exp-title');
-                if (titleInp && ['UJIAN TEORI 1', 'KUIZ 1', 'PEPERIKSAAN AKHIR'].includes(titleInp.value)) {
-                    titleInp.value = dm.title_sample || 'BAHASA DI TEMPAT KERJA';
+                if (titleInp && ['UJIAN TEORI 1', 'KUIZ 1', 'PEPERIKSAAN AKHIR', 'BAHASA DI TEMPAT KERJA', 'GUNA BAHASA BERSESUAIAN DI TEMPAT KERJA', 'KOMUNIKASI DI TEMPAT KERJA'].includes(titleInp.value.trim())) {
+                    titleInp.value = dm.title_sample || (isKerja ? 'GUNA BAHASA BERSESUAIAN DI TEMPAT KERJA' : 'BAHASA DI TEMPAT KERJA');
                 }
             } else {
                 caBox.classList.add('hidden');
