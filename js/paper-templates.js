@@ -1,6 +1,6 @@
-// js/paper-templates.js (v18 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v19 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 18;
+    const VERSION = 19;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -235,10 +235,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v18')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v19')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v18';
+        st.id = 'sas-ilkbs-paper-styles-v19';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -301,7 +301,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
             .jpk-top-banner { padding: 16px 14px !important; }
             .jpk-banner-flex { display: flex; align-items: center; }
             .jpk-logo-col { width: 31.6%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
-            .jpk-logo-img { width: 88px; height: auto; object-fit: contain; display: block; }
+            .jpk-logo-img { width: 155px; max-width: 92%; height: auto; object-fit: contain; display: block; }
             .jpk-agency-text { width: 68.4%; text-align: left; padding-left: 8px; }
             .jpk-agency-lines { font-size: 12px; font-weight: 700; line-height: 1.32; color: #000; }
             .jpk-doc-title { font-size: 20px; font-weight: 800; margin-top: 14px; letter-spacing: 0.2px; line-height: 1.15; color: #000; }
