@@ -1,4 +1,4 @@
-// js/student.js (v15 - Auto-Save 2 Lapisan + Format Standard JPK + Input Terus Di Atas Garisan Tempat Kosong)
+// js/student.js (v16 - Kertas Kerja JPK + Muat Naik Laporan Google Drive + Auto-Save 2 Lapisan)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -859,6 +859,74 @@ document.getElementById('tab-btn-portfolio').addEventListener('click', async () 
     await loadPortfolioShelfData();
 });
 
+function isJpkKerjaExam(examObj = activeExam) {
+    return window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(examObj) === 'KERJA';
+}
+
+function isGdriveRequiredForKerja(examObj = activeExam) {
+    if (!isJpkKerjaExam(examObj)) return false;
+    const pm = window.SAS_PAPER_TEMPLATES?.extractJpkMeta?.(examObj) || {};
+    if (String(pm.gdrive_mode || '').toUpperCase() === 'REQUIRED') return true;
+    if (String(pm.gdrive_mode || '').toUpperCase() === 'OPTIONAL') return false;
+    const qTxt = String(pm.work_question || '').trim().toUpperCase();
+    return Boolean(qTxt && qTxt !== 'TIADA' && qTxt !== '-');
+}
+
+function getKerjaPrimaryQuestion() {
+    return examQuestions.find((q) => (q.question_type || 'MCQ') !== 'ARAHAN') || examQuestions[0] || null;
+}
+
+function getSavedKerjaState() {
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const extracted = TPL?.extractKerjaReportFromAnswers ? TPL.extractKerjaReportFromAnswers(answersMap) : null;
+    const pq = getKerjaPrimaryQuestion();
+    const raw = (pq && answersMap[pq.id]) ? answersMap[pq.id] : {};
+    const gdriveUrl = String(raw.gdriveUrl ?? extracted?.gdriveUrl ?? '').trim();
+    const studentNote = String(raw.studentNote ?? extracted?.studentNote ?? '').trim();
+    const traineeAck = Boolean(raw.traineeAck ?? extracted?.traineeAck);
+    const parsedDrive = TPL?.parseGoogleDriveUrl ? TPL.parseGoogleDriveUrl(gdriveUrl) : { isValidUrl: Boolean(gdriveUrl) };
+    return { gdriveUrl, studentNote, traineeAck, parsedDrive };
+}
+
+function saveKerjaStateToAnswers({ gdriveUrl, studentNote, traineeAck }, immediate = false) {
+    const pq = getKerjaPrimaryQuestion();
+    if (!pq) return;
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const parsed = TPL?.parseGoogleDriveUrl ? TPL.parseGoogleDriveUrl(gdriveUrl) : { openUrl: gdriveUrl, isValidUrl: Boolean(gdriveUrl) };
+    const cleanUrl = parsed.isValidUrl ? parsed.openUrl : String(gdriveUrl || '').trim();
+    const payloadJson = JSON.stringify({
+        _kerja_report: true,
+        gdrive_url: cleanUrl,
+        student_note: String(studentNote || '').trim(),
+        trainee_ack: Boolean(traineeAck),
+        ack_at: new Date().toISOString()
+    });
+    answersMap[pq.id] = {
+        gdriveUrl: String(gdriveUrl || '').trim(),
+        studentNote: String(studentNote || '').trim(),
+        traineeAck: Boolean(traineeAck),
+        uploadedUrl: cleanUrl,
+        answer_text: payloadJson
+    };
+    saveLocalDraft({ immediate });
+    updateAnswerProgress();
+}
+
+function checkKerjaReadyToSubmit() {
+    const st = getSavedKerjaState();
+    const reqLink = isGdriveRequiredForKerja(activeExam);
+    if (reqLink && !st.parsedDrive.isValidUrl) {
+        return { ok: false, reason: 'Sila tampal pautan (link) Laporan Google Drive yang sah sebelum menghantar.' };
+    }
+    if (!reqLink && st.gdriveUrl.length > 0 && !st.parsedDrive.isValidUrl) {
+        return { ok: false, reason: 'Format pautan Google Drive tidak sah. Sila tampal URL penuh (bermula dengan https://...) atau kosongkan ruangan pautan jika tiada laporan.' };
+    }
+    if (!st.traineeAck) {
+        return { ok: false, reason: 'Sila tandakan kotak Pengakuan & Pengesahan Pelatih sebelum menghantar kepada Pegawai Penilai (PP).' };
+    }
+    return { ok: true, reason: '' };
+}
+
 async function loadAvailableExams() {
     const container = document.getElementById('exam-list-container');
     const { data: exams, error } = await supabaseClient
@@ -904,7 +972,7 @@ async function loadAvailableExams() {
                 ${draftBadgeHtml}
             </div>
             <div class="exam-meta">
-                ${escapeHtml(ex.semester || 'Sem 1')} • ${escapeHtml(subj)} • ${ex.total_questions || 0} Soalan (${ex.total_marks || ex.total_questions || 0} Markah) • Tempoh: ${ex.duration_minutes || 30} Minit
+                ${escapeHtml(ex.semester || 'Sem 1')} • ${escapeHtml(subj)} • ${isJpkKerjaExam(ex) ? `${ex.total_questions || 0} Penunjuk Semakan PP (Amali & Laporan)` : `${ex.total_questions || 0} Soalan (${ex.total_marks || ex.total_questions || 0} Markah) • Tempoh: ${ex.duration_minutes || 30} Minit`}
             </div>
         `;
 
@@ -928,7 +996,7 @@ async function loadAvailableExams() {
                     await tryAutoResumeActiveSessionIfAny();
                 });
             } else {
-                btn.textContent = nextAtt > 1 ? `Jawab Ulangan ${nextAtt - 1}` : 'Masuk Dewan & Jawab';
+                btn.textContent = isJpkKerjaExam(ex) ? (nextAtt > 1 ? `Hantar Semula Amali ${nextAtt - 1}` : '📋 Buka Kertas Kerja & Hantar Laporan') : (nextAtt > 1 ? `Jawab Ulangan ${nextAtt - 1}` : 'Masuk Dewan & Jawab');
                 btn.addEventListener('click', () => promptPinAndStart(ex));
             }
             right.appendChild(btn);
@@ -1055,7 +1123,7 @@ async function launchDigitalExamSession(exam, rawQuestions) {
     hideOfflineSubmitBanner();
     setExamInputsLocked(false);
 
-    if (!String(exam.title || '').includes('TUGASAN') && window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(exam) !== 'TUGASAN') {
+    if (!String(exam.title || '').includes('TUGASAN') && !window.SAS_PAPER_TEMPLATES?.isJpkCoreAbilities?.(exam)) {
         try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch (_) {}
     }
 
@@ -1105,6 +1173,202 @@ async function launchDigitalExamSession(exam, rawQuestions) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function renderKerjaStudentSheets(container, TPL) {
+    const checklistPages = TPL.paginateKerjaIndicators(examQuestions, activeExam);
+    const totalPaperPages = 2 + checklistPages.length; // Muka 1 (Kulit) + Muka 2 (Arahan/TEM/Langkah) + Muka 3+ (Senarai Semak PP)
+    const reqLink = isGdriveRequiredForKerja(activeExam);
+    const savedSt = getSavedKerjaState();
+
+    // 1. MUKA SURAT 1: MUKA DEPAN KERTAS KERJA JPK
+    const frontSheet = document.createElement('div');
+    frontSheet.className = 'ilkbs-a4-sheet';
+    frontSheet.innerHTML = TPL.renderFrontCoverHtml({
+        exam: activeExam,
+        student: studentProfile,
+        attemptNumber: Number(activeExam?.next_attempt) || 1,
+        assessmentDate: new Date(),
+        totalPages: totalPaperPages,
+        showMarks: false
+    });
+    container.appendChild(frontSheet);
+
+    // 2. MUKA SURAT 2: ARAHAN, TEM, LANGKAH KERJA, SOALAN + KOTAK MUAT NAIK PAUTAN GOOGLE DRIVE PELAJAR
+    const uploadSlotHtml = `
+        <div id="kerja-student-action-card" class="no-print" style="margin-top:22px;background:#f0f8ff;border:2px solid #0969da;border-radius:10px;padding:16px;color:#1f2328;">
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                <strong style="font-size:14px;color:#0a3069;">📤 Muat Naik Laporan Amali (Google Drive) &amp; Pengakuan Pelatih</strong>
+                <span style="font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;background:${reqLink ? '#fff8c5;color:#9a6700;border:1px solid #d4a72c;' : '#dafbe1;color:#1a7f37;border:1px solid #82e596;'}">
+                    ${reqLink ? '⚡ Pautan Laporan: WAJIB' : '✓ Pautan Laporan: Pilihan (Jika Berkaitan)'}
+                </span>
+            </div>
+            <div style="font-size:12px;color:#475569;margin-bottom:12px;line-height:1.45;">
+                Sekiranya amali/soalan di atas memerlukan laporan, muat naik fail laporan anda ke <strong>Google Drive</strong>, tetapkan akses kongsi (<em>Share</em>) kepada <strong>"Anyone with the link" (Sesiapa sahaja yang mempunyai pautan)</strong>, dan tampal pautannya di bawah supaya terus terbuka pada skrin Pegawai Penilai (PP).
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label for="inp-kerja-gdrive" style="display:block;font-size:12.5px;font-weight:700;margin-bottom:4px;color:#0f172a;">
+                    🔗 Pautan Laporan Google Drive ${reqLink ? '<span style="color:#cf222e;">*</span>' : '(Pilihan)'}
+                </label>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <input type="url" id="inp-kerja-gdrive" class="allow-input" value="${escapeHtml(savedSt.gdriveUrl)}"
+                        placeholder="https://drive.google.com/file/d/.../view?usp=sharing"
+                        style="flex:1;min-width:240px;padding:8px 12px;border:1.5px solid #93c5fd;border-radius:6px;font-size:13px;background:#fff;color:#0f172a;">
+                    <button type="button" id="btn-test-kerja-gdrive" class="btn btn-sm btn-outline" style="background:#fff;">👁️ Uji Pratonton Laporan</button>
+                </div>
+                <div id="kerja-gdrive-status" style="font-size:11.5px;font-weight:600;margin-top:5px;"></div>
+            </div>
+
+            <div id="kerja-gdrive-preview-wrap" class="hidden" style="margin-bottom:12px;border:1px solid #93c5fd;border-radius:8px;overflow:hidden;background:#fff;">
+                <div style="background:#dbeafe;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:700;color:#1e3a8a;">
+                    <span>📄 Pratonton Langsung Laporan (Paparan yang akan dilihat oleh PP)</span>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                        <a id="kerja-gdrive-ext-link" href="#" target="_blank" rel="noopener" style="color:#0969da;text-decoration:underline;">Buka Tab Baharu ↗</a>
+                        <button type="button" id="btn-close-kerja-preview" style="background:none;border:none;font-weight:800;cursor:pointer;color:#1e3a8a;">✕</button>
+                    </div>
+                </div>
+                <iframe id="kerja-gdrive-iframe" src="about:blank" style="width:100%;height:360px;border:none;display:block;background:#f8fafc;" allow="autoplay"></iframe>
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label for="inp-kerja-note" style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;color:#0f172a;">
+                    📝 Catatan Ringkas / Tajuk Amali NOSS Yang Dijalankan (Pilihan)
+                </label>
+                <input type="text" id="inp-kerja-note" class="allow-input" value="${escapeHtml(savedSt.studentNote)}"
+                    placeholder="Contoh: Amali Bengkel M01 / Laporan Tugasan Komunikasi..."
+                    style="width:100%;box-sizing:border-box;padding:7px 11px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#fff;">
+            </div>
+
+            <label style="display:flex;align-items:flex-start;gap:9px;padding:10px 12px;background:#fff;border:1.5px solid #86efac;border-radius:8px;cursor:pointer;font-size:12.5px;font-weight:600;color:#14532d;">
+                <input type="checkbox" id="cb-kerja-ack" ${savedSt.traineeAck ? 'checked' : ''} style="margin-top:3px;transform:scale(1.2);cursor:pointer;">
+                <span>Saya mengesahkan telah menjalani amali yang berkaitan dan menyerahkan Kertas Kerja ini ${reqLink ? 'bersama pautan laporan Google Drive ' : ''}untuk penilaian &amp; pengesahan Pegawai Penilai (PP).</span>
+            </label>
+
+            <div id="kerja-err-msg" class="hidden" style="margin-top:10px;padding:8px 12px;background:#ffebe9;border:1px solid #ff8182;border-radius:6px;color:#cf222e;font-size:12px;font-weight:700;"></div>
+        </div>
+    `;
+
+    const page2Sheet = document.createElement('div');
+    page2Sheet.className = 'ilkbs-a4-sheet';
+    page2Sheet.innerHTML = TPL.renderJpkKerjaPage2Html({
+        exam: activeExam,
+        pageNo: 2,
+        totalPages: totalPaperPages,
+        extraSlotHtml: uploadSlotHtml
+    });
+    container.appendChild(page2Sheet);
+
+    // 3. MUKA SURAT 3+: SENARAI SEMAK PENUNJUK KEBOLEHAN TERAS (UNTUK DITANDA OLEH PP)
+    const checklistSheetEls = [];
+    let runningGroup = '';
+    checklistPages.forEach((entries, cIdx) => {
+        const pageNo = 3 + cIdx;
+        const isLast = (cIdx === checklistPages.length - 1);
+        const cSheet = document.createElement('div');
+        cSheet.className = 'ilkbs-a4-sheet';
+        cSheet.innerHTML = TPL.renderJpkKerjaChecklistSheetHtml({
+            exam: activeExam,
+            student: studentProfile,
+            entries,
+            prevGroupLabel: runningGroup,
+            pageNo,
+            totalPages: totalPaperPages,
+            isLastPage: isLast,
+            interactivePs: false,
+            studentReadOnlyHint: cIdx === 0,
+            traineeSigned: savedSt.traineeAck
+        });
+        if (entries.length) runningGroup = entries[entries.length - 1].groupLabel || runningGroup;
+        container.appendChild(cSheet);
+        checklistSheetEls.push({ el: cSheet, entries, pageNo, isLast });
+    });
+
+    // Bind events untuk input Google Drive, Pratonton & Pengakuan Pelatih
+    const urlInp = page2Sheet.querySelector('#inp-kerja-gdrive');
+    const noteInp = page2Sheet.querySelector('#inp-kerja-note');
+    const ackCb = page2Sheet.querySelector('#cb-kerja-ack');
+    const statusDiv = page2Sheet.querySelector('#kerja-gdrive-status');
+    const errDiv = page2Sheet.querySelector('#kerja-err-msg');
+    const prevWrap = page2Sheet.querySelector('#kerja-gdrive-preview-wrap');
+    const prevIframe = page2Sheet.querySelector('#kerja-gdrive-iframe');
+    const extLink = page2Sheet.querySelector('#kerja-gdrive-ext-link');
+    const actionCard = page2Sheet.querySelector('#kerja-student-action-card');
+
+    const refreshUrlBadge = () => {
+        const raw = urlInp.value.trim();
+        if (!raw) {
+            statusDiv.textContent = '';
+            return;
+        }
+        const parsed = TPL.parseGoogleDriveUrl(raw);
+        if (!parsed.isValidUrl) {
+            statusDiv.style.color = '#cf222e';
+            statusDiv.textContent = '⚠️ Sila tampal URL penuh yang bermula dengan https://drive.google.com/... atau https://docs.google.com/...';
+        } else if (parsed.isGoogleDrive) {
+            statusDiv.style.color = '#1a7f37';
+            statusDiv.textContent = `✓ Pautan sah dikesan: ${parsed.label} — Sedia untuk dibuka terus pada skrin PP.`;
+        } else {
+            statusDiv.style.color = '#0969da';
+            statusDiv.textContent = `✓ Pautan luar sah dikesan — Sedia untuk dibuka pada skrin PP.`;
+        }
+    };
+
+    const syncAll = (immediate = false) => {
+        errDiv.classList.add('hidden');
+        actionCard.style.borderColor = '#0969da';
+        refreshUrlBadge();
+        saveKerjaStateToAnswers({
+            gdriveUrl: urlInp.value,
+            studentNote: noteInp.value,
+            traineeAck: ackCb.checked
+        }, immediate);
+
+        // Kemas kini pratonton tandatangan pelatih pada Muka Surat 3 secara langsung
+        const lastChk = checklistSheetEls[checklistSheetEls.length - 1];
+        if (lastChk) {
+            let prevG = '';
+            if (checklistSheetEls.length > 1) {
+                const prevEntries = checklistSheetEls[checklistSheetEls.length - 2].entries;
+                if (prevEntries.length) prevG = prevEntries[prevEntries.length - 1].groupLabel || '';
+            }
+            lastChk.el.innerHTML = TPL.renderJpkKerjaChecklistSheetHtml({
+                exam: activeExam,
+                student: studentProfile,
+                entries: lastChk.entries,
+                prevGroupLabel: prevG,
+                pageNo: lastChk.pageNo,
+                totalPages: totalPaperPages,
+                isLastPage: true,
+                interactivePs: false,
+                studentReadOnlyHint: checklistSheetEls.length === 1,
+                traineeSigned: ackCb.checked
+            });
+        }
+    };
+
+    refreshUrlBadge();
+    urlInp.addEventListener('input', () => syncAll(false));
+    urlInp.addEventListener('blur', () => syncAll(true));
+    noteInp.addEventListener('input', () => syncAll(false));
+    ackCb.addEventListener('change', () => syncAll(true));
+
+    page2Sheet.querySelector('#btn-test-kerja-gdrive').addEventListener('click', () => {
+        const parsed = TPL.parseGoogleDriveUrl(urlInp.value);
+        if (!parsed.isValidUrl) {
+            window.alert('Sila tampal pautan Google Drive yang sah terlebih dahulu.');
+            urlInp.focus();
+            return;
+        }
+        extLink.href = parsed.openUrl;
+        prevIframe.src = parsed.embedUrl;
+        prevWrap.classList.remove('hidden');
+    });
+
+    page2Sheet.querySelector('#btn-close-kerja-preview').addEventListener('click', () => {
+        prevIframe.src = 'about:blank';
+        prevWrap.classList.add('hidden');
+    });
+}
+
 function renderDigitalQuestions() {
     const TPL = window.SAS_PAPER_TEMPLATES;
     TPL.injectPaperStyles();
@@ -1112,6 +1376,19 @@ function renderDigitalQuestions() {
     const container = document.getElementById('digital-questions-container');
     container.innerHTML = '';
     const displayLetters = ['A', 'B', 'C', 'D'];
+
+    const submitBtnEl = document.getElementById('btn-submit-exam');
+    const timerBadgeEl = document.getElementById('exam-timer');
+    if (isJpkKerjaExam(activeExam)) {
+        if (submitBtnEl) submitBtnEl.textContent = '📤 Hantar Pengakuan Amali & Laporan kepada PP ✓';
+        if (timerBadgeEl) timerBadgeEl.classList.add('hidden');
+        renderKerjaStudentSheets(container, TPL);
+        updateAnswerProgress();
+        return;
+    } else {
+        if (submitBtnEl) submitBtnEl.textContent = 'Hantar Kertas Jawapan Akhir ✓';
+        if (timerBadgeEl) timerBadgeEl.classList.remove('hidden');
+    }
 
     const isJpkPaper = Boolean(TPL.isJpkCoreAbilities?.(activeExam));
     const questionSheets = paginateQuestionsForStudentPaper(examQuestions, activeExam);
@@ -1778,13 +2055,24 @@ function clearQuestionError(qId) {
 }
 
 function updateAnswerProgress() {
+    const progEl = document.getElementById('answer-progress');
+    if (!progEl) return;
+    if (isJpkKerjaExam(activeExam)) {
+        const chk = checkKerjaReadyToSubmit();
+        const st = getSavedKerjaState();
+        progEl.textContent = chk.ok
+            ? `Status: Sedia Dihantar kepada PP ✓${st.parsedDrive.isValidUrl ? ' (Laporan Google Drive Dilampirkan)' : ''}`
+            : 'Status: Lengkapkan Pengakuan / Pautan Laporan';
+        return;
+    }
     const realQs = examQuestions.filter((q) => (q.question_type || 'MCQ') !== 'ARAHAN');
     const count = realQs.filter(isQuestionAnswered).length;
-    document.getElementById('answer-progress').textContent = `Dijawab: ${count} / ${realQs.length}`;
+    progEl.textContent = `Dijawab: ${count} / ${realQs.length}`;
 }
 
 function startCountdownTimer() {
     if (timerInterval) clearInterval(timerInterval);
+    if (isJpkKerjaExam(activeExam)) return;
     const el = document.getElementById('exam-timer');
     const tick = () => {
         const rem = Math.max(0, Math.floor((examEndTimeMs - Date.now()) / 1000));
@@ -1817,7 +2105,7 @@ function bindAntiCheatEvents() {
 
     const recordViolation = () => {
         if (!examRunning || isSubmitting || pendingSubmissionState) return;
-        if (String(activeExam?.title || '').includes('TUGASAN') || window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(activeExam) === 'TUGASAN') return;
+        if (String(activeExam?.title || '').includes('TUGASAN') || window.SAS_PAPER_TEMPLATES?.isJpkCoreAbilities?.(activeExam)) return;
         if (Date.now() < cameraGraceUntil) return;
         if (Date.now() - lastWarnTime < 1500) return;
         lastWarnTime = Date.now();
@@ -1855,6 +2143,28 @@ document.getElementById('btn-submit-exam').addEventListener('click', async () =>
 
     if (pendingSubmissionState) {
         await submitFinalExam(pendingSubmissionState.reason || 'NORMAL');
+        return;
+    }
+
+    if (isJpkKerjaExam(activeExam)) {
+        const chk = checkKerjaReadyToSubmit();
+        const errDiv = document.getElementById('kerja-err-msg');
+        const actionCard = document.getElementById('kerja-student-action-card');
+        if (!chk.ok) {
+            if (errDiv) {
+                errDiv.textContent = '⚠️ ' + chk.reason;
+                errDiv.classList.remove('hidden');
+            }
+            if (actionCard) {
+                actionCard.style.borderColor = '#cf222e';
+                actionCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+            return;
+        }
+        const st = getSavedKerjaState();
+        saveKerjaStateToAnswers(st, true);
+        if (!window.confirm('Hantar Kertas Kerja & pautan laporan amali anda kepada Pegawai Penilai (PP) sekarang?')) return;
+        await submitFinalExam('NORMAL');
         return;
     }
 
@@ -2120,7 +2430,7 @@ async function loadPortfolioShelfData() {
         readyToFile.forEach((r) => {
             const ex = r.exams || {};
             const code = ex.subject_code || '';
-            const pType = code.includes('Z-009') ? 'CORE_JPK' : 'UMUM_KBS';
+            const pType = (code.toUpperCase().includes('Z-009') || code.toUpperCase().startsWith('NCS') || String(ex.paper_code || '').toUpperCase().startsWith('Z-009')) ? 'CORE_JPK' : 'UMUM_KBS';
             const div = document.createElement('div');
             div.className = 'inbox-item';
             div.innerHTML = `
