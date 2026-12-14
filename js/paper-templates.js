@@ -1,6 +1,6 @@
-// js/paper-templates.js (v20 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v21 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 20;
+    const VERSION = 21;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -117,15 +117,123 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const cleanAbility = String(abilityText || '').split(JPK_META_DELIM)[0].trim();
         const safeMeta = {
             jpk_type: metaObj.jpk_type || '',
+            assessment_type: metaObj.assessment_type || '',
             custom_title: metaObj.custom_title || '',
             program_noss: metaObj.program_noss || '',
             tahap: metaObj.tahap || '',
             ca_title: metaObj.ca_title || '',
             purpose: metaObj.purpose || '',
             instruction: metaObj.instruction || '',
+            drawing_data: metaObj.drawing_data || '',
+            tem_noss: metaObj.tem_noss || '',
+            work_steps: metaObj.work_steps || '',
+            work_question: metaObj.work_question || '',
+            gdrive_mode: metaObj.gdrive_mode || 'OPTIONAL',
+            checklist_group: metaObj.checklist_group || '',
             force_ilkbs: Boolean(metaObj.force_ilkbs)
         };
         return `${cleanAbility}\n${JPK_META_DELIM}\n${JSON.stringify(safeMeta)}`;
+    }
+
+    function parseGoogleDriveUrl(rawInput) {
+        const raw = String(rawInput || '').trim();
+        if (!raw) return { isValidUrl: false, isGoogleDrive: false, kind: 'EMPTY', openUrl: '', embedUrl: '', label: '' };
+        const urlMatch = raw.match(/https?:\/\/[^\s"'<>]+/i);
+        const cleanUrl = urlMatch ? urlMatch[0] : (/^(drive|docs)\.google\.com/i.test(raw) ? 'https://' + raw : '');
+        if (!cleanUrl) return { isValidUrl: false, isGoogleDrive: false, kind: 'INVALID', openUrl: raw, embedUrl: '', label: 'Pautan Tidak Sah' };
+
+        let m = cleanUrl.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i)
+             || cleanUrl.match(/drive\.google\.com\/open\?[^#]*id=([a-zA-Z0-9_-]+)/i)
+             || cleanUrl.match(/drive\.google\.com\/uc\?[^#]*id=([a-zA-Z0-9_-]+)/i);
+        if (m) {
+            return {
+                isValidUrl: true, isGoogleDrive: true, kind: 'FILE', id: m[1],
+                openUrl: cleanUrl,
+                embedUrl: `https://drive.google.com/file/d/${m[1]}/preview`,
+                label: 'Fail Google Drive (PDF / Dokumen / Media)'
+            };
+        }
+
+        m = cleanUrl.match(/docs\.google\.com\/(document|presentation|spreadsheets)\/d\/([a-zA-Z0-9_-]+)/i);
+        if (m) {
+            const docType = m[1].toLowerCase();
+            const id = m[2];
+            const lblMap = { document: 'Google Docs', presentation: 'Google Slides', spreadsheets: 'Google Sheets' };
+            return {
+                isValidUrl: true, isGoogleDrive: true, kind: docType.toUpperCase(), id,
+                openUrl: cleanUrl,
+                embedUrl: `https://docs.google.com/${docType}/d/${id}/preview`,
+                label: lblMap[docType] || 'Dokumen Google'
+            };
+        }
+
+        m = cleanUrl.match(/drive\.google\.com\/(?:drive\/(?:u\/\d+\/)?)?folders\/([a-zA-Z0-9_-]+)/i);
+        if (m) {
+            return {
+                isValidUrl: true, isGoogleDrive: true, kind: 'FOLDER', id: m[1],
+                openUrl: cleanUrl,
+                embedUrl: `https://drive.google.com/embeddedfolderview?id=${m[1]}#list`,
+                label: 'Folder Google Drive'
+            };
+        }
+
+        return {
+            isValidUrl: true,
+            isGoogleDrive: /google\.com/i.test(cleanUrl),
+            kind: 'WEB',
+            id: '',
+            openUrl: cleanUrl,
+            embedUrl: cleanUrl,
+            label: 'Pautan Laporan Luar'
+        };
+    }
+
+    function extractKerjaReportFromAnswers(ansRowsOrMap) {
+        let list = [];
+        if (Array.isArray(ansRowsOrMap)) list = ansRowsOrMap;
+        else if (ansRowsOrMap && typeof ansRowsOrMap === 'object') list = Object.values(ansRowsOrMap);
+
+        let gdriveUrl = '';
+        let studentNote = '';
+        let traineeAck = false;
+        let ackAt = '';
+
+        for (const item of list) {
+            if (!item) continue;
+            const fUrl = String(item.answer_file_url || item.uploadedUrl || item.gdriveUrl || '').trim();
+            const aTxt = String(item.answer_text || '').trim();
+            if (aTxt.startsWith('{') && aTxt.includes('_kerja_report')) {
+                try {
+                    const obj = JSON.parse(aTxt);
+                    if (obj.gdrive_url && !gdriveUrl) gdriveUrl = String(obj.gdrive_url).trim();
+                    if (obj.student_note && !studentNote) studentNote = String(obj.student_note).trim();
+                    if (obj.trainee_ack) traineeAck = true;
+                    if (obj.ack_at && !ackAt) ackAt = obj.ack_at;
+                } catch (_) {}
+            } else if (!gdriveUrl && /^https?:\/\//i.test(aTxt)) {
+                gdriveUrl = aTxt;
+            }
+            if (!gdriveUrl && /^https?:\/\//i.test(fUrl)) {
+                gdriveUrl = fUrl;
+            }
+        }
+
+        return {
+            gdriveUrl,
+            studentNote,
+            traineeAck,
+            ackAt,
+            parsedDrive: parseGoogleDriveUrl(gdriveUrl)
+        };
+    }
+
+    function deriveDefaultChecklistGroup(exam = {}) {
+        const pm = extractJpkMeta(exam);
+        if (pm.checklist_group && String(pm.checklist_group).trim()) return String(pm.checklist_group).trim();
+        const stmt = String(pm.ability_statement || '');
+        const m = stmt.match(/(\d{1,2})\.(\d{1,2})/);
+        if (m) return `Kebolehan ${parseInt(m[1], 10)}.${parseInt(m[2], 10)}`;
+        return 'Kebolehan 1.1';
     }
 
     function extractJpkMeta(exam = {}) {
@@ -235,10 +343,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v20')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v21')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v20';
+        st.id = 'sas-ilkbs-paper-styles-v21';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -313,6 +421,36 @@ window.SAS_PAPER_TEMPLATES = (function () {
             .jpk-field-block { margin-bottom: 22px; }
             .jpk-purpose-text { margin-top: 6px; line-height: 1.55; text-align: justify; white-space: pre-line; }
             .jpk-instr-text { margin-top: 5px; line-height: 1.55; text-align: left; white-space: pre-line; }
+
+            /* Gaya Khas Kertas Kerja JPK (Muka Surat 2 & Senarai Semak Muka Surat 3) */
+            .jpk-kerja-sec-title { font-weight: 700; font-size: 12.5px; margin: 18px 0 6px; color: #000; }
+            .jpk-kerja-tbl { width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 12px; color: #000; margin-top: 8px; }
+            .jpk-kerja-tbl th, .jpk-kerja-tbl td { border: 1px solid #000; padding: 8px 10px; vertical-align: middle; }
+            .jpk-chk-hdr-tbl { width: 100%; border-collapse: collapse; border: 1px solid #000; font-size: 12px; color: #000; text-align: center; margin-top: 12px; }
+            .jpk-chk-hdr-tbl td { border: 1px solid #000; padding: 7px 6px; vertical-align: middle; line-height: 1.3; }
+            .jpk-chk-group-lbl { margin: 14px 0 8px 8%; font-size: 12.5px; color: #000; text-decoration: underline; font-weight: 400; }
+            .jpk-chk-row { display: flex; align-items: center; padding: 7px 0; font-size: 12.5px; color: #000; border-radius: 4px; }
+            .jpk-chk-row.chk-missing-err { background: #fff5f5; outline: 1.8px dashed #cf222e; }
+            .jpk-chk-box {
+                width: 52px; height: 28px; border: 1.2px solid #000; background: #fff;
+                display: inline-flex; align-items: center; justify-content: center;
+                font-size: 18px; font-weight: 900; line-height: 1; user-select: none;
+            }
+            .jpk-chk-box.interactive { cursor: pointer; transition: background-color 0.12s, border-color 0.12s, transform 0.08s; }
+            .jpk-chk-box.interactive:hover { background: #eff6ff; border-color: #1d4ed8; }
+            .jpk-chk-box.checked-patuh { color: #15803d; }
+            .jpk-chk-box.checked-tidak { color: #dc2626; }
+            .jpk-chk-rem-line {
+                width: 100%; border-bottom: 1.2px solid #000; min-height: 24px;
+                display: flex; align-items: flex-end; padding: 0 3px 1px; font-size: 11.5px; color: #1e3a8a; font-weight: 600;
+            }
+            .jpk-chk-rem-inp {
+                width: 100%; border: none; border-bottom: 1.2px solid #000; background: rgba(239, 246, 255, 0.5);
+                font-family: inherit; font-size: 11.5px; font-weight: 600; color: #1e3a8a;
+                padding: 3px 4px 2px; outline: none;
+            }
+            .jpk-chk-rem-inp:focus { background: #dbeafe; border-bottom: 2px solid #1d4ed8; }
+            @media print { .jpk-chk-rem-inp { background: transparent !important; } }
 
             /* Input Jawapan Pelajar Tepat Di Atas Garisan Tempat Kosong */
             .sas-inline-blank-inp {
@@ -641,7 +779,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </div>
             </div>
 
-            ${(hasStudent || isGraded) ? `
+            ${(!isKerja && (hasStudent || isGraded)) ? `
             <table class="jpk-hdr-table" style="margin-top:auto;">
                 <tr>
                     <td class="jpk-lbl-col"><strong>NAMA PELATIH /</strong><br><em class="jpk-en">TRAINEE'S NAME</em></td>
@@ -868,95 +1006,314 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return `<div style="text-align:center;font-weight:700;font-size:12px;letter-spacing:1px;margin-top:28px;padding-top:10px;color:#000;">- KERTAS SOALAN TAMAT -</div>`;
     }
 
-    function renderJpkKerjaBackCoverHtml(opts = {}) {
+    function formatRichNossText(txt, defaultHtml) {
+        const clean = String(txt || '').trim();
+        if (!clean) return defaultHtml;
+        return esc(clean)
+            .replace(/\bTEM NOSS\b/g, '<em class="jpk-en">TEM NOSS</em>')
+            .replace(/\bNOSS\b/g, '<em class="jpk-en">NOSS</em>');
+    }
+
+    // MUKA SURAT 2 KERTAS KERJA JPK (Sebiji image_79dd46.png: ARAHAN + LUKISAN + TEM + LANGKAH KERJA + SOALAN)
+    function renderJpkKerjaPage2Html(opts = {}) {
+        injectPaperStyles();
         const exam = opts.exam || {};
-        const sub = opts.submission || null;
-        const ps = opts.ps || null;
-        const totalPages = opts.totalPages || 2;
-        const pageNo = opts.pageNo || totalPages;
-        const isGraded = Boolean(sub && opts.showMarks);
-        const passed = isGraded ? Boolean(sub.is_passed) : null;
+        const pm = extractJpkMeta(exam);
+        const pageNo = opts.pageNo || 2;
+        const totalPages = opts.totalPages || 3;
+        const paperCode = String(exam.paper_code || 'Z-009-1:2015-M01/K(1/3)').trim().toUpperCase();
+
+        const instructionTxt = String(pm.instruction || '').trim()
+            || 'Pelatih dikehendaki menerapkan kebolehan teras dalam bidang NOSS yang berkaitan mengikut tahap.';
+        const drawingTxt = String(pm.drawing_data || '').trim() || 'TIADA';
+        const temHtml = formatRichNossText(pm.tem_noss, 'Rujuk <em class="jpk-en">TEM NOSS</em> yang berkaitan');
+        const stepsHtml = formatRichNossText(pm.work_steps, 'Rujuk kertas kerja <em class="jpk-en">NOSS</em> yang berkaitan');
+        const questionTxt = String(pm.work_question || '').trim() || 'TIADA';
 
         return `
-            ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, false, exam)}
+            ${renderJpkTopRunningBar(paperCode, pageNo, totalPages, false)}
 
-            <div style="font-weight:800;font-size:13.5px;margin-bottom:8px;text-transform:uppercase;">
-                SENARAI SEMAK KERJA / <em class="jpk-en">WORK CHECKLIST</em>
+            <div style="padding:4px 4px 0;font-size:12.5px;color:#000;line-height:1.55;">
+                <div style="margin-top:8px;margin-bottom:24px;">
+                    <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em></div>
+                    <div style="margin-top:4px;white-space:pre-line;">${esc(instructionTxt)}</div>
+                </div>
+
+                <div style="margin-bottom:24px;">
+                    <div><strong>LUKISAN, DATA DAN JADUAL /</strong> <em class="jpk-en">DRAWING, DATA AND TABLE</em> <strong>:</strong></div>
+                    <div style="margin-top:4px;white-space:pre-line;">${esc(drawingTxt)}</div>
+                </div>
+
+                <div style="margin-bottom:28px;">
+                    <div style="margin-bottom:10px;"><strong>PERALATAN, PERKAKASAN DAN BAHAN /</strong> <em class="jpk-en">TOOLS, EQUIPMENT AND MATERIAL</em></div>
+                    <table class="jpk-kerja-tbl">
+                        <tr style="text-align:center;">
+                            <td style="width:8%;font-weight:700;">BIL.</td>
+                            <td style="width:24%;"><strong>BAHAN /</strong> <em class="jpk-en">Material</em></td>
+                            <td style="width:20%;"><strong>UKURAN/</strong><br><em class="jpk-en">Measurement</em></td>
+                            <td style="width:48%;"><strong>KUANTITI /</strong> <em class="jpk-en">Quantity</em><br><strong>(Bahan : Calon) /</strong> <em class="jpk-en">(Material : Candidate)</em></td>
+                        </tr>
+                        <tr>
+                            <td colspan="4" style="text-align:center;padding:14px 10px;">${temHtml}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="margin-bottom:32px;">
+                    <table class="jpk-kerja-tbl">
+                        <tr style="text-align:center;">
+                            <td style="width:36%;padding:12px 10px;"><strong>LANGKAH KERJA /</strong> <em class="jpk-en">STEPS</em></td>
+                            <td style="width:64%;padding:12px 10px;"><strong>BUTIRAN KERJA /</strong> <em class="jpk-en">DETAILS</em></td>
+                        </tr>
+                        <tr>
+                            <td colspan="2" style="text-align:center;padding:22px 10px;">${stepsHtml}</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="margin-bottom:16px;">
+                    <div><strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> :</div>
+                    <div style="margin-top:4px;white-space:pre-line;">${esc(questionTxt)}</div>
+                </div>
+
+                ${opts.extraSlotHtml || ''}
             </div>
-            <div style="font-size:12px;margin-bottom:10px;">
-                Tandakan (✓) pada ruang <strong>Terima</strong> atau <strong>Tidak Terima</strong> bagi setiap kriteria penilaian di bawah:
-            </div>
-
-            <table class="jpk-hdr-table" style="margin-bottom:16px;">
-                <thead>
-                    <tr style="background:#f3f4f6;text-align:center;font-weight:700;">
-                        <th style="width:7%;">BIL.</th>
-                        <th style="width:51%;">TAHAP PENCAPAIAN / KRITERIA SEMAKAN</th>
-                        <th style="width:12%;">TERIMA</th>
-                        <th style="width:14%;">TIDAK TERIMA</th>
-                        <th style="width:16%;">CATATAN</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td style="text-align:center;font-weight:700;">A.</td>
-                        <td><strong>PROSES KERJA</strong><br><span style="font-size:11px;">Kaedah pelaksanaan langkah kerja dan penggunaan bahasa/komunikasi mengikut prosedur.</span></td>
-                        <td style="text-align:center;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
-                        <td style="text-align:center;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
-                        <td></td>
-                    </tr>
-                    <tr>
-                        <td style="text-align:center;font-weight:700;">B.</td>
-                        <td><strong>HASIL KERJA</strong><br><span style="font-size:11px;">Ketepatan maklumat, kekemasan penyampaian dan pencapaian objektif kerja.</span></td>
-                        <td style="text-align:center;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
-                        <td style="text-align:center;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
-                        <td></td>
-                    </tr>
-                    <tr>
-                        <td style="text-align:center;font-weight:700;">C.</td>
-                        <td><strong>SIKAP &amp; KESELAMATAN</strong><br><span style="font-size:11px;">Etika komunikasi, disiplin diri serta pematuhan keselamatan di tempat kerja.</span></td>
-                        <td style="text-align:center;font-weight:800;color:#1a7f37;">${isGraded && passed ? '✓' : ''}</td>
-                        <td style="text-align:center;font-weight:800;color:#dc2626;">${isGraded && !passed ? '✓' : ''}</td>
-                        <td></td>
-                    </tr>
-                </tbody>
-            </table>
-
-            <table class="jpk-hdr-table" style="margin-bottom:16px;">
-                <tr>
-                    <td style="width:34%;font-weight:700;">KEPUTUSAN PENILAIAN / <em class="jpk-en">RESULT</em></td>
-                    <td style="width:33%;text-align:center;font-weight:700;">
-                        ${isGraded && passed ? wrapRedHandOval('TERAMPIL') : '[ &nbsp; ] TERAMPIL'}
-                    </td>
-                    <td style="width:33%;text-align:center;font-weight:700;">
-                        ${isGraded && !passed ? wrapRedHandOval('BELUM TERAMPIL') : '[ &nbsp; ] BELUM TERAMPIL'}
-                    </td>
-                </tr>
-                <tr>
-                    <td style="font-weight:700;">ULASAN PEGAWAI PENILAI</td>
-                    <td colspan="2" style="height:48px;">${sub?.ps_comment ? esc(sub.ps_comment) : ''}</td>
-                </tr>
-            </table>
-
-            <table class="jpk-hdr-table">
-                <tr style="background:#f3f4f6;font-weight:700;text-align:center;">
-                    <td style="width:50%;">TANDATANGAN PELATIH</td>
-                    <td style="width:50%;">TANDATANGAN PENGAJAR / PEGAWAI PENILAI</td>
-                </tr>
-                <tr>
-                    <td style="height:105px;vertical-align:bottom;padding:10px;">
-                        <div style="font-size:11.5px;">Tarikh: ${sub?.submitted_at ? esc(formatDateMY(sub.submitted_at)) : '____________________'}</div>
-                    </td>
-                    <td style="height:105px;vertical-align:bottom;padding:10px;">
-                        ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:48px;object-fit:contain;margin-bottom:4px;">` : ''}
-                        ${ps?.full_name ? `<div style="font-size:11.5px;font-weight:800;">${esc(ps.full_name)}</div>` : '<div style="font-size:11.5px;">Nama: ____________________</div>'}
-                        <div style="font-size:11.5px;margin-top:3px;">Tarikh: ${sub?.ps_verified_at ? esc(formatDateMY(sub.ps_verified_at)) : '____________________'}</div>
-                    </td>
-                </tr>
-            </table>
 
             ${renderFooter('', exam)}
         `;
+    }
+
+    function normalizeIndicatorEntries(questions = [], exam = {}) {
+        const defaultGrp = deriveDefaultChecklistGroup(exam);
+        const entries = [];
+        let activeGrp = '';
+        let num = 0;
+
+        (questions || []).forEach((item) => {
+            const q = item?.q ? item.q : item;
+            const ans = item?.ans ? item.ans : (item?._ans || null);
+            if (!q) return;
+            const qType = q.question_type || 'STRUKTUR_TEKS';
+            if (qType === 'ARAHAN') {
+                if (shouldSkipJpkAutoSection(q, exam)) return;
+                const h = String(q.question_text || '').trim();
+                if (h) activeGrp = h;
+                return;
+            }
+            let grp = String(q.subtopic || '').trim();
+            if (!grp && q.rubric && /^(kebolehan|\d{1,2}\.\d{1,2})/i.test(String(q.rubric).trim())) {
+                grp = String(q.rubric).trim();
+                if (/^\d{1,2}\.\d{1,2}$/.test(grp)) grp = `Kebolehan ${grp}`;
+            }
+            if (grp) activeGrp = grp;
+            if (!activeGrp) activeGrp = defaultGrp;
+
+            num++;
+            entries.push({ no: num, groupLabel: activeGrp, q, ans });
+        });
+
+        if (!entries.length) {
+            // Contoh lalai jika tiada indikator dimasukkan lagi (cth: pratonton templat kosong)
+            [
+                'Prosedur kerja dikenalpasti.',
+                'Prosedur tugasan diikuti.',
+                'Garis panduan tanggungjawab pekerjaan ditakrifkan.',
+                'Bahasa kerja yang sesuai diterapkan.',
+                'Perkataan atau jargon yang bersesuaian untuk komunikasi digunakan.'
+            ].forEach((txt, idx) => {
+                entries.push({
+                    no: idx + 1,
+                    groupLabel: defaultGrp,
+                    q: { id: `sample_${idx + 1}`, question_type: 'STRUKTUR_TEKS', question_text: txt, marks: 1 },
+                    ans: null
+                });
+            });
+        }
+        return entries;
+    }
+
+    function paginateKerjaIndicators(questions = [], exam = {}) {
+        const entries = normalizeIndicatorEntries(questions, exam);
+        const pages = [];
+        const PER_PAGE = 8;
+        for (let i = 0; i < entries.length; i += PER_PAGE) {
+            pages.push(entries.slice(i, i + PER_PAGE));
+        }
+        return pages.length ? pages : [[]];
+    }
+
+    // MUKA SURAT 3+ KERTAS KERJA JPK (Sebiji image_79ddf9.png: SENARAI SEMAK PENUNJUK KEBOLEHAN TERAS)
+    function renderJpkKerjaChecklistSheetHtml(opts = {}) {
+        injectPaperStyles();
+        const exam = opts.exam || {};
+        const student = opts.student || {};
+        const sub = opts.submission || null;
+        const ps = opts.ps || null;
+        const pvs = opts.pvs || null;
+        const pageNo = opts.pageNo || 3;
+        const totalPages = opts.totalPages || 3;
+        const isLastChecklistPage = opts.isLastPage !== false;
+        const interactivePs = Boolean(opts.interactivePs);
+        const showMarks = Boolean(opts.showMarks);
+        const paperCode = String(exam.paper_code || 'Z-009-1:2015-M01/K(1/3)').trim().toUpperCase();
+
+        const entries = Array.isArray(opts.entries) ? opts.entries : normalizeIndicatorEntries(opts.questions || [], exam);
+        let prevGroup = opts.prevGroupLabel || '';
+
+        const traineeName = String(student.full_name || sub?.students_master?.full_name || sub?.student_name || '').trim().toUpperCase();
+        const traineeIc = (student.ic_number || sub?.student_ic) ? formatMyKad(student.ic_number || sub?.student_ic) : '';
+        const traineeSigned = Boolean(opts.traineeSigned || sub?.submitted_at || traineeName);
+        const traineeDate = sub?.submitted_at
+            ? formatDateMY(sub.submitted_at)
+            : (opts.traineeSigned ? formatDateMY(new Date()) : '');
+
+        const ppSigned = Boolean(ps?.full_name && (sub?.ps_verified_at || interactivePs || showMarks));
+        const ppDate = sub?.ps_verified_at
+            ? formatDateMY(sub.ps_verified_at)
+            : (interactivePs ? formatDateMY(new Date()) : '');
+
+        const rowsHtml = entries.map((entry) => {
+            const { no, groupLabel, q, ans } = entry;
+            let groupHdr = '';
+            if (groupLabel && groupLabel !== prevGroup) {
+                prevGroup = groupLabel;
+                groupHdr = `<div class="jpk-chk-group-lbl">${esc(groupLabel)}</div>`;
+            }
+
+            let compState = 'UNMARKED';
+            if (ans) {
+                if (ans._compliance === 'PATUH' || ans._compliance === 'TIDAK_PATUH') {
+                    compState = ans._compliance;
+                } else if (ans.graded_by_ps || (sub && sub.verify_status && sub.verify_status !== 'SELESAI')) {
+                    compState = (Number(ans.marks_awarded || 0) > 0 || ans.is_correct) ? 'PATUH' : 'TIDAK_PATUH';
+                }
+            }
+
+            const isPatuh = compState === 'PATUH';
+            const isTidak = compState === 'TIDAK_PATUH';
+            const remVal = String(ans?.ps_remark || '');
+            const ansId = ans?.id || q?.id || `row_${no}`;
+
+            const remarkCellHtml = interactivePs
+                ? `<input type="text" class="jpk-chk-rem-inp inp-kerja-rem" data-id="${esc(ansId)}" value="${esc(remVal)}" placeholder="Catatan PP...">`
+                : `<div class="jpk-chk-rem-line">${esc(remVal)}</div>`;
+
+            return `
+                ${groupHdr}
+                <div class="jpk-chk-row" data-ans-id="${esc(ansId)}">
+                    <div style="width:8%;text-align:center;">${no}</div>
+                    <div style="width:48%;padding-right:12px;line-height:1.38;">${esc(q.question_text || '')}</div>
+                    <div style="width:13%;display:flex;justify-content:center;">
+                        <div class="jpk-chk-box ${interactivePs ? 'interactive btn-kerja-chk' : ''} ${isPatuh ? 'checked-patuh' : ''}"
+                             data-id="${esc(ansId)}" data-choice="PATUH" title="${interactivePs ? 'Klik untuk tanda Patuh' : 'Patuh'}">${isPatuh ? '✓' : ''}</div>
+                    </div>
+                    <div style="width:15%;display:flex;justify-content:center;">
+                        <div class="jpk-chk-box ${interactivePs ? 'interactive btn-kerja-chk' : ''} ${isTidak ? 'checked-tidak' : ''}"
+                             data-id="${esc(ansId)}" data-choice="TIDAK_PATUH" title="${interactivePs ? 'Klik untuk tanda Tidak Patuh' : 'Tidak Patuh'}">${isTidak ? '✓' : ''}</div>
+                    </div>
+                    <div style="width:16%;padding:0 4px;">
+                        ${remarkCellHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        const interactiveToolbarHtml = interactivePs ? `
+            <div class="no-print" style="margin:10px 0 4px;padding:8px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:6px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
+                <span style="color:#166534;font-weight:700;">✍️ Mod Penandaan Pegawai Penilai (PP): Klik kotak <strong>Patuh</strong> atau <strong>Tidak Patuh</strong> di bawah.</span>
+                <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn btn-sm btn-primary btn-kerja-all-patuh" style="padding:3px 10px;font-size:11.5px;">☑️ Tanda Semua Patuh</button>
+                    <button type="button" class="btn btn-sm btn-outline btn-kerja-clear-all" style="padding:3px 10px;font-size:11.5px;">↺ Kosongkan</button>
+                </div>
+            </div>
+        ` : '';
+
+        const studentHintHtml = opts.studentReadOnlyHint ? `
+            <div class="no-print" style="margin:10px 0 4px;padding:8px 12px;background:#eff6ff;border:1px solid #93c5fd;border-radius:6px;font-size:12px;color:#1e3a8a;font-weight:600;">
+                ℹ️ Senarai semak ini adalah untuk kegunaan &amp; penandaan <strong>Pegawai Penilai (PP)</strong> semasa/selepas menilai amali dan laporan anda.
+            </div>
+        ` : '';
+
+        const isGradedDone = Boolean(showMarks && sub && sub.result_label && sub.result_label !== 'MENUNGGU SEMAKAN');
+        const competencyStampHtml = isGradedDone ? `
+            <div style="margin-top:16px;display:flex;justify-content:flex-end;align-items:center;gap:10px;font-size:12px;">
+                <span style="font-weight:700;">KEPUTUSAN KESELURUHAN:</span>
+                ${wrapRedHandOval(sub.is_passed ? 'TERAMPIL' : 'BELUM TERAMPIL')}
+            </div>
+        ` : '';
+
+        const signatureBlockHtml = isLastChecklistPage ? `
+            ${competencyStampHtml}
+            <div style="margin-top:auto;padding-top:34px;display:grid;grid-template-columns:1fr 1fr;gap:36px;font-size:12.5px;color:#000;">
+                <div>
+                    <div style="min-height:58px;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:2px;">
+                        ${traineeSigned && traineeName ? `
+                            <div style="font-weight:800;font-size:12px;color:#1e3a8a;line-height:1.25;">${esc(traineeName)}</div>
+                            ${traineeIc ? `<div style="font-size:11px;font-family:monospace;color:#334155;">(${esc(traineeIc)})</div>` : ''}
+                        ` : ''}
+                    </div>
+                    <div style="letter-spacing:1px;overflow:hidden;white-space:nowrap;">......................................................</div>
+                    <div style="margin-top:6px;">( Tandatangan dan Nama Pelatih )</div>
+                    <div style="margin-top:4px;"><em class="jpk-en">Trainee’s Name and Signature</em></div>
+                    <div style="margin-top:26px;display:flex;align-items:baseline;gap:6px;">
+                        <span>Tarikh/Date:</span>
+                        <span style="flex:1;max-width:175px;border-bottom:1.2px solid #000;padding:0 6px 1px;font-weight:700;">${esc(traineeDate)}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="min-height:58px;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:2px;">
+                        ${ppSigned && ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:42px;max-width:160px;object-fit:contain;margin-bottom:2px;">` : ''}
+                        ${ppSigned && ps?.full_name ? `<div style="font-weight:800;font-size:12px;color:#1e3a8a;line-height:1.25;">${esc(ps.full_name)}</div>` : ''}
+                    </div>
+                    <div style="letter-spacing:1px;overflow:hidden;white-space:nowrap;">......................................................</div>
+                    <div style="margin-top:6px;">( Tandatangan dan Nama Pengajar )</div>
+                    <div style="margin-top:4px;"><em class="jpk-en">Instructor’s Name and Signature</em></div>
+                    <div style="margin-top:26px;display:flex;align-items:baseline;gap:6px;">
+                        <span>Tarikh/Date:</span>
+                        <span style="flex:1;max-width:175px;border-bottom:1.2px solid #000;padding:0 6px 1px;font-weight:700;">${esc(ppDate)}</span>
+                    </div>
+                    ${(pvs?.full_name && sub?.pvs_verified_at) ? `
+                        <div style="margin-top:10px;font-size:10.5px;color:#065f46;font-weight:700;">
+                            ✓ Disahkan PVS: ${esc(pvs.full_name)} (${esc(formatDateMY(sub.pvs_verified_at))})
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        ` : '';
+
+        return `
+            ${renderJpkTopRunningBar(paperCode, pageNo, totalPages, false)}
+
+            <div style="text-align:center;margin:10px 0 12px;line-height:1.45;">
+                <div style="font-weight:700;font-size:13.5px;">SENARAI SEMAK PENUNJUK KEBOLEHAN TERAS /</div>
+                <div style="font-size:13px;"><em class="jpk-en">CORE ABILITY INDICATORS CHECKLIST</em></div>
+            </div>
+
+            ${interactiveToolbarHtml}
+            ${studentHintHtml}
+
+            <table class="jpk-chk-hdr-tbl">
+                <tr>
+                    <td style="width:8%;"><strong>Bil /</strong><br><em class="jpk-en">No.</em></td>
+                    <td style="width:48%;"><strong>Penunjuk Pencapaian /</strong><br><em class="jpk-en">Performance Indicators</em></td>
+                    <td style="width:13%;"><strong>Patuh/</strong><br><em class="jpk-en">Complied</em></td>
+                    <td style="width:15%;"><strong>Tidak Patuh /</strong><br><em class="jpk-en">Not Complied</em></td>
+                    <td style="width:16%;"><strong>Catatan /</strong><br><em class="jpk-en">Remark</em></td>
+                </tr>
+            </table>
+
+            <div class="jpk-chk-rows-wrap" style="margin-top:4px;">
+                ${rowsHtml}
+            </div>
+
+            ${signatureBlockHtml}
+            ${renderFooter('', exam)}
+        `;
+    }
+
+    function renderJpkKerjaBackCoverHtml(opts = {}) {
+        return renderJpkKerjaChecklistSheetHtml(opts);
     }
 
     function renderBackCoverHtml(opts = {}) {
@@ -1071,6 +1428,12 @@ window.SAS_PAPER_TEMPLATES = (function () {
         renderRunningHeader,
         renderFooter,
         renderEndOfPaperMarker,
+        parseGoogleDriveUrl,
+        extractKerjaReportFromAnswers,
+        deriveDefaultChecklistGroup,
+        renderJpkKerjaPage2Html,
+        paginateKerjaIndicators,
+        renderJpkKerjaChecklistSheetHtml,
         renderFrontCoverHtml,
         renderSectionHeaderHtml,
         renderBackCoverHtml
