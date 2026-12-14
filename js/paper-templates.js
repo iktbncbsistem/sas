@@ -1,6 +1,6 @@
-// js/paper-templates.js (v17 - Logo Rasmi JPK Khusus Untuk Kertas Tugasan & Kertas Kerja Core Abilities Sahaja)
+// js/paper-templates.js (v18 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 17;
+    const VERSION = 18;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -44,6 +44,75 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return '';
     }
 
+    // =====================================================================
+    // UTILITI SOALAN ISI TEMPAT KOSONG (TAIP TERUS DI ATAS GARISAN JAWAPAN)
+    // =====================================================================
+    function getBlankRegex() {
+        // Padankan 3+ underscore; gabungkan jika garisan panjang terputus baris baru tanpa perkataan/koma di tengah
+        return /_{3,}(?:[ \t]*\r?\n[ \t]*_{3,})*/g;
+    }
+
+    function countInlineBlanks(text) {
+        const matches = String(text || '').match(getBlankRegex());
+        return matches ? matches.length : 0;
+    }
+
+    function hasInlineBlanks(q) {
+        if (!q || (q.question_type || 'MCQ') !== 'STRUKTUR_TEKS') return false;
+        return countInlineBlanks(q.question_text) > 0;
+    }
+
+    function parseSavedBlanks(savedAns, numBlanks) {
+        const out = Array(Math.max(0, numBlanks)).fill('');
+        if (!savedAns || numBlanks <= 0) return out;
+        if (Array.isArray(savedAns.blanks)) {
+            for (let i = 0; i < numBlanks; i++) {
+                out[i] = String(savedAns.blanks[i] ?? '');
+            }
+            return out;
+        }
+        if (typeof savedAns.answer_text === 'string' && savedAns.answer_text.trim()) {
+            const parts = numBlanks === 1
+                ? [savedAns.answer_text]
+                : savedAns.answer_text.split(/\s*,\s*/);
+            for (let i = 0; i < numBlanks; i++) {
+                const p = String(parts[i] ?? '').trim();
+                out[i] = p === '-' ? '' : p;
+            }
+        }
+        return out;
+    }
+
+    function renderInlineBlanksHtml(questionText, valuesArr = [], opts = {}) {
+        const raw = String(questionText ?? '');
+        const re = getBlankRegex();
+        let lastIdx = 0;
+        let bIdx = 0;
+        let html = '';
+        let match;
+
+        while ((match = re.exec(raw)) !== null) {
+            html += esc(raw.slice(lastIdx, match.index));
+            const token = match[0].replace(/\s+/g, '');
+            const val = String(valuesArr[bIdx] ?? '');
+            if (opts.mode === 'print') {
+                const minPx = Math.min(220, Math.max(85, token.length * 8));
+                html += `<span class="sas-print-blank-line" style="display:inline-block;min-width:${minPx}px;border-bottom:1.2px solid #000;height:1.05em;vertical-align:baseline;margin:0 2px;text-align:center;font-weight:700;color:#1e3a8a;">${val ? esc(val) : '&nbsp;'}</span>`;
+            } else {
+                const minCh = Math.min(26, Math.max(12, Math.round(token.length * 1.1)));
+                const widthCh = Math.max(minCh, val.length + 3);
+                html += `<input type="text" class="allow-input sas-inline-blank-inp" data-blank-idx="${bIdx}" data-min-ch="${minCh}" value="${esc(val)}" aria-label="Ruang jawapan ${bIdx + 1}" autocomplete="off" spellcheck="false" style="width:${widthCh}ch;">`;
+            }
+            bIdx++;
+            lastIdx = re.lastIndex;
+        }
+        html += esc(raw.slice(lastIdx));
+        return html;
+    }
+
+    // =====================================================================
+    // PENGESANAN & METADATA TEMPLAT JPK CORE ABILITIES
+    // =====================================================================
     function encodeJpkSubModules(abilityText, metaObj = {}) {
         const cleanAbility = String(abilityText || '').split(JPK_META_DELIM)[0].trim();
         const safeMeta = {
@@ -78,8 +147,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return merged;
     }
 
-    // PERATURAN KETAT: Hanya Kertas Tugasan & Kertas Kerja dalam Core Abilities sahaja menggunakan Format & Logo JPK.
-    // Penilaian lain (Ujian Teori, Kuiz, Peperiksaan Akhir, OA, atau Tugasan ILKBS biasa) kekal Format ILKBS v3.1 (Logo KBS).
     function getJpkPaperType(exam) {
         if (!exam) return null;
         const meta = extractJpkMeta(exam);
@@ -91,7 +158,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const pCode = String(exam.paper_code || '').trim().toUpperCase();
         const sCode = String(exam.subject_code || '').trim().toUpperCase();
 
-        // Tolak serta-merta jika jenis penilaian ialah Ujian Teori, Kuiz, Peperiksaan Akhir atau OA (walaupun subjek NCS)
         const nonJpkTypes = [
             'UJIAN TEORI', 'UJIAN TEORI 1', 'UJIAN TEORI 2',
             'KUIZ', 'KUIZ 1', 'KUIZ 2',
@@ -101,7 +167,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
             return null;
         }
 
-        // 1. Kesan Kertas Kerja (Core Abilities)
         if (
             coverTpl === 'JPK_CA_KERJA' ||
             coverTpl.startsWith('TPL-D-KERJA') ||
@@ -112,7 +177,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
             return 'KERJA';
         }
 
-        // 2. Kesan Kertas Tugasan (Core Abilities)
         if (
             coverTpl === 'JPK_CA_TUGASAN' ||
             coverTpl.startsWith('TPL-D-TUGASAN') ||
@@ -123,7 +187,6 @@ window.SAS_PAPER_TEMPLATES = (function () {
             return 'TUGASAN';
         }
 
-        // 3. Rekod sedia ada daripada Bank Soalan bagi subjek Core Abilities (NCS / Z-009):
         const isCoreAbilitiesSubj = sCode.startsWith('NCS') || pCode.startsWith('Z-009') || Boolean(meta.program_noss || meta.ca_title);
         if (isCoreAbilitiesSubj) {
             if (aType === 'KERTAS KERJA' || aType === 'KERJA' || /\/K\s*\(/i.test(pCode)) {
@@ -139,6 +202,13 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function isJpkCoreAbilities(exam) {
         return Boolean(getJpkPaperType(exam));
+    }
+
+    function shouldSkipJpkAutoSection(q, exam) {
+        if (!q || (q.question_type || 'MCQ') !== 'ARAHAN') return false;
+        if (!isJpkCoreAbilities(exam)) return false;
+        const txt = String(q.question_text || '').trim();
+        return /^BAHAGIAN\s+[A-Z]\s*:/i.test(txt);
     }
 
     function hasBackCover(exam) {
@@ -165,10 +235,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v17')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v18')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v17';
+        st.id = 'sas-ilkbs-paper-styles-v18';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -185,8 +255,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 display: flex;
                 flex-direction: column;
             }
+            .ilkbs-a4-sheet:has(.jpk-hdr-table),
             .ilkbs-a4-sheet:has(.jpk-top-running-hdr) {
-                padding: 34px 54px 32px 54px;
+                padding: 42px 58px 36px 58px;
             }
             .ilkbs-tbl {
                 width: 100%;
@@ -201,46 +272,77 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 padding: 7px 10px;
                 vertical-align: middle;
             }
-            /* Gaya Rasmi JPK (Sebiji Pustaka Templat TPL-D-TUGASAN-T1 & TPL-D-KERJA-T1) */
+            /* Gaya Standard Rasmi JPK (Sebiji Dokumen Standard JPK) */
             .jpk-en { font-style: italic; font-weight: 400; }
             .jpk-top-running-hdr {
-                width: calc(100% + 20px);
-                margin: 0 -10px 3px -10px;
+                width: 100%;
+                margin: 0 0 14px 0;
                 border-collapse: collapse;
-                font-size: 11px;
-                color: #6b7280;
+                font-size: 12px;
+                color: #000;
             }
             .jpk-top-running-hdr td {
-                border: 1px solid #9ca3af;
-                padding: 4px 8px;
+                border: 1px solid #000;
+                padding: 5px 10px;
                 vertical-align: middle;
             }
             .jpk-hdr-table {
                 width: 100%;
                 border-collapse: collapse;
-                margin-bottom: 12px;
-                font-size: 12px;
+                margin-bottom: 18px;
+                font-size: 12.5px;
                 color: #000;
             }
             .jpk-hdr-table td, .jpk-hdr-table th {
                 border: 1px solid #000;
-                padding: 7px 10px;
+                padding: 8px 11px;
                 vertical-align: middle;
             }
-            .jpk-top-banner { padding: 14px 12px !important; }
+            .jpk-top-banner { padding: 16px 14px !important; }
             .jpk-banner-flex { display: flex; align-items: center; }
             .jpk-logo-col { width: 31.6%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
-            .jpk-logo-img { width: 82px; height: auto; object-fit: contain; display: block; }
-            .jpk-agency-text { width: 68.4%; text-align: left; padding-left: 6px; }
-            .jpk-agency-lines { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: #000; }
-            .jpk-doc-title { font-size: 19px; font-weight: 800; margin-top: 12px; letter-spacing: 0.2px; line-height: 1.15; color: #000; }
-            .jpk-doc-subtitle { font-size: 12.5px; font-weight: 400; margin-top: 2px; color: #000; }
-            .jpk-lbl-col { width: 31.6%; line-height: 1.34; }
-            .jpk-val-col { font-weight: 700; line-height: 1.4; }
-            .jpk-intro-block { margin-top: 18px; font-size: 12.5px; color: #000; }
-            .jpk-field-line { margin-bottom: 18px; }
-            .jpk-field-block { margin-bottom: 20px; }
-            .jpk-purpose-text, .jpk-instr-text { margin-top: 5px; line-height: 1.5; text-align: left; white-space: pre-line; }
+            .jpk-logo-img { width: 88px; height: auto; object-fit: contain; display: block; }
+            .jpk-agency-text { width: 68.4%; text-align: left; padding-left: 8px; }
+            .jpk-agency-lines { font-size: 12px; font-weight: 700; line-height: 1.32; color: #000; }
+            .jpk-doc-title { font-size: 20px; font-weight: 800; margin-top: 14px; letter-spacing: 0.2px; line-height: 1.15; color: #000; }
+            .jpk-doc-subtitle { font-size: 13px; font-weight: 400; margin-top: 2px; color: #000; }
+            .jpk-lbl-col { width: 31.6%; line-height: 1.35; }
+            .jpk-val-col { font-weight: 700; line-height: 1.42; }
+            .jpk-intro-block { margin-top: 18px; font-size: 13px; color: #000; }
+            .jpk-field-line { margin-bottom: 24px; }
+            .jpk-field-block { margin-bottom: 22px; }
+            .jpk-purpose-text { margin-top: 6px; line-height: 1.55; text-align: justify; white-space: pre-line; }
+            .jpk-instr-text { margin-top: 5px; line-height: 1.55; text-align: left; white-space: pre-line; }
+
+            /* Input Jawapan Pelajar Tepat Di Atas Garisan Tempat Kosong */
+            .sas-inline-blank-inp {
+                display: inline-block;
+                vertical-align: baseline;
+                max-width: 100%;
+                box-sizing: border-box;
+                padding: 1px 6px 1px;
+                margin: 0 3px 2px;
+                border: none;
+                border-bottom: 1.6px solid #000000;
+                border-radius: 3px 3px 0 0;
+                background: rgba(239, 246, 255, 0.65);
+                font-family: inherit;
+                font-size: 13.5px;
+                font-weight: 700;
+                color: #1e3a8a;
+                text-align: center;
+                outline: none;
+                transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+            }
+            .sas-inline-blank-inp:focus {
+                border-bottom: 2.2px solid #1d4ed8;
+                background: #dbeafe;
+                box-shadow: 0 2px 0 rgba(29, 78, 216, 0.15);
+            }
+            .sas-inline-blank-inp.blank-missing {
+                border-bottom: 2.2px solid #cf222e !important;
+                background: #ffebe9 !important;
+            }
 
             .ilkbs-pill-blue {
                 display: inline-block;
@@ -302,32 +404,42 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     margin: 0 auto !important;
                     page-break-after: always;
                     min-height: 275mm;
-                    padding: 14mm 16mm 12mm 16mm !important;
+                    padding: 14mm 18mm 14mm 18mm !important;
                 }
                 .ilkbs-a4-sheet:last-child { page-break-after: auto; }
+                .sas-inline-blank-inp {
+                    background: transparent !important;
+                    border-bottom: 1.2px solid #000 !important;
+                }
             }
             @media (max-width: 640px) {
-                .ilkbs-a4-sheet, .ilkbs-a4-sheet:has(.jpk-top-running-hdr) { padding: 18px 14px 20px 14px; min-height: auto; }
+                .ilkbs-a4-sheet,
+                .ilkbs-a4-sheet:has(.jpk-hdr-table),
+                .ilkbs-a4-sheet:has(.jpk-top-running-hdr) { padding: 18px 14px 20px 14px; min-height: auto; }
                 .ilkbs-tbl, .jpk-hdr-table { font-size: 11px; }
                 .ilkbs-tbl td, .jpk-hdr-table td { padding: 5px 6px; }
+                .sas-inline-blank-inp { font-size: 13px; }
             }
         `;
         document.head.appendChild(st);
     }
 
-    function renderJpkTopRunningBar(paperCode, pageNo, totalPages, blankPageOnCover = false) {
+    function renderJpkPageGrid(pageNo, totalPages, capOf = false) {
+        return `
+            <div style="display:grid;grid-template-columns:1fr auto 22px;gap:2px 4px;font-size:11.5px;line-height:1.35;color:#000;">
+                <span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em></span><span>:</span><span style="text-align:right;">${esc(pageNo)}</span>
+                <span><strong>Drpd /</strong> <em class="jpk-en">${capOf ? 'Of' : 'of'}</em></span><span>:</span><span style="text-align:right;">${esc(totalPages)}</span>
+            </div>
+        `;
+    }
+
+    function renderJpkTopRunningBar(paperCode, pageNo, totalPages) {
         return `
             <table class="jpk-top-running-hdr">
                 <tr>
-                    <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-                    <td style="width:42%;text-align:center;font-weight:700;">${esc(paperCode || '-')}</td>
-                    <td style="width:28%;font-size:10.5px;line-height:1.3;">
-                        <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> : ${blankPageOnCover ? '' : esc(pageNo)}</div>
-                        <div style="display:flex;justify-content:space-between;max-width:135px;">
-                            <span><strong>Drpd /</strong> <em class="jpk-en">of</em></span>
-                            <span>: ${esc(totalPages)}</span>
-                        </div>
-                    </td>
+                    <td style="width:28%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+                    <td style="width:44%;text-align:center;font-weight:700;">${esc(paperCode || '-')}</td>
+                    <td style="width:28%;">${renderJpkPageGrid(pageNo, totalPages, false)}</td>
                 </tr>
             </table>
         `;
@@ -335,7 +447,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderRunningHeader(paperCode, pageNo, totalPages, showShieldLogo, exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
-            return `<div style="margin-bottom:16px;">${renderJpkTopRunningBar(paperCode, pageNo, totalPages, false)}</div>`;
+            return renderJpkTopRunningBar(paperCode, pageNo, totalPages);
         }
         return `
             <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
@@ -354,9 +466,33 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
+    // Blok ARAHAN & SOALAN pada bahagian atas Muka Surat 2 (mengikut format standard JPK)
+    function renderJpkPage2IntroHtml(exam = {}) {
+        if (!isJpkCoreAbilities(exam)) return '';
+        const jpkType = getJpkPaperType(exam) || 'TUGASAN';
+        const isKerja = jpkType === 'KERJA';
+        const pm = extractJpkMeta(exam);
+        const instructionTxt = pm.instruction || (isKerja
+            ? 'Pelatih dikehendaki melaksanakan langkah kerja yang ditetapkan dengan mematuhi aspek keselamatan, kualiti kerja, serta etika komunikasi di tempat kerja.'
+            : 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan yang berkaitan.');
+        const qHeading = isKerja
+            ? '<strong>LANGKAH KERJA / SOALAN /</strong> <em class="jpk-en">WORK STEPS / QUESTION</em> <strong>:</strong>'
+            : '<strong>SOALAN /</strong> <em class="jpk-en">QUESTION</em> <strong>:</strong>';
+
+        return `
+            <div class="jpk-page2-intro" style="margin:4px 0 16px;padding:0 10px;font-size:13px;color:#000;line-height:1.5;">
+                <div style="margin-bottom:18px;">
+                    <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
+                    <div class="jpk-instr-text">${esc(instructionTxt)}</div>
+                </div>
+                <div>${qHeading}</div>
+            </div>
+        `;
+    }
+
     function renderFooter(versionText = 'Version 3.1 (2022)', exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
-            return `<div style="margin-top:auto;padding-top:14px;"></div>`;
+            return `<div style="margin-top:auto;padding-top:12px;"></div>`;
         }
         return `
             <div class="ilkbs-sheet-footer">
@@ -372,19 +508,16 @@ window.SAS_PAPER_TEMPLATES = (function () {
         let firstCodeBold = true;
         return lines.map((line, idx) => {
             const isCodeLine = /^\d{2}\.\d{2}\b/.test(line);
-            const isSubParen = line.startsWith('(');
             if (isCodeLine && idx > 0) firstCodeBold = false;
             const weightStyle = firstCodeBold ? 'font-weight:700;' : 'font-weight:400;';
-            if (isSubParen) {
-                return `<div style="padding-left:38px;margin-bottom:4px;${weightStyle}">${esc(line)}</div>`;
-            }
             if (isCodeLine) {
                 const m = line.match(/^(\d{2}\.\d{2})\s+(.*)$/);
                 if (m) {
-                    return `<div style="display:flex;gap:8px;margin-bottom:4px;${weightStyle}"><span style="min-width:32px;">${esc(m[1])}</span><span style="flex:1;">${esc(m[2])}</span></div>`;
+                    return `<div style="display:flex;gap:8px;margin-bottom:4px;${weightStyle}"><span style="min-width:34px;">${esc(m[1])}</span><span style="flex:1;">${esc(m[2])}</span></div>`;
                 }
             }
-            return `<div style="margin-bottom:4px;${weightStyle}">${esc(line)}</div>`;
+            // Baris sambungan atau kurungan (cth: "(INGGERIS / BAHASA KEBANGSAAN dll)" atau "MENGIKUT KESESUAIAN") diinden tepat di bawah teks penyataan
+            return `<div style="padding-left:42px;margin-bottom:4px;${weightStyle}">${esc(line)}</div>`;
         }).join('');
     }
 
@@ -416,29 +549,24 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const rawPurpose = pm.purpose || (isKerja
             ? 'Pelatih yang berjaya menamatkan modul ini boleh melaksanakan komunikasi di tempat kerja dengan menggunakan bahasa dan saluran komunikasi yang bersesuaian mengikut prosedur organisasi.'
             : 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian ditempat kerja.');
-        let purposeHtml = esc(rawPurpose).replace(/^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i, '<strong>$1</strong>');
-
-        const instructionTxt = pm.instruction || (isKerja
-            ? 'Pelatih dikehendaki melaksanakan langkah kerja yang ditetapkan dengan mematuhi aspek keselamatan, kualiti kerja, serta etika komunikasi di tempat kerja.'
-            : 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan yang berkaitan.');
+        const purposeHtml = esc(rawPurpose).replace(/^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i, '<strong>$1</strong>');
 
         const sheetBannerBm = isKerja ? 'KERTAS KERJA' : 'KERTAS TUGASAN';
         const sheetBannerEn = isKerja ? 'WORK SHEET' : 'ASSIGNMENT SHEET';
 
         const hasStudent = Boolean(student.full_name || sub?.student_name);
-        const candidateName = up(student.full_name || sub?.student_name || '[AUTO: NAMA PELATIH LOG MASUK]');
+        const candidateName = up(student.full_name || sub?.student_name || '');
         const candidateIc = (student.ic_number || sub?.student_ic)
             ? formatMyKad(student.ic_number || sub?.student_ic)
-            : '[AUTO: NO. MYKAD PELATIH]';
+            : '-';
         const dateStr = formatDateMY(sub?.submitted_at || opts.assessmentDate || new Date());
 
         const isGraded = Boolean(sub && sub.percentage !== undefined && sub.percentage !== null && opts.showMarks);
         const pct = isGraded ? Number(sub.percentage) : null;
         const passed = isGraded ? Boolean(sub.is_passed) : null;
 
+        // Muka Surat 1 Standard JPK: Tiada running header di atas kotak; hanya Jadual Kepala JPK + TAJUK + TUJUAN
         return `
-            ${renderJpkTopRunningBar(paperCode, 1, totalPages, true)}
-
             <table class="jpk-hdr-table">
                 <tr>
                     <td colspan="3" class="jpk-top-banner">
@@ -478,16 +606,21 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tr>
                 <tr>
                     <td class="jpk-lbl-col"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
-                    <td class="jpk-val-col" style="width:38.4%;">${esc(paperCode)}</td>
-                    <td style="width:30%;font-size:11.5px;line-height:1.38;">
-                        <div style="display:flex;justify-content:space-between;"><span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em>:</span><span>1</span></div>
-                        <div style="display:flex;justify-content:space-between;"><span><strong>Drpd /</strong> <em class="jpk-en">Of</em></span><span>${esc(totalPages)}</span></div>
-                    </td>
+                    <td class="jpk-val-col" style="width:40.4%;">${esc(paperCode)}</td>
+                    <td style="width:28%;">${renderJpkPageGrid(1, totalPages, true)}</td>
                 </tr>
             </table>
 
+            <div class="jpk-intro-block">
+                <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> : <strong>${esc(cleanTitle)}</strong></div>
+                <div class="jpk-field-block">
+                    <div><strong>${purposeLabelBm} /</strong> <em class="jpk-en">${purposeLabelEn}</em> :</div>
+                    <div class="jpk-purpose-text">${purposeHtml}</div>
+                </div>
+            </div>
+
             ${(hasStudent || isGraded) ? `
-            <table class="jpk-hdr-table" style="margin-top:4px;">
+            <table class="jpk-hdr-table" style="margin-top:auto;">
                 <tr>
                     <td class="jpk-lbl-col"><strong>NAMA PELATIH /</strong><br><em class="jpk-en">TRAINEE'S NAME</em></td>
                     <td style="font-weight:800;color:#1e3a8a;">${esc(candidateName)}</td>
@@ -506,21 +639,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     <td style="font-weight:700;color:#1e3a8a;"><span style="font-family:monospace;">${esc(candidateIc)}</span> &nbsp;|&nbsp; ${esc(dateStr)}</td>
                 </tr>
             </table>
-            ` : ''}
-
-            <div class="jpk-intro-block">
-                <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> <strong>: ${esc(cleanTitle)}</strong></div>
-                <div class="jpk-field-block">
-                    <div><strong>${purposeLabelBm} /</strong> <em class="jpk-en">${purposeLabelEn}</em> <strong>:</strong></div>
-                    <div class="jpk-purpose-text">${purposeHtml}</div>
-                </div>
-                <div class="jpk-field-block">
-                    <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
-                    <div class="jpk-instr-text">${esc(instructionTxt)}</div>
-                </div>
-            </div>
-
-            ${renderFooter('', exam)}
+            ` : renderFooter('', exam)}
         `;
     }
 
@@ -689,7 +808,17 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    function renderSectionHeaderHtml(q) {
+    function renderSectionHeaderHtml(q, exam = null) {
+        if (exam && isJpkCoreAbilities(exam)) {
+            if (shouldSkipJpkAutoSection(q, exam)) return '';
+            return `
+                <div style="margin:8px 0 12px;padding:0 10px;font-size:13px;color:#000;line-height:1.45;">
+                    <div style="font-weight:700;white-space:pre-line;">${esc(q.question_text || '')}</div>
+                    ${q.rubric ? `<div style="margin-top:6px;padding:6px 10px;border:1px solid #000;font-weight:700;text-align:center;">${esc(q.rubric)}</div>` : ''}
+                    ${q.image_url ? `<div style="margin-top:8px;text-align:center;"><img src="${esc(q.image_url)}" style="max-height:200px;max-width:100%;border:1px solid #ccc;padding:4px;background:#fff;"></div>` : ''}
+                </div>
+            `;
+        }
         const lines = String(q.question_text || '').trim().split(/\r?\n/);
         const headTitle = lines[0] || '';
         const bodyDesc = lines.slice(1).join('\n');
@@ -714,7 +843,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function renderEndOfPaperMarker() {
-        return `<div style="text-align:center;font-weight:800;font-size:12.5px;letter-spacing:1.2px;margin-top:26px;padding-top:10px;color:#000;">- KERTAS SOALAN TAMAT -</div>`;
+        return `<div style="text-align:center;font-weight:700;font-size:12px;letter-spacing:1px;margin-top:28px;padding-top:10px;color:#000;">- KERTAS SOALAN TAMAT -</div>`;
     }
 
     function renderJpkKerjaBackCoverHtml(opts = {}) {
@@ -903,12 +1032,18 @@ window.SAS_PAPER_TEMPLATES = (function () {
         JPK_LOGO_URL,
         JPK_META_DELIM,
         TEMPLATE_LIST,
+        countInlineBlanks,
+        hasInlineBlanks,
+        parseSavedBlanks,
+        renderInlineBlanksHtml,
         encodeJpkSubModules,
         extractJpkMeta,
         getJpkPaperType,
         isJpkCoreAbilities,
+        shouldSkipJpkAutoSection,
         hasBackCover,
         renderJpkLogoImgHtml,
+        renderJpkPage2IntroHtml,
         injectPaperStyles,
         wrapRedHandOval,
         renderRunningHeader,
