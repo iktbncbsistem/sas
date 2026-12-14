@@ -1,8 +1,10 @@
-// js/paper-templates.js (v16 - Format Rasmi JPK TPL-D-TUGASAN-T1 & Kertas Kerja Sebiji Pustaka Templat)
+// js/paper-templates.js (v17 - Logo Rasmi JPK Khusus Untuk Kertas Tugasan & Kertas Kerja Core Abilities Sahaja)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 16;
+    const VERSION = 17;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
+    const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
+    const JPK_LOGO_DATA_URI = 'data:image/jpeg;base64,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';
     const JPK_META_DELIM = '---JPK_META---';
 
     const TEMPLATE_LIST = [
@@ -45,7 +47,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
     function encodeJpkSubModules(abilityText, metaObj = {}) {
         const cleanAbility = String(abilityText || '').split(JPK_META_DELIM)[0].trim();
         const safeMeta = {
-            jpk_type: metaObj.jpk_type || 'TUGASAN',
+            jpk_type: metaObj.jpk_type || '',
             custom_title: metaObj.custom_title || '',
             program_noss: metaObj.program_noss || '',
             tahap: metaObj.tahap || '',
@@ -76,6 +78,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return merged;
     }
 
+    // PERATURAN KETAT: Hanya Kertas Tugasan & Kertas Kerja dalam Core Abilities sahaja menggunakan Format & Logo JPK.
+    // Penilaian lain (Ujian Teori, Kuiz, Peperiksaan Akhir, OA, atau Tugasan ILKBS biasa) kekal Format ILKBS v3.1 (Logo KBS).
     function getJpkPaperType(exam) {
         if (!exam) return null;
         const meta = extractJpkMeta(exam);
@@ -87,20 +91,31 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const pCode = String(exam.paper_code || '').trim().toUpperCase();
         const sCode = String(exam.subject_code || '').trim().toUpperCase();
 
+        // Tolak serta-merta jika jenis penilaian ialah Ujian Teori, Kuiz, Peperiksaan Akhir atau OA (walaupun subjek NCS)
+        const nonJpkTypes = [
+            'UJIAN TEORI', 'UJIAN TEORI 1', 'UJIAN TEORI 2',
+            'KUIZ', 'KUIZ 1', 'KUIZ 2',
+            'OTHER ASSESSMENT (OA)', 'PEPERIKSAAN AKHIR', 'PEPERIKSAAN AKHIR TEORI'
+        ];
+        if (nonJpkTypes.includes(aType) || nonJpkTypes.includes(titleUp)) {
+            return null;
+        }
+
+        // 1. Kesan Kertas Kerja (Core Abilities)
         if (
             coverTpl === 'JPK_CA_KERJA' ||
             coverTpl.startsWith('TPL-D-KERJA') ||
             meta.jpk_type === 'KERJA' ||
             aType === 'KERTAS KERJA (CORE ABILITIES)' ||
-            aType === 'KERJA' ||
             titleUp === 'KERTAS KERJA (CORE ABILITIES)'
         ) {
             return 'KERJA';
         }
 
+        // 2. Kesan Kertas Tugasan (Core Abilities)
         if (
             coverTpl === 'JPK_CA_TUGASAN' ||
-            coverTpl.startsWith('TPL-D-') ||
+            coverTpl.startsWith('TPL-D-TUGASAN') ||
             meta.jpk_type === 'TUGASAN' ||
             aType === 'KERTAS TUGASAN (CORE ABILITIES)' ||
             titleUp === 'KERTAS TUGASAN (CORE ABILITIES)'
@@ -108,15 +123,15 @@ window.SAS_PAPER_TEMPLATES = (function () {
             return 'TUGASAN';
         }
 
-        if (
-            meta.program_noss ||
-            meta.ca_title ||
-            String(exam.sub_modules || '').includes(JPK_META_DELIM) ||
-            pCode.startsWith('Z-009') ||
-            sCode.startsWith('NCS')
-        ) {
-            if (/\/K\s*\(/i.test(pCode) || aType.includes('KERJA')) return 'KERJA';
-            return 'TUGASAN';
+        // 3. Rekod sedia ada daripada Bank Soalan bagi subjek Core Abilities (NCS / Z-009):
+        const isCoreAbilitiesSubj = sCode.startsWith('NCS') || pCode.startsWith('Z-009') || Boolean(meta.program_noss || meta.ca_title);
+        if (isCoreAbilitiesSubj) {
+            if (aType === 'KERTAS KERJA' || aType === 'KERJA' || /\/K\s*\(/i.test(pCode)) {
+                return 'KERJA';
+            }
+            if (aType === 'TUGASAN' || /\/T\s*\(/i.test(pCode) || Boolean(meta.program_noss || meta.ca_title)) {
+                return 'TUGASAN';
+            }
         }
 
         return null;
@@ -133,15 +148,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return true;
     }
 
-    // Logo Vektor Asli JPK Malaysia (#201b5b - Bulatan + Lambang M + JPK) sebiji TPL-D-TUGASAN-T1
-    function renderJpkLogoImgHtml(heightPx = 112) {
-        return `
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 146" style="height:${heightPx}px;width:auto;display:block;margin:0 auto;" aria-label="Logo JPK">
-                <circle cx="60" cy="22" r="14.5" fill="#201b5b"/>
-                <polygon points="37.5,31 60,71 82.5,31 102.5,81.5 93.8,96.5 82.5,76.5 60,115 37.5,76.5 26.2,96.5 17.5,81.5" fill="#201b5b"/>
-                <text x="60" y="139" text-anchor="middle" font-family="Arial, Tahoma, sans-serif" font-weight="800" font-size="18.5" letter-spacing="0.8" fill="#111111">JPK</text>
-            </svg>
-        `;
+    function renderJpkLogoImgHtml() {
+        return `<img src="${JPK_LOGO_URL}" alt="Logo JPK" class="jpk-logo-img" onerror="this.onerror=null;this.src='${JPK_LOGO_DATA_URI}';">`;
     }
 
     function wrapRedHandOval(innerHtml) {
@@ -157,10 +165,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v16')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v17')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v16';
+        st.id = 'sas-ilkbs-paper-styles-v17';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -177,9 +185,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 display: flex;
                 flex-direction: column;
             }
-            /* Margin simetri standard A4 apabila helaian mengandungi jadual JPK */
-            .ilkbs-a4-sheet:has(.jpk-running-hdr) {
-                padding: 34px 54px 30px 54px;
+            .ilkbs-a4-sheet:has(.jpk-top-running-hdr) {
+                padding: 34px 54px 32px 54px;
             }
             .ilkbs-tbl {
                 width: 100%;
@@ -194,32 +201,47 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 padding: 7px 10px;
                 vertical-align: middle;
             }
-            .jpk-running-hdr {
-                width: 100%;
+            /* Gaya Rasmi JPK (Sebiji Pustaka Templat TPL-D-TUGASAN-T1 & TPL-D-KERJA-T1) */
+            .jpk-en { font-style: italic; font-weight: 400; }
+            .jpk-top-running-hdr {
+                width: calc(100% + 20px);
+                margin: 0 -10px 3px -10px;
                 border-collapse: collapse;
-                border: 1px solid #cbd5e1;
                 font-size: 11px;
-                color: #64748b;
-                margin-bottom: 6px;
+                color: #6b7280;
             }
-            .jpk-running-hdr td {
-                border: 1px solid #cbd5e1;
-                padding: 4px 10px;
+            .jpk-top-running-hdr td {
+                border: 1px solid #9ca3af;
+                padding: 4px 8px;
                 vertical-align: middle;
             }
-            .jpk-tbl {
+            .jpk-hdr-table {
                 width: 100%;
                 border-collapse: collapse;
-                border: 1.2px solid #000;
+                margin-bottom: 12px;
                 font-size: 12px;
-                line-height: 1.42;
                 color: #000;
             }
-            .jpk-tbl td, .jpk-tbl th {
+            .jpk-hdr-table td, .jpk-hdr-table th {
                 border: 1px solid #000;
-                padding: 8px 11px;
+                padding: 7px 10px;
                 vertical-align: middle;
             }
+            .jpk-top-banner { padding: 14px 12px !important; }
+            .jpk-banner-flex { display: flex; align-items: center; }
+            .jpk-logo-col { width: 31.6%; display: flex; justify-content: center; align-items: center; flex-shrink: 0; }
+            .jpk-logo-img { width: 82px; height: auto; object-fit: contain; display: block; }
+            .jpk-agency-text { width: 68.4%; text-align: left; padding-left: 6px; }
+            .jpk-agency-lines { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: #000; }
+            .jpk-doc-title { font-size: 19px; font-weight: 800; margin-top: 12px; letter-spacing: 0.2px; line-height: 1.15; color: #000; }
+            .jpk-doc-subtitle { font-size: 12.5px; font-weight: 400; margin-top: 2px; color: #000; }
+            .jpk-lbl-col { width: 31.6%; line-height: 1.34; }
+            .jpk-val-col { font-weight: 700; line-height: 1.4; }
+            .jpk-intro-block { margin-top: 18px; font-size: 12.5px; color: #000; }
+            .jpk-field-line { margin-bottom: 18px; }
+            .jpk-field-block { margin-bottom: 20px; }
+            .jpk-purpose-text, .jpk-instr-text { margin-top: 5px; line-height: 1.5; text-align: left; white-space: pre-line; }
+
             .ilkbs-pill-blue {
                 display: inline-block;
                 padding: 2px 9px;
@@ -285,9 +307,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 .ilkbs-a4-sheet:last-child { page-break-after: auto; }
             }
             @media (max-width: 640px) {
-                .ilkbs-a4-sheet, .ilkbs-a4-sheet:has(.jpk-running-hdr) { padding: 18px 14px 20px 14px; min-height: auto; }
-                .ilkbs-tbl, .jpk-tbl { font-size: 11px; }
-                .ilkbs-tbl td, .jpk-tbl td { padding: 5px 6px; }
+                .ilkbs-a4-sheet, .ilkbs-a4-sheet:has(.jpk-top-running-hdr) { padding: 18px 14px 20px 14px; min-height: auto; }
+                .ilkbs-tbl, .jpk-hdr-table { font-size: 11px; }
+                .ilkbs-tbl td, .jpk-hdr-table td { padding: 5px 6px; }
             }
         `;
         document.head.appendChild(st);
@@ -295,17 +317,14 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderJpkTopRunningBar(paperCode, pageNo, totalPages, blankPageOnCover = false) {
         return `
-            <table class="jpk-running-hdr">
+            <table class="jpk-top-running-hdr">
                 <tr>
-                    <td style="width:27%;"><strong>NO. KOD /</strong> <em>CODE NO.</em></td>
-                    <td style="width:45%;text-align:center;font-weight:700;">${esc(paperCode || '-')}</td>
-                    <td style="width:28%;line-height:1.35;">
-                        <div style="display:flex;justify-content:space-between;">
-                            <span><strong>Muka Surat /</strong> <em>Page :</em></span>
-                            <span>${blankPageOnCover ? '' : esc(pageNo)}</span>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;">
-                            <span><strong>Drpd /</strong> <em>of</em></span>
+                    <td style="width:30%;"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+                    <td style="width:42%;text-align:center;font-weight:700;">${esc(paperCode || '-')}</td>
+                    <td style="width:28%;font-size:10.5px;line-height:1.3;">
+                        <div><strong>Muka Surat /</strong> <em class="jpk-en">Page</em> : ${blankPageOnCover ? '' : esc(pageNo)}</div>
+                        <div style="display:flex;justify-content:space-between;max-width:135px;">
+                            <span><strong>Drpd /</strong> <em class="jpk-en">of</em></span>
                             <span>: ${esc(totalPages)}</span>
                         </div>
                     </td>
@@ -316,7 +335,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderRunningHeader(paperCode, pageNo, totalPages, showShieldLogo, exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
-            return `<div style="margin-bottom:14px;">${renderJpkTopRunningBar(paperCode, pageNo, totalPages, false)}</div>`;
+            return `<div style="margin-bottom:16px;">${renderJpkTopRunningBar(paperCode, pageNo, totalPages, false)}</div>`;
         }
         return `
             <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;">
@@ -337,7 +356,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderFooter(versionText = 'Version 3.1 (2022)', exam = null) {
         if (exam && isJpkCoreAbilities(exam)) {
-            return `<div style="margin-top:auto;padding-top:16px;"></div>`;
+            return `<div style="margin-top:auto;padding-top:14px;"></div>`;
         }
         return `
             <div class="ilkbs-sheet-footer">
@@ -347,29 +366,25 @@ window.SAS_PAPER_TEMPLATES = (function () {
         `;
     }
 
-    function formatJpkAbilityLines(rawText) {
+    function formatCaStatementsHtml(rawText) {
         const lines = String(rawText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         if (!lines.length) return '-';
-        const items = [];
-        lines.forEach((line) => {
-            const m = line.match(/^(\d{2}\.\d{2})\s+(.*)$/);
-            if (m) {
-                items.push({ code: m[1], text: m[2] });
-            } else if (items.length) {
-                items[items.length - 1].text += '\n' + line;
-            } else {
-                items.push({ code: '', text: line });
+        let firstCodeBold = true;
+        return lines.map((line, idx) => {
+            const isCodeLine = /^\d{2}\.\d{2}\b/.test(line);
+            const isSubParen = line.startsWith('(');
+            if (isCodeLine && idx > 0) firstCodeBold = false;
+            const weightStyle = firstCodeBold ? 'font-weight:700;' : 'font-weight:400;';
+            if (isSubParen) {
+                return `<div style="padding-left:38px;margin-bottom:4px;${weightStyle}">${esc(line)}</div>`;
             }
-        });
-        return items.map((it, idx) => {
-            const weight = idx === 0 ? 'font-weight:800;' : 'font-weight:400;';
-            if (!it.code) return `<div style="${weight}margin-bottom:5px;white-space:pre-line;">${esc(it.text)}</div>`;
-            return `
-                <div style="display:flex;gap:10px;${weight}margin-bottom:${idx < items.length - 1 ? '6px' : '0'};line-height:1.42;">
-                    <span style="flex-shrink:0;">${esc(it.code)}</span>
-                    <span style="white-space:pre-line;">${esc(it.text)}</span>
-                </div>
-            `;
+            if (isCodeLine) {
+                const m = line.match(/^(\d{2}\.\d{2})\s+(.*)$/);
+                if (m) {
+                    return `<div style="display:flex;gap:8px;margin-bottom:4px;${weightStyle}"><span style="min-width:32px;">${esc(m[1])}</span><span style="flex:1;">${esc(m[2])}</span></div>`;
+                }
+            }
+            return `<div style="margin-bottom:4px;${weightStyle}">${esc(line)}</div>`;
         }).join('');
     }
 
@@ -387,27 +402,30 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const paperCode = up(exam.paper_code || defaultCode);
 
         const rawTitle = up(pm.custom_title || exam.title || '');
-        const cleanTitle = (rawTitle && !['KERTAS TUGASAN (CORE ABILITIES)', 'KERTAS KERJA (CORE ABILITIES)', 'TUGASAN'].includes(rawTitle))
+        const cleanTitle = (rawTitle && !['KERTAS TUGASAN (CORE ABILITIES)', 'KERTAS KERJA (CORE ABILITIES)', 'TUGASAN', 'KERTAS KERJA'].includes(rawTitle))
             ? rawTitle
             : 'BAHASA DI TEMPAT KERJA';
 
         const progNoss = up(pm.program_noss || 'Z-009-1: 2015 KEBOLEHAN TERAS');
         const tahapVal = up(pm.tahap || (exam.level === '2' ? 'DUA (2)' : (exam.level === '3' ? 'TIGA (3)' : (exam.level === '4' ? 'EMPAT (4)' : 'SATU (1)'))));
         const caTitle = up(pm.ca_title || exam.module_title || 'CA01 ASAS KOMUNIKASI PEKERJAAN');
-        const abilityHtml = formatJpkAbilityLines(pm.ability_statement || '');
+        const abilityHtml = formatCaStatementsHtml(pm.ability_statement || '');
 
         const purposeLabelBm = isKerja ? 'OBJEKTIF PRESTASI AKHIRAN (TPO)' : 'TUJUAN';
         const purposeLabelEn = isKerja ? 'TERMINAL PERFORMANCE OBJECTIVE' : 'PURPOSE';
-        const purposeTxt = pm.purpose || (isKerja
+        const rawPurpose = pm.purpose || (isKerja
             ? 'Pelatih yang berjaya menamatkan modul ini boleh melaksanakan komunikasi di tempat kerja dengan menggunakan bahasa dan saluran komunikasi yang bersesuaian mengikut prosedur organisasi.'
             : 'Kertas Tugasan ini bertujuan untuk memantapkan pengetahuan dan pemahaman pelatih mengenai penggunaan bahasa yang bersesuaian ditempat kerja.');
+        let purposeHtml = esc(rawPurpose).replace(/^(Kertas Tugasan ini bertujuan[^.]*?pelatih mengenai)/i, '<strong>$1</strong>');
+
         const instructionTxt = pm.instruction || (isKerja
             ? 'Pelatih dikehendaki melaksanakan langkah kerja yang ditetapkan dengan mematuhi aspek keselamatan, kualiti kerja, serta etika komunikasi di tempat kerja.'
             : 'Pelatih hendaklah menjawab semua soalan dan dibenarkan merujuk Kertas Penerangan yang berkaitan.');
 
         const sheetBannerBm = isKerja ? 'KERTAS KERJA' : 'KERTAS TUGASAN';
-        const sheetBannerEn = isKerja ? '(WORK SHEET)' : '(ASSIGNMENT SHEET)';
+        const sheetBannerEn = isKerja ? 'WORK SHEET' : 'ASSIGNMENT SHEET';
 
+        const hasStudent = Boolean(student.full_name || sub?.student_name);
         const candidateName = up(student.full_name || sub?.student_name || '[AUTO: NAMA PELATIH LOG MASUK]');
         const candidateIc = (student.ic_number || sub?.student_ic)
             ? formatMyKad(student.ic_number || sub?.student_ic)
@@ -421,81 +439,61 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return `
             ${renderJpkTopRunningBar(paperCode, 1, totalPages, true)}
 
-            <table class="jpk-tbl" style="margin-bottom:16px;">
+            <table class="jpk-hdr-table">
                 <tr>
-                    <td colspan="3" style="padding:16px 18px 14px;background:#fff;">
-                        <div style="display:flex;align-items:flex-start;">
-                            <div style="width:31.5%;display:flex;justify-content:center;align-items:center;padding-top:2px;flex-shrink:0;">
-                                ${renderJpkLogoImgHtml(112)}
+                    <td colspan="3" class="jpk-top-banner">
+                        <div class="jpk-banner-flex">
+                            <div class="jpk-logo-col">
+                                ${renderJpkLogoImgHtml()}
                             </div>
-                            <div style="flex:1;padding-left:6px;text-align:left;color:#000;">
-                                <div style="font-size:11.8px;font-weight:800;line-height:1.38;letter-spacing:0.1px;">
+                            <div class="jpk-agency-text">
+                                <div class="jpk-agency-lines">
                                     JABATAN PEMBANGUNAN KEMAHIRAN<br>
                                     KEMENTERIAN SUMBER MANUSIA<br>
                                     ARAS 7 &amp; 8 BLOK D4, KOMPLEK D<br>
                                     PUSAT PENTADBIRAN KERAJAAN PERSEKUTUAN<br>
                                     62530 PUTRAJAYA
                                 </div>
-                                <div style="margin-top:14px;">
-                                    <div style="font-size:19px;font-weight:900;letter-spacing:0.3px;line-height:1.18;color:#000;">${sheetBannerBm}</div>
-                                    <div style="font-size:13px;font-style:italic;font-weight:400;margin-top:2px;color:#000;">${sheetBannerEn}</div>
-                                </div>
+                                <div class="jpk-doc-title">${sheetBannerBm}</div>
+                                <div class="jpk-doc-subtitle">(<em class="jpk-en">${sheetBannerEn}</em>)</div>
                             </div>
                         </div>
                     </td>
                 </tr>
                 <tr>
-                    <td style="width:31.5%;">
-                        <strong>KOD DAN NAMA<br>PROGRAM /</strong><br>
-                        <em style="font-size:11.5px;">PROGRAM'S CODE AND<br>NAME</em>
-                    </td>
-                    <td colspan="2" style="font-weight:800;">${esc(progNoss)}</td>
+                    <td class="jpk-lbl-col"><strong>KOD DAN NAMA<br>PROGRAM /</strong><br><em class="jpk-en">PROGRAM’S CODE AND<br>NAME</em></td>
+                    <td colspan="2" class="jpk-val-col">${esc(progNoss)}</td>
                 </tr>
                 <tr>
-                    <td>
-                        <strong>TAHAP /</strong> <em>LEVEL</em>
-                    </td>
-                    <td colspan="2" style="font-weight:800;">${esc(tahapVal)}</td>
+                    <td class="jpk-lbl-col"><strong>TAHAP /</strong> <em class="jpk-en">LEVEL</em></td>
+                    <td colspan="2" class="jpk-val-col">${esc(tahapVal)}</td>
                 </tr>
                 <tr>
-                    <td>
-                        <strong>NO. DAN TAJUK<br>KEBOLEHAN TERAS /</strong><br>
-                        <em style="font-size:11.5px;">CORE ABILITY NO. AND<br>TITLE</em>
-                    </td>
-                    <td colspan="2" style="font-weight:800;">${esc(caTitle)}</td>
+                    <td class="jpk-lbl-col"><strong>NO. DAN TAJUK<br>KEBOLEHAN TERAS /</strong><br><em class="jpk-en">CORE ABILITY NO. AND<br>TITLE</em></td>
+                    <td colspan="2" class="jpk-val-col">${esc(caTitle)}</td>
                 </tr>
                 <tr>
-                    <td>
-                        <strong>NO. DAN PENYATAAN<br>KEBOLEHAN /</strong><br>
-                        <em style="font-size:11.5px;">ABILITY NO. AND<br>STATEMENT</em>
-                    </td>
-                    <td colspan="2" style="padding:10px 11px;">${abilityHtml}</td>
+                    <td class="jpk-lbl-col"><strong>NO. DAN PENYATAAN<br>KEBOLEHAN /</strong><br><em class="jpk-en">ABILITY NO. AND<br>STATEMENT</em></td>
+                    <td colspan="2" class="jpk-val-col" style="font-weight:400;">${abilityHtml}</td>
                 </tr>
                 <tr>
-                    <td>
-                        <strong>NO. KOD /</strong> <em>CODE NO.</em>
-                    </td>
-                    <td style="width:38.5%;font-weight:800;">${esc(paperCode)}</td>
-                    <td style="width:30%;line-height:1.45;">
-                        <div style="display:flex;justify-content:space-between;">
-                            <span><strong>Muka Surat /</strong> <em>Page:</em></span>
-                            <strong>1</strong>
-                        </div>
-                        <div style="display:flex;justify-content:space-between;">
-                            <span><strong>Drpd /</strong> <em>Of</em></span>
-                            <strong>${esc(totalPages)}</strong>
-                        </div>
+                    <td class="jpk-lbl-col"><strong>NO. KOD /</strong> <em class="jpk-en">CODE NO.</em></td>
+                    <td class="jpk-val-col" style="width:38.4%;">${esc(paperCode)}</td>
+                    <td style="width:30%;font-size:11.5px;line-height:1.38;">
+                        <div style="display:flex;justify-content:space-between;"><span><strong>Muka Surat /</strong> <em class="jpk-en">Page</em>:</span><span>1</span></div>
+                        <div style="display:flex;justify-content:space-between;"><span><strong>Drpd /</strong> <em class="jpk-en">Of</em></span><span>${esc(totalPages)}</span></div>
                     </td>
                 </tr>
             </table>
 
-            <table class="jpk-tbl" style="margin-bottom:18px;">
+            ${(hasStudent || isGraded) ? `
+            <table class="jpk-hdr-table" style="margin-top:4px;">
                 <tr>
-                    <td style="width:31.5%;"><strong>NAMA PELATIH /</strong><br><em style="font-size:11px;">TRAINEE'S NAME</em></td>
+                    <td class="jpk-lbl-col"><strong>NAMA PELATIH /</strong><br><em class="jpk-en">TRAINEE'S NAME</em></td>
                     <td style="font-weight:800;color:#1e3a8a;">${esc(candidateName)}</td>
                     <td style="width:24%;text-align:center;" rowspan="2">
-                        <div style="font-weight:800;font-size:11px;">${isKerja ? 'KEPUTUSAN' : 'MARKAH'}</div>
-                        <div style="margin-top:8px;font-weight:800;">
+                        <div style="font-weight:700;font-size:11px;">${isKerja ? 'KEPUTUSAN' : 'MARKAH'}</div>
+                        <div style="margin-top:6px;font-weight:800;">
                             ${isGraded
                                 ? `<div style="color:#dc2626;font-size:16px;">${pct} %</div><div style="margin-top:2px;">${wrapRedHandOval(passed ? 'TERAMPIL' : 'BELUM TERAMPIL')}</div>`
                                 : (isKerja ? '[ &nbsp; ] TERAMPIL<br>[ &nbsp; ] BELUM' : `_______ / ${esc(exam.total_marks || 20)}`)
@@ -504,22 +502,21 @@ window.SAS_PAPER_TEMPLATES = (function () {
                     </td>
                 </tr>
                 <tr>
-                    <td><strong>NO. KP &amp; TARIKH /</strong><br><em style="font-size:11px;">NRIC &amp; DATE</em></td>
+                    <td class="jpk-lbl-col"><strong>NO. KP &amp; TARIKH /</strong><br><em class="jpk-en">NRIC &amp; DATE</em></td>
                     <td style="font-weight:700;color:#1e3a8a;"><span style="font-family:monospace;">${esc(candidateIc)}</span> &nbsp;|&nbsp; ${esc(dateStr)}</td>
                 </tr>
             </table>
+            ` : ''}
 
-            <div style="font-size:12.5px;line-height:1.55;color:#000;padding:0 2px;">
-                <div style="margin-bottom:12px;">
-                    <strong>TAJUK /</strong> <em>TITLE</em> : &nbsp;<strong style="font-size:13px;">${esc(cleanTitle)}</strong>
+            <div class="jpk-intro-block">
+                <div class="jpk-field-line"><strong>TAJUK /</strong> <em class="jpk-en">TITLE</em> <strong>: ${esc(cleanTitle)}</strong></div>
+                <div class="jpk-field-block">
+                    <div><strong>${purposeLabelBm} /</strong> <em class="jpk-en">${purposeLabelEn}</em> <strong>:</strong></div>
+                    <div class="jpk-purpose-text">${purposeHtml}</div>
                 </div>
-                <div style="margin-bottom:12px;">
-                    <div><strong>${purposeLabelBm} /</strong> <em>${purposeLabelEn}</em> :</div>
-                    <div style="margin-top:4px;white-space:pre-line;text-align:justify;">${esc(purposeTxt)}</div>
-                </div>
-                <div>
-                    <div><strong>ARAHAN /</strong> <em>INSTRUCTION</em> :</div>
-                    <div style="margin-top:4px;white-space:pre-line;text-align:justify;">${esc(instructionTxt)}</div>
+                <div class="jpk-field-block">
+                    <div><strong>ARAHAN /</strong> <em class="jpk-en">INSTRUCTION</em> <strong>:</strong></div>
+                    <div class="jpk-instr-text">${esc(instructionTxt)}</div>
                 </div>
             </div>
 
@@ -732,16 +729,16 @@ window.SAS_PAPER_TEMPLATES = (function () {
         return `
             ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, false, exam)}
 
-            <div style="font-weight:900;font-size:13.5px;margin-bottom:8px;text-transform:uppercase;">
-                SENARAI SEMAK KERJA / <span style="font-style:italic;font-weight:700;">WORK CHECKLIST</span>
+            <div style="font-weight:800;font-size:13.5px;margin-bottom:8px;text-transform:uppercase;">
+                SENARAI SEMAK KERJA / <em class="jpk-en">WORK CHECKLIST</em>
             </div>
-            <div style="font-size:11.5px;margin-bottom:10px;">
+            <div style="font-size:12px;margin-bottom:10px;">
                 Tandakan (✓) pada ruang <strong>Terima</strong> atau <strong>Tidak Terima</strong> bagi setiap kriteria penilaian di bawah:
             </div>
 
-            <table class="jpk-tbl" style="margin-bottom:16px;">
+            <table class="jpk-hdr-table" style="margin-bottom:16px;">
                 <thead>
-                    <tr style="background:#f3f4f6;text-align:center;font-weight:800;">
+                    <tr style="background:#f3f4f6;text-align:center;font-weight:700;">
                         <th style="width:7%;">BIL.</th>
                         <th style="width:51%;">TAHAP PENCAPAIAN / KRITERIA SEMAKAN</th>
                         <th style="width:12%;">TERIMA</th>
@@ -774,13 +771,13 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tbody>
             </table>
 
-            <table class="jpk-tbl" style="margin-bottom:16px;">
+            <table class="jpk-hdr-table" style="margin-bottom:16px;">
                 <tr>
-                    <td style="width:34%;font-weight:800;">KEPUTUSAN PENILAIAN / <span style="font-weight:400;font-style:italic;">RESULT</span></td>
-                    <td style="width:33%;text-align:center;font-weight:800;">
+                    <td style="width:34%;font-weight:700;">KEPUTUSAN PENILAIAN / <em class="jpk-en">RESULT</em></td>
+                    <td style="width:33%;text-align:center;font-weight:700;">
                         ${isGraded && passed ? wrapRedHandOval('TERAMPIL') : '[ &nbsp; ] TERAMPIL'}
                     </td>
-                    <td style="width:33%;text-align:center;font-weight:800;">
+                    <td style="width:33%;text-align:center;font-weight:700;">
                         ${isGraded && !passed ? wrapRedHandOval('BELUM TERAMPIL') : '[ &nbsp; ] BELUM TERAMPIL'}
                     </td>
                 </tr>
@@ -790,8 +787,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 </tr>
             </table>
 
-            <table class="jpk-tbl">
-                <tr style="background:#f3f4f6;font-weight:800;text-align:center;">
+            <table class="jpk-hdr-table">
+                <tr style="background:#f3f4f6;font-weight:700;text-align:center;">
                     <td style="width:50%;">TANDATANGAN PELATIH</td>
                     <td style="width:50%;">TANDATANGAN PENGAJAR / PEGAWAI PENILAI</td>
                 </tr>
@@ -903,6 +900,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     return {
         VERSION,
+        JPK_LOGO_URL,
         JPK_META_DELIM,
         TEMPLATE_LIST,
         encodeJpkSubModules,
