@@ -106,7 +106,7 @@
 
         /* STEPPER 5-FASA TEMA GITHUB */
         .gh-stepper {
-            display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px;
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
             background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
             border-radius: 6px; padding: 10px 12px; margin-bottom: 18px;
         }
@@ -532,11 +532,12 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.3</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.4</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
                 <div class="gh-user-bar">
+                    <a href="lecturer.html?open_profile=1&amp;from_qb=1" target="_blank" rel="noopener" class="btn btn-sm btn-outline" title="Urus Profil, Tandatangan &amp; Subjek Diajar di Dashboard Utama">👤 Profil &amp; Subjek Diajar ↗</a>
                     <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
                     <button id="btn-logout" class="btn btn-sm btn-danger-outline" type="button">Log Keluar</button>
                 </div>
@@ -550,26 +551,22 @@
             <main class="gh-main">
                 
 
-                <!-- STEPPER ALIRAN KERJA 1 - 5 -->
+                <!-- STEPPER ALIRAN KERJA AKADEMIK 1 - 4 (PROFIL DIPUSATKAN DI DASHBOARD UTAMA) -->
                 <div class="gh-stepper">
                     <div class="step-item active" data-step-view="view-catalog">
                         <span class="step-num">1</span>
-                        <div class="step-txt">Katalog Subjek <span id="nav-count-catalog" class="count-counter">0</span><span class="step-sub">Import &amp; Daftar</span></div>
-                    </div>
-                    <div class="step-item" id="step-2-profile" data-step-view="view-profile">
-                        <span class="step-num">2</span>
-                        <div class="step-txt">Profil Pengajar<span class="step-sub">Subjek &amp; Tandatangan</span></div>
+                        <div class="step-txt">Katalog Subjek <span id="nav-count-catalog" class="count-counter">0</span><span class="step-sub">Import &amp; Kurikulum</span></div>
                     </div>
                     <div class="step-item" data-step-view="view-qbank">
-                        <span class="step-num">3</span>
-                        <div class="step-txt">Bank Soalan <span id="nav-count-qbank" class="count-counter">0</span><span class="step-sub">Ikut Tajuk &amp; CoCU</span></div>
+                        <span class="step-num">2</span>
+                        <div class="step-txt">Bank Soalan <span id="nav-count-qbank" class="count-counter">0</span><span class="step-sub">Tapisan &amp; Identiti JSU</span></div>
                     </div>
                     <div class="step-item" data-step-view="view-builder">
-                        <span class="step-num">4</span>
+                        <span class="step-num">3</span>
                         <div class="step-txt">Pembentukan Set <span id="nav-count-set" class="count-counter">0</span><span class="step-sub">Manual &amp; Ejen AI</span></div>
                     </div>
-                    <div class="step-item" id="step-5-studio">
-                        <span class="step-num">5</span>
+                    <div class="step-item" id="step-4-studio">
+                        <span class="step-num">4</span>
                         <div class="step-txt">Studio &amp; PIN<span class="step-sub">Kertas Digital ILKBS</span></div>
                     </div>
                 </div>
@@ -631,7 +628,7 @@
                                 <h2>👤 Subjek Pengajar &amp; Akses Katalog</h2>
                                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                                     <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat (<span class="tpl-count-lbl">0</span>)</button>
-                                    <button type="button" class="btn btn-sm btn-outline" data-view="view-profile">Urus Profil &amp; Subjek →</button>
+                                    <a href="lecturer.html?open_profile=1&amp;from_qb=1" target="_blank" rel="noopener" class="btn btn-sm btn-outline">👤 Urus Subjek di Dashboard →</a>
                                 </div>
                             </div>
                             <div class="panel-body">
@@ -745,83 +742,7 @@
                 </section>
 
 
-                <!-- =========================================================
-                     FASA 2: PEMETAAN PROFIL PENGAJAR & SUBJEK DIAJAR
-                     ========================================================= -->
-                <section id="view-profile" class="hidden">
-                    <div class="split-2">
-                        <!-- PANEL KIRI: MAKLUMAT PENGAJAR & SENARAI SUBJEK BERDAFTAR -->
-                        <div class="panel">
-                            <div class="panel-header">
-                                <h2>👤 Fasa 2: Profil Pengajar &amp; Subjek Diajar</h2>
-                                <span id="prof-save-badge" class="status-pill status-active">✓ Disegerakkan</span>
-                            </div>
-                            <form id="form-inpage-profile" class="panel-body">
-                                <div class="form-group">
-                                    <label>Nama Penuh Pegawai / Pengajar (Untuk Cetakan Kertas Rasmi)</label>
-                                    <input type="text" id="prof-full-name" placeholder="cth: AHMAD BIN ABU" style="text-transform: uppercase;">
-                                </div>
-                                <div class="form-group">
-                                    <label>E-mel Akaun</label>
-                                    <input type="text" id="prof-email-readonly" disabled style="background: var(--gh-bg-subtle); color: var(--gh-muted);">
-                                </div>
 
-                                <div class="form-group" style="margin-top: 14px;">
-                                    <label>Subjek Yang Anda Ajar (<span id="prof-assigned-count">0</span> Subjek Dipilih)</label>
-                                    <div id="prof-assigned-tags" style="display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; min-height: 54px; background: var(--gh-bg-subtle); border: 1px solid var(--gh-border); border-radius: 6px;">
-                                        <span style="color: var(--gh-muted); font-size: 12px;">Belum ada subjek dipilih. Klik "+ Pilih" pada senarai katalog di sebelah kanan.</span>
-                                    </div>
-                                </div>
-
-                                <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px;">
-                                    <button type="submit" id="btn-save-inpage-profile" class="btn btn-primary">💾 Simpan Profil &amp; Subjek</button>
-                                    <button type="button" class="btn btn-outline" data-view="view-qbank">Teruskan ke Fasa 3: Bank Soalan →</button>
-                                </div>
-                            </form>
-                        </div>
-
-                        <!-- PANEL KANAN: PILIH SUBJEK TERUS DARIPADA KATALOG -->
-                        <div class="panel">
-                            <div class="panel-header">
-                                <h2>📖 Pilih Subjek Daripada Katalog Kurikulum</h2>
-                                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-                                    <select id="prof-flt-prog" style="width: 125px; padding: 3px 7px; font-size: 12px;">
-                                        <option value="">Semua Program</option>
-                                    </select>
-                                    <select id="prof-flt-sem" style="width: 115px; padding: 3px 7px; font-size: 12px;">
-                                        <option value="">Semua Sem</option>
-                                        <option value="Sem 1">Sem 1</option>
-                                        <option value="Sem 2">Sem 2</option>
-                                        <option value="Sem 3">Sem 3</option>
-                                        <option value="Sem 4">Sem 4</option>
-                                        <option value="Sem 5">Sem 5</option>
-                                        <option value="Sem 6">Sem 6</option>
-                                    </select>
-                                    <input type="text" id="prof-flt-search" placeholder="Cari subjek..." style="width: 145px; padding: 3px 8px; font-size: 12px;">
-                                </div>
-                            </div>
-                            <div class="panel-body">
-                                <div class="table-wrap" style="max-height: 360px; overflow-y: auto;">
-                                    <table style="font-size: 12.5px;">
-                                        <thead>
-                                            <tr>
-                                                <th style="width: 95px;">Kod</th>
-                                                <th>Nama Subjek</th>
-                                                <th style="width: 90px; text-align: right;">Tindakan</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="prof-catalog-picker-tbody">
-                                            <tr><td colspan="3" style="text-align: center; padding: 20px; color: var(--gh-muted);">Memuatkan senarai subjek...</td></tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div style="font-size: 11.5px; color: var(--gh-muted); margin-top: 8px;">
-                                    ℹ️ Tandatangan digital rasmi untuk pengesahan kertas boleh dikemas kini di butang <strong>Dashboard Utama</strong>.
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </section>
 
                 <!-- =========================================================
                      FASA 3: PENGUMPULAN BANK SOALAN
@@ -829,7 +750,7 @@
                 <section id="view-qbank" class="hidden">
                     <div class="panel">
                         <div class="panel-header">
-                            <h2>🗄️ Fasa 3: Pilih Subjek &amp; Muat Naik Bank Soalan</h2>
+                            <h2>🗄️ Fasa 2: Pilih Subjek &amp; Pengumpulan Bank Soalan</h2>
                             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
                                 <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-purple" disabled>📄 Upload Soalan (AI)</button>
                                 <button type="button" id="btn-open-scheme-ai" class="btn btn-sm btn-accent" disabled>🔑 Padan Skema Jawapan (AI)</button>
@@ -838,8 +759,8 @@
                         </div>
                         <div class="panel-body">
                             <div id="qb-lock-notice" class="gh-alert hidden" style="background:#fff8c5;color:#9a6700;border:1px solid rgba(154,103,0,0.3);margin-bottom:12px;">
-                                <span>🔒 Paparan Bank Soalan dikunci mengikut subjek dalam <strong>Fasa 2: Profil Pengajar</strong>. Anda belum memilih sebarang subjek lagi.</span>
-                                <button type="button" class="btn btn-sm btn-outline" data-view="view-profile">Pilih Subjek di Fasa 2 →</button>
+                                <span>🔒 Paparan Bank Soalan dikunci mengikut subjek dalam <strong>Profil Pengajar (Dashboard Utama)</strong>. Anda belum memilih sebarang subjek lagi.</span>
+                                <a href="lecturer.html?open_profile=1&amp;from_qb=1" target="_blank" rel="noopener" class="btn btn-sm btn-outline">👤 Pilih Subjek di Dashboard Utama ↗</a>
                             </div>
                             <div style="display: grid; grid-template-columns: 180px 150px 1fr; gap: 12px; align-items: end;">
                                 <div>
@@ -972,7 +893,7 @@
                             <div style="font-size: 13.5px; font-weight: 700; color: #ffd33d;">
                                 📋 <span id="cart-count-lbl">0</span> Soalan Dipilih ke Dalam Set (<span id="cart-marks-lbl">0</span> Markah)
                             </div>
-                            <div style="font-size: 11.5px; color: #9ca3af;">Teruskan ke Fasa 4 untuk melengkapkan set atau menjana PIN sesi kertas.</div>
+                            <div style="font-size: 11.5px; color: #9ca3af;">Teruskan ke Fasa 3 untuk melengkapkan set atau menjana PIN sesi kertas.</div>
                         </div>
                         <button type="button" id="btn-goto-builder" class="btn btn-primary">Teruskan ke Pembentukan Set →</button>
                     </div>
@@ -986,7 +907,7 @@
                         <!-- EJEN AI -->
                         <div class="panel">
                             <div class="panel-header">
-                                <h2>🤖 Fasa 4: Ejen AI Pembina Set Soalan Lengkap</h2>
+                                <h2>🤖 Fasa 3: Ejen AI Pembina Set Soalan Lengkap</h2>
                                 <span class="status-pill comp-e">Taksonomi Tangga ILKBS</span>
                             </div>
                             <div class="panel-body">
@@ -1011,7 +932,7 @@
                         <!-- JANA KERTAS RASMI -->
                         <div class="panel">
                             <div class="panel-header">
-                                <h2>🚀 Fasa 5: Jana Kertas Digital &amp; Templat Rasmi</h2>
+                                <h2>🚀 Fasa 4: Jana Kertas Digital &amp; Templat Rasmi</h2>
                                 <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat</button>
                             </div>
                             <form id="form-export-paper" class="panel-body">
@@ -1905,10 +1826,10 @@
             throw new Error(lastErr);
         }
 
-        // Navigasi Tab, Sidebar & Stepper
+        // Navigasi Tab, Sidebar & Stepper (4 Fasa Akademik)
         function switchView(viewId) {
-            ['view-catalog', 'view-profile', 'view-qbank', 'view-builder', 'view-analytics'].forEach((id) => {
-                document.getElementById(id).classList.toggle('hidden', id !== viewId);
+            ['view-catalog', 'view-qbank', 'view-builder', 'view-analytics'].forEach((id) => {
+                document.getElementById(id)?.classList.toggle('hidden', id !== viewId);
             });
             document.querySelectorAll('.side-link[data-view]').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.view === viewId);
@@ -1920,7 +1841,6 @@
                 node.classList.toggle('active', node.dataset.stepView === viewId);
             });
 
-            if (viewId === 'view-profile') renderInPageProfile();
             if (viewId === 'view-builder') renderSetPreview();
             if (viewId === 'view-analytics') loadAnalyticsTable();
         }
@@ -1932,7 +1852,7 @@
             node.addEventListener('click', () => switchView(node.dataset.stepView));
         });
 
-        document.getElementById('step-5-studio').addEventListener('click', () => {
+        document.getElementById('step-4-studio')?.addEventListener('click', () => {
             switchView('view-builder');
         });
         document.getElementById('btn-logout').addEventListener('click', async () => {
@@ -2142,10 +2062,43 @@
 
         let isStandaloneEditorTab = false;
         let lastSeenQbankUpdateTs = 0;
+        let lastSeenProfileUpdateTs = 0;
 
-        // Auto-segar senarai templat atau senarai Bank Soalan apabila disimpan dari tab baharu
+        async function refreshAssignedSubjectsFromDashboard(showMsg = false) {
+            if (isStandaloneEditorTab || !currentUserId) return;
+            let subs = null;
+            const { data } = await supabaseClient.from('profiles').select('full_name, assigned_subjects').eq('id', currentUserId).maybeSingle();
+            if (data && Array.isArray(data.assigned_subjects)) {
+                subs = data.assigned_subjects;
+                if (staffProfile) staffProfile.full_name = data.full_name || staffProfile.full_name;
+            } else {
+                try { subs = JSON.parse(localStorage.getItem('sas_assigned_subjects_' + currentUserId) || '[]'); } catch (_) {}
+            }
+            if (!Array.isArray(subs)) return;
+            draftAssignedSubjects = subs.map(normalizeSubjectEntry).filter(Boolean);
+            if (staffProfile) staffProfile.assigned_subjects = [...draftAssignedSubjects];
+
+            const pillBox = document.getElementById('lecturer-assigned-pills');
+            if (pillBox) {
+                pillBox.innerHTML = draftAssignedSubjects.length
+                    ? draftAssignedSubjects.map((s) => `<span class="status-pill comp-a">${escapeHtml(s)}</span>`).join('')
+                    : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan. Klik butang "👤 Profil & Subjek Diajar ↗" di atas untuk memilih subjek anda.</span>';
+            }
+            renderCatalogTable();
+            populateQBankSubjectDropdown();
+            if (showMsg) showToast('✓ Subjek pengajar telah disegerakkan secara automatik daripada Dashboard Utama!');
+        }
+
+        // Auto-segar senarai templat, profil subjek, atau senarai Bank Soalan apabila disimpan dari tab lain
         window.addEventListener('storage', async (e) => {
             if (e.key === 'sas_templates_updated_ts') loadPaperTemplates();
+            if (e.key === 'sas_profile_updated_ts' && !isStandaloneEditorTab) {
+                try {
+                    const pInfo = JSON.parse(e.newValue || '{}');
+                    lastSeenProfileUpdateTs = pInfo.ts || Date.now();
+                } catch (_) {}
+                await refreshAssignedSubjectsFromDashboard(true);
+            }
             if (e.key === 'sas_qbank_updated_ts' && !isStandaloneEditorTab && activeSubject) {
                 try {
                     const info = JSON.parse(e.newValue || '{}');
@@ -2157,7 +2110,15 @@
         });
 
         window.addEventListener('focus', async () => {
-            if (isStandaloneEditorTab || !activeSubject) return;
+            if (isStandaloneEditorTab) return;
+            try {
+                const pInfo = JSON.parse(localStorage.getItem('sas_profile_updated_ts') || '{}');
+                if (pInfo.ts && pInfo.ts > lastSeenProfileUpdateTs) {
+                    lastSeenProfileUpdateTs = pInfo.ts;
+                    await refreshAssignedSubjectsFromDashboard(true);
+                }
+            } catch (_) {}
+            if (!activeSubject) return;
             try {
                 const info = JSON.parse(localStorage.getItem('sas_qbank_updated_ts') || '{}');
                 if (info.ts && info.ts > lastSeenQbankUpdateTs) {
@@ -2424,7 +2385,7 @@
                         <div style="display: flex; gap: 5px; flex-wrap: wrap; align-items: center;">
                             ${isSubjectAllowedForUser(s.subject_code)
                                 ? `<button type="button" class="btn btn-sm btn-outline btn-view-bank">Buka Bank</button>`
-                                : `<span class="status-pill" style="background:var(--gh-bg-subtle);color:var(--gh-muted);border:1px solid var(--gh-border);" title="Daftar subjek ini di Fasa 2 (Profil Pengajar) untuk akses Bank Soalan">🔒 Subjek Lain</span>`
+                                : `<span class="status-pill" style="background:var(--gh-bg-subtle);color:var(--gh-muted);border:1px solid var(--gh-border);" title="Daftar subjek ini di Profil Pengajar (Dashboard Utama) untuk akses Bank Soalan">🔒 Subjek Lain</span>`
                             }
                             ${userRole === 'admin' ? `
                                 <button type="button" class="btn btn-sm btn-outline btn-edit-subj">Edit</button>
@@ -5013,145 +4974,10 @@ Pulangkan JSON sahaja:
         let draftAssignedSubjects = [];
 
         function normalizeSubjectEntry(s) {
+            if (!s) return '';
             if (typeof s === 'string') return s.trim();
-            return `${s.code || s.subject_code || ''} ${s.name || s.subject_name || s.label || ''}`.trim();
+            return String(s.label || `${s.code || s.subject_code || ''} ${s.name || s.subject_name || ''}`).trim();
         }
-
-        function renderInPageProfile() {
-            if (!staffProfile) return;
-            document.getElementById('prof-full-name').value = staffProfile.full_name || '';
-            document.getElementById('prof-email-readonly').value = staffProfile.email || '';
-
-            const pSel = document.getElementById('prof-flt-prog');
-            const curP = pSel.value;
-            pSel.innerHTML = '<option value="">Semua Program</option>';
-            [...new Set(catalogSubjects.map((s) => s.course_code).filter(Boolean))].sort().forEach((c) => {
-                pSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`);
-            });
-            pSel.value = curP;
-
-            renderProfileAssignedTags();
-            renderProfileCatalogPicker();
-        }
-
-        function renderProfileAssignedTags() {
-            const box = document.getElementById('prof-assigned-tags');
-            document.getElementById('prof-assigned-count').textContent = draftAssignedSubjects.length;
-            if (!draftAssignedSubjects.length) {
-                box.innerHTML = '<span style="color: var(--gh-muted); font-size: 12px;">Belum ada subjek dipilih. Klik "+ Pilih" pada senarai katalog di sebelah kanan.</span>';
-                return;
-            }
-            box.innerHTML = '';
-            draftAssignedSubjects.forEach((lbl, idx) => {
-                const span = document.createElement('span');
-                span.className = 'status-pill comp-a';
-                span.style.cssText = 'padding: 3px 9px; gap: 6px;';
-                span.innerHTML = `<span>${escapeHtml(lbl)}</span><button type="button" style="background:none;border:none;color:inherit;font-weight:800;cursor:pointer;padding:0;" title="Buang">✕</button>`;
-                span.querySelector('button').addEventListener('click', () => {
-                    draftAssignedSubjects.splice(idx, 1);
-                    renderProfileAssignedTags();
-                    renderProfileCatalogPicker();
-                    persistAssignedSubjectsImmediate(true);
-                });
-                box.appendChild(span);
-            });
-        }
-
-        function renderProfileCatalogPicker() {
-            const tbody = document.getElementById('prof-catalog-picker-tbody');
-            const fp = document.getElementById('prof-flt-prog').value;
-            const fs = document.getElementById('prof-flt-sem').value;
-            const fq = document.getElementById('prof-flt-search').value.trim().toLowerCase();
-
-            const list = catalogSubjects.filter((s) => {
-                if (fp && s.course_code !== fp) return false;
-                if (fs && s.semester !== fs) return false;
-                if (fq && !`${s.subject_code} ${s.subject_name}`.toLowerCase().includes(fq)) return false;
-                return true;
-            });
-
-            if (!list.length) {
-                tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; padding: 20px; color: var(--gh-muted);">Tiada subjek ditemui dalam katalog.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = '';
-            const seenCodes = new Set();
-            list.forEach((s) => {
-                if (seenCodes.has(s.subject_code)) return;
-                seenCodes.add(s.subject_code);
-                const fullLbl = `${s.subject_code} ${s.subject_name}`.trim();
-                const isPicked = draftAssignedSubjects.some((x) => x.toUpperCase().startsWith(s.subject_code.toUpperCase()));
-
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td><strong style="color: var(--gh-accent);">${escapeHtml(s.subject_code)}</strong><div style="font-size:10.5px;color:var(--gh-muted);">${escapeHtml(s.course_code)} • ${escapeHtml(s.semester)}</div></td>
-                    <td><div style="font-weight: 600;">${escapeHtml(s.subject_name)}</div></td>
-                    <td style="text-align: right;">
-                        <button type="button" class="btn btn-sm ${isPicked ? 'btn-danger-outline' : 'btn-outline'}">${isPicked ? '✓ Dipilih' : '+ Pilih'}</button>
-                    </td>
-                `;
-                tr.querySelector('button').addEventListener('click', () => {
-                    if (isPicked) {
-                        draftAssignedSubjects = draftAssignedSubjects.filter((x) => !x.toUpperCase().startsWith(s.subject_code.toUpperCase()));
-                    } else {
-                        draftAssignedSubjects.push(fullLbl);
-                    }
-                    renderProfileAssignedTags();
-                    renderProfileCatalogPicker();
-                    persistAssignedSubjectsImmediate(true);
-                });
-                tbody.appendChild(tr);
-            });
-        }
-
-        ['prof-flt-prog', 'prof-flt-sem'].forEach((id) => {
-            document.getElementById(id).addEventListener('change', renderProfileCatalogPicker);
-        });
-        document.getElementById('prof-flt-search').addEventListener('input', renderProfileCatalogPicker);
-
-        async function persistAssignedSubjectsImmediate(silent = false) {
-            if (!staffProfile) return;
-            const newName = (document.getElementById('prof-full-name')?.value || staffProfile.full_name || '').trim().toUpperCase();
-            staffProfile.full_name = newName || staffProfile.full_name;
-            staffProfile.assigned_subjects = [...draftAssignedSubjects];
-            try {
-                localStorage.setItem('sas_assigned_subjects_' + currentUserId, JSON.stringify(draftAssignedSubjects));
-            } catch (_) {}
-
-            const pillBox = document.getElementById('lecturer-assigned-pills');
-            if (pillBox) {
-                pillBox.innerHTML = draftAssignedSubjects.length
-                    ? draftAssignedSubjects.map((s) => `<span class="status-pill comp-a">${escapeHtml(s)}</span>`).join('')
-                    : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan.</span>';
-            }
-            renderCatalogTable();
-            populateQBankSubjectDropdown();
-
-            const { error } = await supabaseClient
-                .from('profiles')
-                .update({
-                    full_name: staffProfile.full_name,
-                    assigned_subjects: draftAssignedSubjects
-                })
-                .eq('id', currentUserId);
-
-            if (error && !silent) {
-                showToast('Subjek diaktifkan pada peranti ini (Nota DB: ' + error.message + ')', true);
-            } else if (!silent) {
-                showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan! Akses Bank Soalan dikemas kini.');
-            }
-        }
-
-        document.getElementById('form-inpage-profile').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById('btn-save-inpage-profile');
-            btn.disabled = true;
-            btn.textContent = '⏳ Menyimpan...';
-            await persistAssignedSubjectsImmediate(false);
-            btn.disabled = false;
-            btn.textContent = '💾 Simpan Profil & Subjek';
-        });
 
 
         // =====================================================================
