@@ -407,8 +407,74 @@
         }
         body.qb-editor-tab-mode #mq-text {
             min-height: 190px;
+            font-size: 13px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            line-height: 1.5;
+        }
+        .sas-wysiwyg-editor {
+            width: 100%;
+            min-height: 170px;
+            padding: 10px 12px;
             font-size: 14px;
-            line-height: 1.55;
+            line-height: 1.62;
+            color: #000;
+            background: #fff;
+            border: 1px solid var(--gh-border);
+            border-radius: 0 0 6px 6px;
+            outline: none;
+            white-space: pre-wrap;
+            word-break: break-word;
+            cursor: text;
+        }
+        body.qb-editor-tab-mode .sas-wysiwyg-editor {
+            min-height: 210px;
+        }
+        .sas-wysiwyg-editor:focus, .mcq-vis-input:focus {
+            border-color: var(--gh-accent);
+            box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15);
+            background: #fff;
+        }
+        .sas-wysiwyg-editor:empty::before, .mcq-vis-input:empty::before {
+            content: attr(data-placeholder);
+            color: #8c959f;
+            pointer-events: none;
+        }
+        .mcq-vis-input {
+            flex: 1;
+            min-height: 32px;
+            padding: 5px 8px;
+            font-size: 13px;
+            line-height: 1.45;
+            color: var(--gh-text);
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 5px;
+            outline: none;
+            white-space: pre-wrap;
+            word-break: break-word;
+            cursor: text;
+        }
+        .sas-wysiwyg-editor img.sas-inline-img,
+        .mcq-vis-input img.sas-inline-img {
+            cursor: pointer;
+            transition: outline 0.12s, opacity 0.2s, transform 0.1s;
+        }
+        .sas-wysiwyg-editor img.sas-img-selected,
+        .mcq-vis-input img.sas-img-selected {
+            outline: 2.5px solid var(--gh-accent);
+            outline-offset: 2px;
+            border-radius: 3px;
+            background: rgba(9, 105, 218, 0.06);
+        }
+        .sas-wysiwyg-editor img.is-uploading,
+        .mcq-vis-input img.is-uploading {
+            opacity: 0.55;
+            outline: 2px dashed var(--gh-accent);
+        }
+        .rt-btn.active-mode {
+            background: #1f2328;
+            color: #fff;
+            border-color: #1f2328;
         }
     </style>
 </head>
@@ -431,7 +497,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.1</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.2</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -1218,9 +1284,11 @@
                                 </select>
                                 <button type="button" class="rt-btn" id="btn-rt-insert-img" style="border-color:#0969da;color:#0969da;" title="Pilih fail ikon/gambar untuk disisip pada kedudukan kursor">🖼️ Sisip Ikon</button>
                                 <button type="button" class="rt-btn" id="btn-rt-paste-img" title="Tampal gambar dari Snipping Tool / Clipboard pada kursor">📋 Tampal Ikon (Ctrl+V)</button>
+                                <button type="button" class="rt-btn" id="btn-rt-toggle-code" style="margin-left:auto;font-family:monospace;font-size:11px;" title="Tukar antara Paparan Visual Bergambar &amp; Kod Teks">&lt;/&gt; Kod</button>
                                 <input type="file" id="mq-inline-file-picker" accept="image/*" class="hidden">
                             </div>
-                            <textarea id="mq-text" rows="8" required placeholder="Taip teks soalan... Highlight mana-mana perkataan (cth: Bold) dan tekan Ctrl+V selepas Snipping Tool untuk menggantikannya terus dengan gambar ikon!"></textarea>
+                            <div id="mq-visual-text" class="sas-wysiwyg-editor" contenteditable="true" spellcheck="false" data-placeholder="Taip teks soalan di sini... Highlight mana-mana perkataan (cth: Bold) dan tekan Ctrl+V selepas Snipping Tool — gambar ikon akan terus muncul di dalam kotak ini!"></div>
+                            <textarea id="mq-text" rows="8" class="hidden" style="border-top-left-radius:0;border-top-right-radius:0;" placeholder="Kod teks mentah soalan..."></textarea>
 
                             <!-- Lampiran Gambar Rajah Utama (Di Bawah Soalan — Pilihan) -->
                             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;background:var(--gh-bg-subtle);padding:8px 12px;border-radius:6px;border:1px solid var(--gh-border);">
@@ -1246,23 +1314,27 @@
                             <div id="mq-drag-grid" class="mcq-drag-grid">
                                 <div class="mcq-drag-card is-correct-opt" data-opt-letter="A" draggable="true">
                                     <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ A</span>
-                                    <input type="text" id="mq-opt-a" placeholder="Teks atau Ctrl+V gambar Pilihan A">
-                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-a" title="Sisip ikon/gambar pada Pilihan A">🖼️</button>
+                                    <div id="mq-opt-a-vis" class="mcq-vis-input" contenteditable="true" spellcheck="false" data-hidden-id="mq-opt-a" data-placeholder="Teks atau Ctrl+V gambar Pilihan A"></div>
+                                    <input type="hidden" id="mq-opt-a">
+                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-a-vis" title="Sisip ikon/gambar pada Pilihan A">🖼️</button>
                                 </div>
                                 <div class="mcq-drag-card" data-opt-letter="B" draggable="true">
                                     <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ B</span>
-                                    <input type="text" id="mq-opt-b" placeholder="Teks atau Ctrl+V gambar Pilihan B">
-                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-b" title="Sisip ikon/gambar pada Pilihan B">🖼️</button>
+                                    <div id="mq-opt-b-vis" class="mcq-vis-input" contenteditable="true" spellcheck="false" data-hidden-id="mq-opt-b" data-placeholder="Teks atau Ctrl+V gambar Pilihan B"></div>
+                                    <input type="hidden" id="mq-opt-b">
+                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-b-vis" title="Sisip ikon/gambar pada Pilihan B">🖼️</button>
                                 </div>
                                 <div class="mcq-drag-card" data-opt-letter="C" draggable="true">
                                     <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ C</span>
-                                    <input type="text" id="mq-opt-c" placeholder="Teks atau Ctrl+V gambar Pilihan C">
-                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-c" title="Sisip ikon/gambar pada Pilihan C">🖼️</button>
+                                    <div id="mq-opt-c-vis" class="mcq-vis-input" contenteditable="true" spellcheck="false" data-hidden-id="mq-opt-c" data-placeholder="Teks atau Ctrl+V gambar Pilihan C"></div>
+                                    <input type="hidden" id="mq-opt-c">
+                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-c-vis" title="Sisip ikon/gambar pada Pilihan C">🖼️</button>
                                 </div>
                                 <div class="mcq-drag-card" data-opt-letter="D" draggable="true">
                                     <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ D</span>
-                                    <input type="text" id="mq-opt-d" placeholder="Teks atau Ctrl+V gambar Pilihan D">
-                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-d" title="Sisip ikon/gambar pada Pilihan D">🖼️</button>
+                                    <div id="mq-opt-d-vis" class="mcq-vis-input" contenteditable="true" spellcheck="false" data-hidden-id="mq-opt-d" data-placeholder="Teks atau Ctrl+V gambar Pilihan D"></div>
+                                    <input type="hidden" id="mq-opt-d">
+                                    <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-d-vis" title="Sisip ikon/gambar pada Pilihan D">🖼️</button>
                                 </div>
                             </div>
                             <div class="form-group" style="margin-top:8px;">
@@ -2647,23 +2719,24 @@
             let draggedLetter = null;
             const cards = document.querySelectorAll('#mq-drag-grid .mcq-drag-card');
             cards.forEach((card) => {
-                const inp = card.querySelector('input[type="text"]');
+                const visInp = card.querySelector('.mcq-vis-input');
                 const badge = card.querySelector('.mcq-drag-badge');
 
-                // Benarkan highlight/edit teks di dalam input tanpa gangguan drag
-                if (inp) {
-                    inp.addEventListener('mousedown', () => { card.draggable = false; });
-                    inp.addEventListener('blur', () => { card.draggable = true; });
+                // Benarkan highlight/edit teks & gambar di dalam kotak visual tanpa gangguan drag
+                if (visInp) {
+                    visInp.addEventListener('mousedown', () => { card.draggable = false; });
+                    visInp.addEventListener('blur', () => { card.draggable = true; });
                 }
                 if (badge) {
                     badge.addEventListener('mousedown', () => { card.draggable = true; });
                     badge.addEventListener('click', () => {
                         document.getElementById('mq-correct').value = card.dataset.optLetter;
                         refreshMcqCorrectHighlight();
+                        refreshMqRichPreview();
                     });
                 }
                 card.addEventListener('mouseleave', () => {
-                    if (document.activeElement !== inp) card.draggable = true;
+                    if (document.activeElement !== visInp) card.draggable = true;
                 });
 
                 card.addEventListener('dragstart', (e) => {
@@ -2698,11 +2771,12 @@
                     const dst = card.dataset.optLetter;
                     if (!src || !dst || src === dst) return;
 
+                    syncAllVisualEditorsToHidden();
                     const srcInp = document.getElementById('mq-opt-' + src.toLowerCase());
                     const dstInp = document.getElementById('mq-opt-' + dst.toLowerCase());
                     if (!srcInp || !dstInp) return;
 
-                    // Tukar teks pilihan antara kotak asal dan kotak sasaran
+                    // Tukar nilai pilihan antara kotak asal dan kotak sasaran
                     const tmpVal = srcInp.value;
                     srcInp.value = dstInp.value;
                     dstInp.value = tmpVal;
@@ -2713,12 +2787,15 @@
                     if (curAns === src) corrSel.value = dst;
                     else if (curAns === dst) corrSel.value = src;
 
+                    syncAllVisualEditorsFromHidden();
                     refreshMcqCorrectHighlight();
+                    refreshMqRichPreview();
                 });
             });
         })();
 
         document.getElementById('btn-mq-taxonomy').addEventListener('click', () => {
+            syncAllVisualEditorsToHidden();
             const t = sortMcqTaxonomy({
                 question_type: 'MCQ',
                 option_a: document.getElementById('mq-opt-a').value,
@@ -2732,7 +2809,9 @@
             document.getElementById('mq-opt-c').value = t.option_c;
             document.getElementById('mq-opt-d').value = t.option_d;
             document.getElementById('mq-correct').value = t.correct_answer;
+            syncAllVisualEditorsFromHidden();
             refreshMcqCorrectHighlight();
+            refreshMqRichPreview();
         });
 
         let mqCurrentMainImageUrl = '';
@@ -2821,58 +2900,479 @@
             wrap.classList.remove('hidden');
         }
 
-        function replaceSelectionInInput(inputEl, replacementText) {
-            if (!inputEl) return;
-            const start = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : inputEl.value.length;
-            const end = typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : inputEl.value.length;
-            const before = inputEl.value.slice(0, start);
-            const after = inputEl.value.slice(end);
-            inputEl.value = before + replacementText + after;
-            const cursor = start + replacementText.length;
-            inputEl.focus();
-            try { inputEl.setSelectionRange(cursor, cursor); } catch (_) {}
-            refreshMqRichPreview();
+        // =====================================================================
+        // ENJIN VISUAL WYSIWYG (PAPAR IMEJ & KOTAK TERUS DI RUANGAN KIRI, BUKAN PAUTAN)
+        // =====================================================================
+        let mqIsCodeMode = false;
+        let mqLastSelectionRange = null;
+        let mqLastVisualHost = null;
+        let mqSelectedImgEl = null;
+        let mqPendingUploads = 0;
+
+        function formatInlineMarkupToEditorHtml(escapedSeg) {
+            let s = escapedSeg;
+            s = s.replace(/\[IMG(?:\|h=(\d+))?\]\((https?:\/\/[^)\s&]+(?:&amp;[^)\s&]+)*)\)/gi, (_, hStr, escapedUrl) => {
+                const hNum = parseInt(hStr || '30', 10) || 30;
+                if (hNum >= 140) {
+                    return `<img src="${escapedUrl}" data-sas-h="${hNum}" class="sas-inline-img sas-block-img" style="max-height:${Math.min(hNum, 380)}px;" title="Klik ikon/rajah untuk ubah saiz atau tekan Backspace untuk padam">`;
+                }
+                const safeH = Math.max(16, Math.min(hNum, 139));
+                return `<img src="${escapedUrl}" data-sas-h="${safeH}" class="sas-inline-img" style="height:${safeH}px;" title="Klik ikon untuk ubah saiz atau tekan Backspace untuk padam">`;
+            });
+            s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+            s = s.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>');
+            s = s.replace(/__([^_\n]*[a-zA-Z0-9][^_\n]*)__/g, '<u>$1</u>');
+            s = s.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '<u>$1</u>');
+            s = s.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>');
+            return s.replace(/\n/g, '<br>');
         }
 
-        function wrapSelectionInMqText(openTag, closeTag, placeholderTxt) {
-            const ta = document.getElementById('mq-text');
-            if (!ta) return;
-            const start = ta.selectionStart ?? 0;
-            const end = ta.selectionEnd ?? 0;
-            const selected = ta.value.slice(start, end) || placeholderTxt;
-            replaceSelectionInInput(ta, `${openTag}${selected}${closeTag}`);
+        function markupToVisualHtml(rawText) {
+            const raw = String(rawText ?? '');
+            if (!raw) return '';
+            const norm = raw.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+            const escaped = escapeHtml(norm);
+            const boxRe = /\[KOTAK\]\n?([\s\S]*?)\n?\[\/KOTAK\]\n?/gi;
+            let html = '';
+            let last = 0;
+            let m;
+            while ((m = boxRe.exec(escaped)) !== null) {
+                let before = escaped.slice(last, m.index);
+                if (before.endsWith('\n')) before = before.slice(0, -1);
+                if (before) html += formatInlineMarkupToEditorHtml(before);
+                const inner = formatInlineMarkupToEditorHtml(m[1]);
+                html += `<div class="sas-stmt-box" data-sas-box="1">${inner}</div>`;
+                last = boxRe.lastIndex;
+            }
+            const after = escaped.slice(last);
+            if (after) html += formatInlineMarkupToEditorHtml(after);
+            return html;
         }
 
-        async function insertInlineImageIntoField(fileOrBlob, targetInputEl) {
-            const target = targetInputEl || document.getElementById('mq-text');
-            const statusEl = document.getElementById('mq-img-upload-status');
-            const hVal = document.getElementById('mq-inline-img-size')?.value || '30';
-            if (statusEl) statusEl.textContent = '⏳ Memuat naik ikon gambar...';
-            try {
-                const url = await uploadInlineOrDiagramImage(fileOrBlob);
-                const token = `[IMG|h=${hVal}](${url})`;
-                replaceSelectionInInput(target, token);
-                if (statusEl) statusEl.textContent = '✓ Ikon gambar berjaya dimasukkan!';
-                setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 3000);
-            } catch (err) {
-                if (statusEl) statusEl.textContent = '';
-                window.alert('Gagal memuat naik gambar: ' + err.message);
+        function wrapInlineSerializedTag(innerStr, openT, closeT) {
+            if (!innerStr || !innerStr.trim()) return innerStr;
+            const lead = (innerStr.match(/^(\s*)/) || [''])[0];
+            const trail = (innerStr.match(/(\s*)$/) || [''])[0];
+            const core = innerStr.slice(lead.length, innerStr.length - trail.length);
+            if (!core) return innerStr;
+            if (openT === '**' && (core.includes('\n') || core.includes('*'))) {
+                return `${lead}[b]${core}[/b]${trail}`;
+            }
+            return `${lead}${openT}${core}${closeT}${trail}`;
+        }
+
+        function domNodeHasMeaningfulContent(el) {
+            if (!el) return false;
+            if (el.querySelector && el.querySelector('img')) return true;
+            return Boolean((el.textContent || '').replace(/\u00A0/g, '').trim());
+        }
+
+        function visualDomToMarkup(rootEl, isBlockContainer = false) {
+            if (!rootEl) return '';
+            let buf = '';
+            const ensureNewline = () => {
+                if (buf && !buf.endsWith('\n')) buf += '\n';
+            };
+            const nodes = Array.from(rootEl.childNodes || []);
+            nodes.forEach((node, idx) => {
+                const isLast = isBlockContainer && (idx === nodes.length - 1);
+                const isSole = isBlockContainer && (nodes.length === 1);
+
+                if (node.nodeType === Node.TEXT_NODE) {
+                    buf += String(node.nodeValue || '').replace(/\u00A0/g, ' ').replace(/\r/g, '');
+                    return;
+                }
+                if (node.nodeType !== Node.ELEMENT_NODE) return;
+                const tag = node.tagName.toLowerCase();
+
+                if (tag === 'img') {
+                    const src = (node.getAttribute('data-final-src') || node.getAttribute('src') || '').trim();
+                    if (!src) return;
+                    const hAttr = node.getAttribute('data-sas-h');
+                    const mSt = String(node.getAttribute('style') || '').match(/(?:max-)?height\s*:\s*(\d+)/i);
+                    const h = parseInt(hAttr || (mSt ? mSt[1] : '30'), 10) || 30;
+                    buf += `[IMG|h=${h}](${src})`;
+                    return;
+                }
+                if (tag === 'br') {
+                    if (isLast && !isSole) return;
+                    buf += '\n';
+                    return;
+                }
+                if (node.classList.contains('sas-stmt-box') || node.getAttribute('data-sas-box') === '1') {
+                    ensureNewline();
+                    const inner = visualDomToMarkup(node, true).replace(/^\n+|\n+$/g, '');
+                    buf += `[KOTAK]\n${inner}\n[/KOTAK]\n`;
+                    return;
+                }
+                if (tag === 'strong' || tag === 'b') {
+                    buf += wrapInlineSerializedTag(visualDomToMarkup(node, false), '**', '**');
+                    return;
+                }
+                if (tag === 'em' || tag === 'i') {
+                    buf += wrapInlineSerializedTag(visualDomToMarkup(node, false), '[i]', '[/i]');
+                    return;
+                }
+                if (tag === 'u') {
+                    buf += wrapInlineSerializedTag(visualDomToMarkup(node, false), '[u]', '[/u]');
+                    return;
+                }
+                if (tag === 'div' || tag === 'p' || tag === 'li') {
+                    ensureNewline();
+                    const brCount = node.querySelectorAll ? node.querySelectorAll('br').length : 0;
+                    if (!domNodeHasMeaningfulContent(node) && brCount <= 1) {
+                        buf += '\n';
+                        return;
+                    }
+                    buf += visualDomToMarkup(node, true);
+                    ensureNewline();
+                    return;
+                }
+                const st = String(node.getAttribute('style') || '').toLowerCase();
+                let inner = visualDomToMarkup(node, false);
+                if (st.includes('font-weight') && (st.includes('bold') || st.includes('700') || st.includes('800'))) {
+                    inner = wrapInlineSerializedTag(inner, '**', '**');
+                }
+                if (st.includes('font-style') && st.includes('italic')) {
+                    inner = wrapInlineSerializedTag(inner, '[i]', '[/i]');
+                }
+                if (st.includes('text-decoration') && st.includes('underline')) {
+                    inner = wrapInlineSerializedTag(inner, '[u]', '[/u]');
+                }
+                buf += inner;
+            });
+            return buf;
+        }
+
+        function syncSingleVisualToHidden(visEl) {
+            if (!visEl) return;
+            const hiddenId = visEl.id === 'mq-visual-text' ? 'mq-text' : visEl.dataset.hiddenId;
+            const hiddenEl = hiddenId ? document.getElementById(hiddenId) : null;
+            if (!hiddenEl) return;
+            const serialized = visualDomToMarkup(visEl, false).replace(/^\n+|\n+$/g, '');
+            hiddenEl.value = visEl.classList.contains('mcq-vis-input')
+                ? serialized.replace(/\n+/g, ' ').trim()
+                : serialized;
+        }
+
+        function syncAllVisualEditorsToHidden() {
+            if (!mqIsCodeMode) {
+                syncSingleVisualToHidden(document.getElementById('mq-visual-text'));
+            }
+            ['a', 'b', 'c', 'd'].forEach((k) => {
+                syncSingleVisualToHidden(document.getElementById(`mq-opt-${k}-vis`));
+            });
+        }
+
+        function ensureTrailingCursorSlotAfterBox(visEl) {
+            if (!visEl) return;
+            const last = visEl.lastElementChild;
+            if (last && last.classList?.contains('sas-stmt-box') && (!last.nextSibling || (last.nextSibling.nodeType === Node.TEXT_NODE && !last.nextSibling.nodeValue))) {
+                visEl.insertAdjacentHTML('beforeend', '<div><br></div>');
             }
         }
 
-        document.getElementById('btn-rt-bold')?.addEventListener('click', () => wrapSelectionInMqText('**', '**', 'TEKS TEBAL'));
-        document.getElementById('btn-rt-italic')?.addEventListener('click', () => wrapSelectionInMqText('[i]', '[/i]', 'teks condong'));
-        document.getElementById('btn-rt-underline')?.addEventListener('click', () => wrapSelectionInMqText('[u]', '[/u]', 'teks bergaris'));
-        document.getElementById('btn-rt-box')?.addEventListener('click', () => wrapSelectionInMqText('[KOTAK]\n', '\n[/KOTAK]', 'Masukkan pernyataan berkotak di sini'));
+        function syncAllVisualEditorsFromHidden() {
+            const visMain = document.getElementById('mq-visual-text');
+            const hidMain = document.getElementById('mq-text');
+            if (visMain && hidMain) {
+                visMain.innerHTML = markupToVisualHtml(hidMain.value || '');
+                ensureTrailingCursorSlotAfterBox(visMain);
+            }
+            ['a', 'b', 'c', 'd'].forEach((k) => {
+                const visOpt = document.getElementById(`mq-opt-${k}-vis`);
+                const hidOpt = document.getElementById(`mq-opt-${k}`);
+                if (visOpt && hidOpt) {
+                    visOpt.innerHTML = markupToVisualHtml(hidOpt.value || '');
+                }
+            });
+            clearSelectedEditorImage();
+        }
+
+        function clearSelectedEditorImage() {
+            if (mqSelectedImgEl) {
+                mqSelectedImgEl.classList.remove('sas-img-selected');
+                mqSelectedImgEl = null;
+            }
+        }
+
+        function saveCurrentVisualSelection() {
+            const sel = window.getSelection();
+            if (!sel || !sel.rangeCount) return;
+            const r = sel.getRangeAt(0);
+            const host = (r.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+                ? r.commonAncestorContainer
+                : r.commonAncestorContainer.parentElement)?.closest?.('.sas-wysiwyg-editor, .mcq-vis-input');
+            if (host) {
+                mqLastVisualHost = host;
+                mqLastSelectionRange = r.cloneRange();
+            }
+        }
+
+        document.addEventListener('selectionchange', saveCurrentVisualSelection);
+
+        function restoreVisualSelection(preferredHost = null) {
+            const host = preferredHost || mqLastVisualHost || document.getElementById('mq-visual-text');
+            if (!host) return null;
+            host.focus();
+            const sel = window.getSelection();
+            if (mqLastSelectionRange && host.contains(mqLastSelectionRange.commonAncestorContainer)) {
+                sel.removeAllRanges();
+                sel.addRange(mqLastSelectionRange);
+                return sel.getRangeAt(0);
+            }
+            const r = document.createRange();
+            r.selectNodeContents(host);
+            r.collapse(false);
+            sel.removeAllRanges();
+            sel.addRange(r);
+            return r;
+        }
+
+        function applyImageHeightToNode(imgEl, hVal) {
+            const hNum = parseInt(hVal || '30', 10) || 30;
+            imgEl.setAttribute('data-sas-h', String(hNum));
+            if (hNum >= 140) {
+                imgEl.classList.add('sas-block-img');
+                imgEl.style.height = '';
+                imgEl.style.maxHeight = `${Math.min(hNum, 380)}px`;
+            } else {
+                const safeH = Math.max(16, Math.min(hNum, 139));
+                imgEl.classList.remove('sas-block-img');
+                imgEl.style.maxHeight = '';
+                imgEl.style.height = `${safeH}px`;
+            }
+        }
+
+        // Tukar saiz ikon terpilih di ruangan kiri secara langsung apabila dropdown saiz diubah!
+        document.getElementById('mq-inline-img-size')?.addEventListener('change', (e) => {
+            if (mqSelectedImgEl && document.body.contains(mqSelectedImgEl)) {
+                applyImageHeightToNode(mqSelectedImgEl, e.target.value);
+                const host = mqSelectedImgEl.closest('.sas-wysiwyg-editor, .mcq-vis-input');
+                if (host) syncSingleVisualToHidden(host);
+                refreshMqRichPreview();
+            }
+        });
+
+        function replaceSelectionInRawTextarea(ta, replacementText) {
+            const start = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length;
+            const end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : ta.value.length;
+            ta.value = ta.value.slice(0, start) + replacementText + ta.value.slice(end);
+            const cur = start + replacementText.length;
+            ta.focus();
+            try { ta.setSelectionRange(cur, cur); } catch (_) {}
+            refreshMqRichPreview();
+        }
+
+        // Sisip Ikon/Gambar Terus Sebagai Elemen <img> Di Dalam Ruangan Kiri (0ms Visual + Background Upload)
+        async function insertInlineImageIntoField(fileOrBlob, targetHostEl = null) {
+            const statusEl = document.getElementById('mq-img-upload-status');
+            const hVal = document.getElementById('mq-inline-img-size')?.value || '30';
+
+            // Jika pengguna sedang berada dalam Mod Kod Mentah
+            if (mqIsCodeMode && (!targetHostEl || targetHostEl.id === 'mq-text' || targetHostEl.id === 'mq-visual-text')) {
+                const ta = document.getElementById('mq-text');
+                if (statusEl) statusEl.textContent = '⏳ Memuat naik ikon gambar...';
+                mqPendingUploads++;
+                try {
+                    const url = await uploadInlineOrDiagramImage(fileOrBlob);
+                    replaceSelectionInRawTextarea(ta, `[IMG|h=${hVal}](${url})`);
+                    if (statusEl) statusEl.textContent = '✓ Ikon gambar berjaya dimasukkan!';
+                    setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 2800);
+                } catch (err) {
+                    if (statusEl) statusEl.textContent = '';
+                    window.alert('Gagal memuat naik gambar: ' + err.message);
+                } finally {
+                    mqPendingUploads = Math.max(0, mqPendingUploads - 1);
+                }
+                return;
+            }
+
+            const host = (targetHostEl && targetHostEl.isContentEditable)
+                ? targetHostEl
+                : (mqLastVisualHost || document.getElementById('mq-visual-text'));
+            if (!host) return;
+
+            // Jika ada imej sedia ada sedang dipilih, gantikan imej tersebut; jika tidak, guna julat kursor/teks di-highlight
+            let range = null;
+            if (mqSelectedImgEl && host.contains(mqSelectedImgEl)) {
+                range = document.createRange();
+                range.selectNode(mqSelectedImgEl);
+                clearSelectedEditorImage();
+            } else {
+                range = restoreVisualSelection(host);
+            }
+            if (!range) return;
+
+            const localPreviewUrl = URL.createObjectURL(fileOrBlob);
+            const imgEl = document.createElement('img');
+            imgEl.src = localPreviewUrl;
+            imgEl.className = 'sas-inline-img is-uploading';
+            imgEl.title = 'Klik ikon untuk ubah saiz atau tekan Backspace untuk padam';
+            applyImageHeightToNode(imgEl, hVal);
+
+            range.deleteContents();
+            range.insertNode(imgEl);
+
+            // Letakkan kursor sejurus selepas imej yang baru ditampal
+            const afterRange = document.createRange();
+            afterRange.setStartAfter(imgEl);
+            afterRange.collapse(true);
+            const sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(afterRange);
+            saveCurrentVisualSelection();
+
+            if (statusEl) statusEl.textContent = '⏳ Menyimpan ikon ke awan...';
+            mqPendingUploads++;
+
+            try {
+                const permanentUrl = await uploadInlineOrDiagramImage(fileOrBlob);
+                imgEl.src = permanentUrl;
+                imgEl.setAttribute('data-final-src', permanentUrl);
+                imgEl.classList.remove('is-uploading');
+                URL.revokeObjectURL(localPreviewUrl);
+
+                syncSingleVisualToHidden(host);
+                refreshMqRichPreview();
+                if (statusEl) statusEl.textContent = '✓ Ikon gambar siap disimpan!';
+                setTimeout(() => { if (statusEl && statusEl.textContent.includes('siap')) statusEl.textContent = ''; }, 2800);
+            } catch (err) {
+                imgEl.remove();
+                URL.revokeObjectURL(localPreviewUrl);
+                syncSingleVisualToHidden(host);
+                refreshMqRichPreview();
+                if (statusEl) statusEl.textContent = '';
+                window.alert('Gagal memuat naik gambar: ' + err.message);
+            } finally {
+                mqPendingUploads = Math.max(0, mqPendingUploads - 1);
+            }
+        }
+
+        async function waitForPendingUploads() {
+            let waited = 0;
+            while (mqPendingUploads > 0 && waited < 8000) {
+                await new Promise((r) => setTimeout(r, 120));
+                waited += 120;
+            }
+        }
+
+        // Elakkan klik butang toolbar menghilangkan highlight teks dalam editor visual
+        ['btn-rt-bold', 'btn-rt-italic', 'btn-rt-underline', 'btn-rt-box', 'btn-rt-paste-img'].forEach((btnId) => {
+            document.getElementById(btnId)?.addEventListener('mousedown', (e) => {
+                if (!mqIsCodeMode) e.preventDefault();
+            });
+        });
+
+        function applyVisualInlineCommand(cmd, rawOpen, rawClose, rawPh) {
+            if (mqIsCodeMode) {
+                const ta = document.getElementById('mq-text');
+                const s = ta.selectionStart ?? 0;
+                const e = ta.selectionEnd ?? 0;
+                const selTxt = ta.value.slice(s, e) || rawPh;
+                replaceSelectionInRawTextarea(ta, `${rawOpen}${selTxt}${rawClose}`);
+                return;
+            }
+            const host = mqLastVisualHost || document.getElementById('mq-visual-text');
+            restoreVisualSelection(host);
+            document.execCommand(cmd, false, null);
+            saveCurrentVisualSelection();
+            syncSingleVisualToHidden(host);
+            refreshMqRichPreview();
+        }
+
+        document.getElementById('btn-rt-bold')?.addEventListener('click', () => applyVisualInlineCommand('bold', '**', '**', 'TEKS TEBAL'));
+        document.getElementById('btn-rt-italic')?.addEventListener('click', () => applyVisualInlineCommand('italic', '[i]', '[/i]', 'teks condong'));
+        document.getElementById('btn-rt-underline')?.addEventListener('click', () => applyVisualInlineCommand('underline', '[u]', '[/u]', 'teks bergaris'));
+
+        // Toggle Kotak Pernyataan Bersempadan Hitam Secara Visual Di Ruangan Kiri
+        document.getElementById('btn-rt-box')?.addEventListener('click', () => {
+            if (mqIsCodeMode) {
+                const ta = document.getElementById('mq-text');
+                const s = ta.selectionStart ?? 0;
+                const e = ta.selectionEnd ?? 0;
+                const selTxt = ta.value.slice(s, e) || 'Masukkan pernyataan berkotak di sini';
+                replaceSelectionInRawTextarea(ta, `[KOTAK]\n${selTxt}\n[/KOTAK]`);
+                return;
+            }
+            const visMain = document.getElementById('mq-visual-text');
+            const range = restoreVisualSelection(visMain);
+            if (!range || !visMain) return;
+
+            const anchorEl = range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+                ? range.commonAncestorContainer
+                : range.commonAncestorContainer.parentElement;
+            const existingBox = anchorEl?.closest?.('.sas-stmt-box');
+
+            if (existingBox && visMain.contains(existingBox)) {
+                // Buka semula (unwrap) kotak jika kursor berada di dalam kotak sedia ada
+                const frag = document.createDocumentFragment();
+                while (existingBox.firstChild) frag.appendChild(existingBox.firstChild);
+                const brAfter = document.createElement('br');
+                existingBox.replaceWith(frag, brAfter);
+            } else {
+                const boxDiv = document.createElement('div');
+                boxDiv.className = 'sas-stmt-box';
+                boxDiv.setAttribute('data-sas-box', '1');
+                if (!range.collapsed) {
+                    boxDiv.appendChild(range.extractContents());
+                } else {
+                    boxDiv.textContent = 'Masukkan pernyataan berkotak di sini';
+                }
+                range.insertNode(boxDiv);
+                ensureTrailingCursorSlotAfterBox(visMain);
+
+                const sel = window.getSelection();
+                const nr = document.createRange();
+                nr.selectNodeContents(boxDiv);
+                if (!range.collapsed) nr.collapse(false);
+                sel.removeAllRanges();
+                sel.addRange(nr);
+            }
+            saveCurrentVisualSelection();
+            syncSingleVisualToHidden(visMain);
+            refreshMqRichPreview();
+        });
+
+        // Toggle Mod Visual Bergambar <-> Mod Kod Teks Mentah
+        document.getElementById('btn-rt-toggle-code')?.addEventListener('click', () => {
+            const visMain = document.getElementById('mq-visual-text');
+            const hidMain = document.getElementById('mq-text');
+            const toggleBtn = document.getElementById('btn-rt-toggle-code');
+            if (!visMain || !hidMain) return;
+
+            mqIsCodeMode = !mqIsCodeMode;
+            if (mqIsCodeMode) {
+                syncSingleVisualToHidden(visMain);
+                visMain.classList.add('hidden');
+                hidMain.classList.remove('hidden');
+                toggleBtn?.classList.add('active-mode');
+                hidMain.focus();
+            } else {
+                visMain.innerHTML = markupToVisualHtml(hidMain.value || '');
+                ensureTrailingCursorSlotAfterBox(visMain);
+                hidMain.classList.add('hidden');
+                visMain.classList.remove('hidden');
+                toggleBtn?.classList.remove('active-mode');
+                visMain.focus();
+            }
+            refreshMqRichPreview();
+        });
 
         document.getElementById('btn-rt-insert-img')?.addEventListener('click', () => {
-            mqPendingImageTargetEl = document.getElementById('mq-text');
+            saveCurrentVisualSelection();
+            mqPendingImageTargetEl = mqIsCodeMode
+                ? document.getElementById('mq-text')
+                : (mqLastVisualHost || document.getElementById('mq-visual-text'));
             document.getElementById('mq-inline-file-picker').click();
         });
 
         document.querySelectorAll('.mcq-opt-cam-btn').forEach((btn) => {
+            btn.addEventListener('mousedown', (e) => e.preventDefault());
             btn.addEventListener('click', () => {
-                mqPendingImageTargetEl = document.getElementById(btn.dataset.target);
+                const targetVis = document.getElementById(btn.dataset.target);
+                mqLastVisualHost = targetVis;
+                mqPendingImageTargetEl = targetVis;
                 document.getElementById('mq-inline-file-picker').click();
             });
         });
@@ -2884,7 +3384,9 @@
         });
 
         document.getElementById('btn-rt-paste-img')?.addEventListener('click', async () => {
-            const ta = document.getElementById('mq-text');
+            const targetHost = mqIsCodeMode
+                ? document.getElementById('mq-text')
+                : (mqLastVisualHost || document.getElementById('mq-visual-text'));
             if (navigator.clipboard?.read) {
                 try {
                     const items = await navigator.clipboard.read();
@@ -2892,7 +3394,7 @@
                         const imgType = item.types.find((t) => t.startsWith('image/'));
                         if (imgType) {
                             const blob = await item.getType(imgType);
-                            await insertInlineImageIntoField(blob, ta);
+                            await insertInlineImageIntoField(blob, targetHost);
                             return;
                         }
                     }
@@ -2900,27 +3402,125 @@
                     return;
                 } catch (_) {}
             }
-            ta?.focus();
-            window.alert('Highlight perkataan yang mahu diganti dalam kotak teks dan tekan terus Ctrl + V pada papan kekunci.');
+            targetHost?.focus();
+            window.alert('Highlight perkataan yang mahu diganti dalam kotak soalan dan tekan terus Ctrl + V pada papan kekunci.');
         });
 
-        // Tampal Ctrl+V terus pada kotak Pernyataan Soalan ATAU kotak Pilihan A/B/C/D untuk ganti perkataan dengan gambar!
-        ['mq-text', 'mq-opt-a', 'mq-opt-b', 'mq-opt-c', 'mq-opt-d'].forEach((fieldId) => {
-            const el = document.getElementById(fieldId);
-            if (!el) return;
-            el.addEventListener('input', refreshMqRichPreview);
-            el.addEventListener('paste', (ev) => {
-                const items = ev.clipboardData?.items;
-                if (!items) return;
-                for (const item of items) {
-                    if (item.type.startsWith('image/')) {
+        // Bind interaksi Visual WYSIWYG pada #mq-visual-text dan keempat-empat pilihan MCQ (#mq-opt-a..d-vis)
+        function bindVisualRichHost(hostEl, isSingleLineOpt = false) {
+            if (!hostEl) return;
+
+            hostEl.addEventListener('focus', () => {
+                mqLastVisualHost = hostEl;
+                saveCurrentVisualSelection();
+            });
+
+            hostEl.addEventListener('click', (ev) => {
+                mqLastVisualHost = hostEl;
+                if (ev.target && ev.target.tagName === 'IMG') {
+                    clearSelectedEditorImage();
+                    mqSelectedImgEl = ev.target;
+                    mqSelectedImgEl.classList.add('sas-img-selected');
+                    const curH = mqSelectedImgEl.getAttribute('data-sas-h') || '30';
+                    const sizeSel = document.getElementById('mq-inline-img-size');
+                    if (sizeSel && Array.from(sizeSel.options).some((o) => o.value === curH)) {
+                        sizeSel.value = curH;
+                    }
+                    const statusEl = document.getElementById('mq-img-upload-status');
+                    if (statusEl) statusEl.textContent = '🖼️ Ikon dipilih — tukar saiz pada dropdown atau tekan Backspace untuk padam';
+                } else {
+                    if (mqSelectedImgEl) {
+                        clearSelectedEditorImage();
+                        const statusEl = document.getElementById('mq-img-upload-status');
+                        if (statusEl && statusEl.textContent.includes('Ikon dipilih')) statusEl.textContent = '';
+                    }
+                    saveCurrentVisualSelection();
+                }
+            });
+
+            hostEl.addEventListener('keydown', (ev) => {
+                if (mqSelectedImgEl && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+                    ev.preventDefault();
+                    const toRemove = mqSelectedImgEl;
+                    clearSelectedEditorImage();
+                    toRemove.remove();
+                    syncSingleVisualToHidden(hostEl);
+                    refreshMqRichPreview();
+                    const statusEl = document.getElementById('mq-img-upload-status');
+                    if (statusEl) statusEl.textContent = '';
+                    return;
+                }
+                if (ev.key === 'Enter') {
+                    if (isSingleLineOpt) {
                         ev.preventDefault();
-                        const blob = item.getAsFile();
-                        if (blob) insertInlineImageIntoField(blob, el);
                         return;
+                    }
+                    // Jika di dalam Kotak Pernyataan, kekalkan baris baru di dalam kotak yang sama (jangan pecah kepada 2 kotak)
+                    const sel = window.getSelection();
+                    const anc = sel?.anchorNode;
+                    const inBox = (anc?.nodeType === Node.ELEMENT_NODE ? anc : anc?.parentElement)?.closest?.('.sas-stmt-box');
+                    if (inBox && !ev.shiftKey) {
+                        ev.preventDefault();
+                        document.execCommand('insertLineBreak');
+                        syncSingleVisualToHidden(hostEl);
+                        refreshMqRichPreview();
                     }
                 }
             });
+
+            hostEl.addEventListener('input', () => {
+                saveCurrentVisualSelection();
+                syncSingleVisualToHidden(hostEl);
+                refreshMqRichPreview();
+            });
+
+            hostEl.addEventListener('paste', (ev) => {
+                const items = ev.clipboardData?.items;
+                const plainText = ev.clipboardData?.getData('text/plain') || '';
+                if (items) {
+                    for (const item of items) {
+                        if (item.type.startsWith('image/') && !plainText.trim()) {
+                            ev.preventDefault();
+                            const blob = item.getAsFile();
+                            if (blob) insertInlineImageIntoField(blob, hostEl);
+                            return;
+                        }
+                    }
+                }
+                // Tampalan teks bersih (elakkan gaya fon luar MS Word mencemarkan kertas A4, tetapi render terus jika teks mengandungi tag [IMG] atau [KOTAK])
+                if (plainText) {
+                    ev.preventDefault();
+                    if (/\[IMG(?:\|h=\d+)?\]\(https?:\/\/|\[KOTAK\]/i.test(plainText)) {
+                        document.execCommand('insertHTML', false, markupToVisualHtml(plainText));
+                    } else {
+                        const cleanHtml = escapeHtml(plainText.replace(/\r\n/g, '\n').replace(/\r/g, '\n'))
+                            .replace(/\n/g, isSingleLineOpt ? ' ' : '<br>');
+                        document.execCommand('insertHTML', false, cleanHtml);
+                    }
+                    syncSingleVisualToHidden(hostEl);
+                    refreshMqRichPreview();
+                }
+            });
+        }
+
+        bindVisualRichHost(document.getElementById('mq-visual-text'), false);
+        ['a', 'b', 'c', 'd'].forEach((k) => {
+            bindVisualRichHost(document.getElementById(`mq-opt-${k}-vis`), true);
+        });
+
+        // Sokongan Mod Kod Mentah (#mq-text)
+        document.getElementById('mq-text')?.addEventListener('input', refreshMqRichPreview);
+        document.getElementById('mq-text')?.addEventListener('paste', (ev) => {
+            const items = ev.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    ev.preventDefault();
+                    const blob = item.getAsFile();
+                    if (blob) insertInlineImageIntoField(blob, document.getElementById('mq-text'));
+                    return;
+                }
+            }
         });
 
         document.getElementById('mq-main-img-inp')?.addEventListener('change', async (e) => {
@@ -2978,6 +3578,10 @@
                 document.title = `Tambah Soalan (${activeSubject?.subject_code || 'Bank Soalan'}) | SAS`;
                 document.getElementById('mq-mcq-fields').classList.remove('hidden');
                 document.getElementById('mq-rubric-field').classList.add('hidden');
+                ['a', 'b', 'c', 'd'].forEach((k) => { document.getElementById('mq-opt-' + k).value = ''; });
+                document.getElementById('mq-text').value = '';
+                if (mqIsCodeMode) document.getElementById('btn-rt-toggle-code')?.click();
+                syncAllVisualEditorsFromHidden();
                 refreshMcqCorrectHighlight();
                 refreshMqRichPreview();
                 updateEditorPrevNextUI();
@@ -3013,6 +3617,11 @@
             } else {
                 document.getElementById('mq-rubric').value = q.rubric || '';
             }
+            if (!isMcq) {
+                ['a', 'b', 'c', 'd'].forEach((k) => { document.getElementById('mq-opt-' + k).value = ''; });
+            }
+            if (mqIsCodeMode) document.getElementById('btn-rt-toggle-code')?.click();
+            syncAllVisualEditorsFromHidden();
             refreshMqRichPreview();
             updateEditorPrevNextUI();
         }
@@ -3178,8 +3787,18 @@
                 window.alert('Tiada subjek aktif ditemui bagi soalan ini.');
                 return;
             }
+            await waitForPendingUploads();
+            syncAllVisualEditorsToHidden();
+
             const formEl = document.getElementById('form-manual-q');
             if (!formEl.reportValidity()) return;
+
+            const qTextVal = document.getElementById('mq-text').value.trim();
+            if (!qTextVal) {
+                window.alert('Sila masukkan pernyataan soalan terlebih dahulu.');
+                (mqIsCodeMode ? document.getElementById('mq-text') : document.getElementById('mq-visual-text'))?.focus();
+                return;
+            }
 
             const editId = document.getElementById('mq-edit-id').value;
             const qType = document.getElementById('mq-type').value;
