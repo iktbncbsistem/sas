@@ -300,6 +300,38 @@
         }
         .form-group { margin-bottom: 11px; }
         .form-group label { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 4px; }
+        .rich-q-toolbar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-bottom: none; border-radius: 6px 6px 0 0; padding: 6px 8px;
+        }
+        .rich-q-toolbar + textarea { border-top-left-radius: 0; border-top-right-radius: 0; }
+        .rt-btn {
+            background: #fff; border: 1px solid var(--gh-border); border-radius: 4px;
+            padding: 2px 8px; font-size: 12px; font-weight: 600; color: var(--gh-text);
+            cursor: pointer; display: inline-flex; align-items: center; gap: 4px; line-height: 18px;
+        }
+        .rt-btn:hover { background: #ddf4ff; border-color: var(--gh-accent); color: var(--gh-accent); }
+        .mcq-opt-cam-btn {
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border); border-radius: 4px;
+            padding: 3px 6px; font-size: 12px; cursor: pointer; flex-shrink: 0; color: var(--gh-muted);
+        }
+        .mcq-opt-cam-btn:hover { background: #ddf4ff; color: var(--gh-accent); border-color: var(--gh-accent); }
+        .rich-live-preview {
+            margin-top: 8px; padding: 10px 12px; border: 1px dashed #80ccff;
+            border-radius: 6px; background: #f8fbff; font-size: 13px; color: #000;
+        }
+        .sas-stmt-box {
+            border: 1.8px solid #000; padding: 8px 12px; margin: 4px 0 8px;
+            background: #fff; color: #000; line-height: 1.48; white-space: pre-line;
+        }
+        .sas-inline-img {
+            display: inline-block; vertical-align: middle; max-width: 100%; width: auto;
+            object-fit: contain; margin: 2px 4px; border-radius: 2px;
+        }
+        .sas-inline-img.sas-block-img {
+            display: block; margin: 8px auto; border: 1px solid #cbd5e1; padding: 3px; background: #fff;
+        }
     </style>
 </head>
 <body>
@@ -321,7 +353,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v2.9</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.0</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -1060,33 +1092,74 @@
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Pernyataan Soalan *</label>
-                    <textarea id="mq-text" rows="3" required placeholder="Taip teks soalan di sini..."></textarea>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+                        <label style="margin:0;">Pernyataan Soalan * <span style="font-weight:400;font-size:11.5px;color:var(--gh-muted);">(Highlight perkataan &amp; tekan <strong>Ctrl+V</strong> untuk ganti dengan ikon gambar)</span></label>
+                        <span id="mq-img-upload-status" style="font-size:11.5px;font-weight:700;color:var(--gh-accent);"></span>
+                    </div>
+                    <div class="rich-q-toolbar">
+                        <button type="button" class="rt-btn" id="btn-rt-bold" title="Tebalkan teks dipilih (**teks**)"><strong>B</strong></button>
+                        <button type="button" class="rt-btn" id="btn-rt-italic" title="Condongkan teks dipilih ([i]teks[/i])"><em>I</em></button>
+                        <button type="button" class="rt-btn" id="btn-rt-underline" title="Garis bawah teks dipilih ([u]teks[/u])"><u>U</u></button>
+                        <button type="button" class="rt-btn" id="btn-rt-box" title="Balut teks dipilih dalam Kotak Pernyataan bersempadan hitam">▭ Kotak Pernyataan</button>
+                        <span style="width:1px;height:18px;background:var(--gh-border);margin:0 2px;"></span>
+                        <select id="mq-inline-img-size" title="Saiz ikon/gambar apabila ditampal (Ctrl+V) atau disisip" style="width:auto;padding:2px 6px;font-size:11.5px;font-weight:600;height:24px;">
+                            <option value="30" selected>Saiz: Ikon Sebaris (30px)</option>
+                            <option value="44">Saiz: Ikon Sederhana (44px)</option>
+                            <option value="72">Saiz: Simbol / Jadual Kecil (72px)</option>
+                            <option value="200">Saiz: Rajah Penuh (200px)</option>
+                        </select>
+                        <button type="button" class="rt-btn" id="btn-rt-insert-img" style="border-color:#0969da;color:#0969da;" title="Pilih fail ikon/gambar untuk disisip pada kedudukan kursor">🖼️ Sisip Ikon</button>
+                        <button type="button" class="rt-btn" id="btn-rt-paste-img" title="Tampal gambar dari Snipping Tool / Clipboard pada kursor">📋 Tampal Ikon (Ctrl+V)</button>
+                        <input type="file" id="mq-inline-file-picker" accept="image/*" class="hidden">
+                    </div>
+                    <textarea id="mq-text" rows="5" required placeholder="Taip teks soalan... Highlight mana-mana perkataan (cth: Bold) dan tekan Ctrl+V selepas Snipping Tool untuk menggantikannya terus dengan gambar ikon!"></textarea>
+
+                    <!-- Lampiran Gambar Rajah Utama (Di Bawah Soalan — Pilihan) -->
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:12px;">
+                        <label style="cursor:pointer;color:var(--gh-accent);font-weight:600;margin:0;">
+                            📎 <span id="mq-main-img-lbl">Lampirkan Rajah Utama Di Bawah Soalan (Pilihan)</span>
+                            <input type="file" id="mq-main-img-inp" accept="image/*" class="hidden">
+                        </label>
+                        <div id="mq-main-img-preview-box" class="hidden" style="display:inline-flex;align-items:center;gap:6px;">
+                            <img id="mq-main-img-thumb" src="" alt="Rajah" style="height:44px;border:1px solid var(--gh-border);border-radius:4px;padding:2px;background:#fff;">
+                            <button type="button" id="btn-mq-rm-main-img" class="btn btn-sm btn-danger-outline" style="padding:1px 7px;font-size:11px;">Buang Rajah</button>
+                        </div>
+                    </div>
+
+                    <!-- Pratonton Langsung Paparan Kertas Sebenar -->
+                    <div id="mq-rich-preview-wrap" class="rich-live-preview hidden">
+                        <div style="font-size:10.5px;font-weight:700;color:var(--gh-accent);text-transform:uppercase;margin-bottom:4px;">👁️ Pratonton Langsung Paparan Soalan Sebenar:</div>
+                        <div id="mq-rich-preview-content" style="white-space:pre-line;line-height:1.55;"></div>
+                    </div>
                 </div>
                 <div id="mq-mcq-fields">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px;">
                         <div>
                             <label style="font-size: 12.5px; font-weight: 600; margin: 0;">Pilihan Jawapan MCQ</label>
-                            <span style="font-size: 11px; color: var(--gh-muted); margin-left: 6px;">(Seret lencana ⠿ A/B/C/D untuk tukar posisi)</span>
+                            <span style="font-size: 11px; color: var(--gh-muted); margin-left: 6px;">(Seret ⠿ A/B/C/D untuk tukar posisi • Klik 🖼️ atau tekan Ctrl+V untuk gambar pilihan)</span>
                         </div>
                         <button type="button" id="btn-mq-taxonomy" class="btn btn-sm btn-outline">📐 Susun Tangga / Angka</button>
                     </div>
                     <div id="mq-drag-grid" class="mcq-drag-grid">
                         <div class="mcq-drag-card is-correct-opt" data-opt-letter="A" draggable="true">
                             <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ A</span>
-                            <input type="text" id="mq-opt-a" placeholder="Teks Pilihan A">
+                            <input type="text" id="mq-opt-a" placeholder="Teks atau Ctrl+V gambar Pilihan A">
+                            <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-a" title="Sisip ikon/gambar pada Pilihan A">🖼️</button>
                         </div>
                         <div class="mcq-drag-card" data-opt-letter="B" draggable="true">
                             <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ B</span>
-                            <input type="text" id="mq-opt-b" placeholder="Teks Pilihan B">
+                            <input type="text" id="mq-opt-b" placeholder="Teks atau Ctrl+V gambar Pilihan B">
+                            <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-b" title="Sisip ikon/gambar pada Pilihan B">🖼️</button>
                         </div>
                         <div class="mcq-drag-card" data-opt-letter="C" draggable="true">
                             <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ C</span>
-                            <input type="text" id="mq-opt-c" placeholder="Teks Pilihan C">
+                            <input type="text" id="mq-opt-c" placeholder="Teks atau Ctrl+V gambar Pilihan C">
+                            <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-c" title="Sisip ikon/gambar pada Pilihan C">🖼️</button>
                         </div>
                         <div class="mcq-drag-card" data-opt-letter="D" draggable="true">
                             <span class="mcq-drag-badge" title="Seret untuk tukar posisi • Klik untuk tanda Jawapan Betul">⠿ D</span>
-                            <input type="text" id="mq-opt-d" placeholder="Teks Pilihan D">
+                            <input type="text" id="mq-opt-d" placeholder="Teks atau Ctrl+V gambar Pilihan D">
+                            <button type="button" class="mcq-opt-cam-btn" data-target="mq-opt-d" title="Sisip ikon/gambar pada Pilihan D">🖼️</button>
                         </div>
                     </div>
                     <div class="form-group">
@@ -1201,6 +1274,7 @@
 
 
     <script src="js/supabase-config.js"></script>
+    <script src="js/paper-templates.js?v=25"></script>
     <script>
         let currentUserId = null;
         let userRole = 'lecturer';
@@ -1229,19 +1303,60 @@
         }
 
         async function safeInsertQuestionBank(rowsOrObj) {
-            const res = await supabaseClient.from('question_bank').insert(rowsOrObj).select();
-            if (res.error && String(res.error.message || '').includes('is_shared')) {
-                const strip = (o) => { const c = { ...o }; delete c.is_shared; return c; };
-                const fallbackPayload = Array.isArray(rowsOrObj) ? rowsOrObj.map(strip) : strip(rowsOrObj);
-                return await supabaseClient.from('question_bank').insert(fallbackPayload).select();
+            let payload = Array.isArray(rowsOrObj) ? rowsOrObj.map((o) => ({ ...o })) : { ...rowsOrObj };
+            for (let attempt = 0; attempt < 4; attempt++) {
+                const res = await supabaseClient.from('question_bank').insert(payload).select();
+                if (!res.error) return res;
+                const msg = String(res.error.message || '');
+                let stripped = false;
+                ['is_shared', 'image_url'].forEach((col) => {
+                    if (msg.includes(col)) {
+                        if (Array.isArray(payload)) payload.forEach((o) => { delete o[col]; });
+                        else delete payload[col];
+                        stripped = true;
+                    }
+                });
+                if (!stripped) return res;
             }
-            return res;
+            return await supabaseClient.from('question_bank').insert(payload).select();
         }
 
         function escapeHtml(str) {
             return String(str ?? '')
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function richFmt(str) {
+            if (window.SAS_PAPER_TEMPLATES?.renderRichTextHtml) {
+                return window.SAS_PAPER_TEMPLATES.renderRichTextHtml(str);
+            }
+            return escapeHtml(str);
+        }
+
+        // Muat naik ikon sebaris (PNG tajam tanpa kabur) atau gambar rajah besar (JPEG mampat) ke Supabase Storage
+        async function uploadInlineOrDiagramImage(fileOrBlob, maxDim = 900) {
+            const bmp = await createImageBitmap(fileOrBlob);
+            const isSmallIcon = bmp.width <= 420 && bmp.height <= 260;
+            const limit = isSmallIcon ? 420 : maxDim;
+            const scale = Math.min(1, limit / Math.max(bmp.width, bmp.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(bmp.width * scale));
+            c.height = Math.max(1, Math.round(bmp.height * scale));
+            const ctx = c.getContext('2d');
+            if (!isSmallIcon) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, c.width, c.height);
+            }
+            ctx.drawImage(bmp, 0, 0, c.width, c.height);
+
+            const mime = isSmallIcon ? 'image/png' : 'image/jpeg';
+            const ext = isSmallIcon ? 'png' : 'jpg';
+            const blob = await new Promise((res) => c.toBlob(res, mime, isSmallIcon ? undefined : 0.82));
+            const path = `rajah_soalan/inline_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+            const { error } = await supabaseClient.storage.from('evidens-sas').upload(path, blob, { contentType: mime });
+            if (error) throw new Error(error.message);
+            return supabaseClient.storage.from('evidens-sas').getPublicUrl(path).data.publicUrl;
         }
 
         function showToast(msg, ok = true) {
@@ -1618,6 +1733,15 @@
             userRole = prof.role;
             staffProfile = prof;
             draftAssignedSubjects = (Array.isArray(prof.assigned_subjects) ? prof.assigned_subjects : []).map(normalizeSubjectEntry).filter(Boolean);
+            if (!draftAssignedSubjects.length) {
+                try {
+                    const cachedSubs = JSON.parse(localStorage.getItem('sas_assigned_subjects_' + currentUserId) || '[]');
+                    if (Array.isArray(cachedSubs) && cachedSubs.length) {
+                        draftAssignedSubjects = cachedSubs.map(normalizeSubjectEntry).filter(Boolean);
+                        prof.assigned_subjects = [...draftAssignedSubjects];
+                    }
+                } catch (_) {}
+            }
 
             const emailStr = prof.email || session.user.email || '';
             const fullName = (prof.full_name || '').toUpperCase();
@@ -2224,7 +2348,7 @@
                     ? `<div style="margin-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; font-size: 12.5px; color: var(--gh-muted);">
                         ${['A', 'B', 'C', 'D'].map((L) => {
                             const isAns = String(q.correct_answer || 'A').toUpperCase() === L;
-                            return `<div style="${isAns ? 'color:#1a7f37;font-weight:700;' : ''}">${L}. ${escapeHtml(q['option_' + L.toLowerCase()] || '')} ${isAns ? '✓' : ''}</div>`;
+                            return `<div style="${isAns ? 'color:#1a7f37;font-weight:700;' : ''}">${L}. ${richFmt(q['option_' + L.toLowerCase()] || '')} ${isAns ? '✓' : ''}</div>`;
                         }).join('')}
                        </div>`
                     : (q.rubric ? `<div style="margin-top: 6px; font-size: 12px; color: #1a7f37;"><strong>Skema:</strong> ${escapeHtml(q.rubric)}</div>` : '');
@@ -2244,7 +2368,8 @@
                             <span class="status-pill comp-e">${(q.question_type === 'STRUKTUR_TEKS' && /_{3,}/.test(q.question_text || '')) ? '✍️ ISI TEMPAT KOSONG' : escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                             ${visBadge}
                         </div>
-                        <div style="font-weight: 600; white-space: pre-line;">${idx + 1}. ${escapeHtml(q.question_text)}</div>
+                        <div style="font-weight: 600; white-space: pre-line; line-height: 1.55;">${idx + 1}. ${richFmt(q.question_text)}</div>
+                        ${q.image_url ? `<div style="margin:6px 0;"><img src="${escapeHtml(q.image_url)}" alt="Rajah" style="max-height:140px;max-width:100%;border:1px solid var(--gh-border);border-radius:4px;padding:3px;background:#fff;"></div>` : ''}
                         ${mcqHtml}
                     </div>
                     ${canDelete ? `
@@ -2457,20 +2582,193 @@
             refreshMcqCorrectHighlight();
         });
 
+        let mqCurrentMainImageUrl = '';
+        let mqPendingImageTargetEl = null;
+
+        function syncMqMainImageUI() {
+            const box = document.getElementById('mq-main-img-preview-box');
+            const thumb = document.getElementById('mq-main-img-thumb');
+            const lbl = document.getElementById('mq-main-img-lbl');
+            if (mqCurrentMainImageUrl) {
+                thumb.src = mqCurrentMainImageUrl;
+                box.classList.remove('hidden');
+                lbl.textContent = 'Tukar Rajah Utama Di Bawah Soalan';
+            } else {
+                thumb.src = '';
+                box.classList.add('hidden');
+                lbl.textContent = 'Lampirkan Rajah Utama Di Bawah Soalan (Pilihan)';
+            }
+        }
+
+        function refreshMqRichPreview() {
+            const wrap = document.getElementById('mq-rich-preview-wrap');
+            const content = document.getElementById('mq-rich-preview-content');
+            if (!wrap || !content) return;
+            const txt = document.getElementById('mq-text')?.value || '';
+            const opts = ['a', 'b', 'c', 'd'].map((k) => document.getElementById('mq-opt-' + k)?.value || '');
+            const hasRich = /\[IMG|\[KOTAK\]|\*\*|\[[biu]\]/i.test(txt + ' ' + opts.join(' ')) || Boolean(mqCurrentMainImageUrl);
+            if (!hasRich) {
+                wrap.classList.add('hidden');
+                return;
+            }
+            const isMcq = document.getElementById('mq-type')?.value === 'MCQ';
+            const optsPreviewHtml = isMcq
+                ? `<div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;font-size:12.5px;">
+                    ${['A', 'B', 'C', 'D'].map((L, i) => `<div><strong>${L}.</strong> ${richFmt(opts[i])}</div>`).join('')}
+                   </div>`
+                : '';
+            const mainImgHtml = mqCurrentMainImageUrl
+                ? `<div style="margin:6px 0;text-align:center;"><img src="${escapeHtml(mqCurrentMainImageUrl)}" style="max-height:150px;max-width:100%;border:1px solid #cbd5e1;border-radius:4px;padding:3px;background:#fff;"></div>`
+                : '';
+            content.innerHTML = `<div>${richFmt(txt)}</div>${mainImgHtml}${optsPreviewHtml}`;
+            wrap.classList.remove('hidden');
+        }
+
+        function replaceSelectionInInput(inputEl, replacementText) {
+            if (!inputEl) return;
+            const start = typeof inputEl.selectionStart === 'number' ? inputEl.selectionStart : inputEl.value.length;
+            const end = typeof inputEl.selectionEnd === 'number' ? inputEl.selectionEnd : inputEl.value.length;
+            const before = inputEl.value.slice(0, start);
+            const after = inputEl.value.slice(end);
+            inputEl.value = before + replacementText + after;
+            const cursor = start + replacementText.length;
+            inputEl.focus();
+            try { inputEl.setSelectionRange(cursor, cursor); } catch (_) {}
+            refreshMqRichPreview();
+        }
+
+        function wrapSelectionInMqText(openTag, closeTag, placeholderTxt) {
+            const ta = document.getElementById('mq-text');
+            if (!ta) return;
+            const start = ta.selectionStart ?? 0;
+            const end = ta.selectionEnd ?? 0;
+            const selected = ta.value.slice(start, end) || placeholderTxt;
+            replaceSelectionInInput(ta, `${openTag}${selected}${closeTag}`);
+        }
+
+        async function insertInlineImageIntoField(fileOrBlob, targetInputEl) {
+            const target = targetInputEl || document.getElementById('mq-text');
+            const statusEl = document.getElementById('mq-img-upload-status');
+            const hVal = document.getElementById('mq-inline-img-size')?.value || '30';
+            if (statusEl) statusEl.textContent = '⏳ Memuat naik ikon gambar...';
+            try {
+                const url = await uploadInlineOrDiagramImage(fileOrBlob);
+                const token = `[IMG|h=${hVal}](${url})`;
+                replaceSelectionInInput(target, token);
+                if (statusEl) statusEl.textContent = '✓ Ikon gambar berjaya dimasukkan!';
+                setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 3000);
+            } catch (err) {
+                if (statusEl) statusEl.textContent = '';
+                window.alert('Gagal memuat naik gambar: ' + err.message);
+            }
+        }
+
+        document.getElementById('btn-rt-bold')?.addEventListener('click', () => wrapSelectionInMqText('**', '**', 'TEKS TEBAL'));
+        document.getElementById('btn-rt-italic')?.addEventListener('click', () => wrapSelectionInMqText('[i]', '[/i]', 'teks condong'));
+        document.getElementById('btn-rt-underline')?.addEventListener('click', () => wrapSelectionInMqText('[u]', '[/u]', 'teks bergaris'));
+        document.getElementById('btn-rt-box')?.addEventListener('click', () => wrapSelectionInMqText('[KOTAK]\n', '\n[/KOTAK]', 'Masukkan pernyataan berkotak di sini'));
+
+        document.getElementById('btn-rt-insert-img')?.addEventListener('click', () => {
+            mqPendingImageTargetEl = document.getElementById('mq-text');
+            document.getElementById('mq-inline-file-picker').click();
+        });
+
+        document.querySelectorAll('.mcq-opt-cam-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                mqPendingImageTargetEl = document.getElementById(btn.dataset.target);
+                document.getElementById('mq-inline-file-picker').click();
+            });
+        });
+
+        document.getElementById('mq-inline-file-picker')?.addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) await insertInlineImageIntoField(f, mqPendingImageTargetEl);
+        });
+
+        document.getElementById('btn-rt-paste-img')?.addEventListener('click', async () => {
+            const ta = document.getElementById('mq-text');
+            if (navigator.clipboard?.read) {
+                try {
+                    const items = await navigator.clipboard.read();
+                    for (const item of items) {
+                        const imgType = item.types.find((t) => t.startsWith('image/'));
+                        if (imgType) {
+                            const blob = await item.getType(imgType);
+                            await insertInlineImageIntoField(blob, ta);
+                            return;
+                        }
+                    }
+                    window.alert('Tiada gambar ditemui dalam Clipboard. Sila crop ikon guna Snipping Tool (Win + Shift + S) dahulu.');
+                    return;
+                } catch (_) {}
+            }
+            ta?.focus();
+            window.alert('Highlight perkataan yang mahu diganti dalam kotak teks dan tekan terus Ctrl + V pada papan kekunci.');
+        });
+
+        // Tampal Ctrl+V terus pada kotak Pernyataan Soalan ATAU kotak Pilihan A/B/C/D untuk ganti perkataan dengan gambar!
+        ['mq-text', 'mq-opt-a', 'mq-opt-b', 'mq-opt-c', 'mq-opt-d'].forEach((fieldId) => {
+            const el = document.getElementById(fieldId);
+            if (!el) return;
+            el.addEventListener('input', refreshMqRichPreview);
+            el.addEventListener('paste', (ev) => {
+                const items = ev.clipboardData?.items;
+                if (!items) return;
+                for (const item of items) {
+                    if (item.type.startsWith('image/')) {
+                        ev.preventDefault();
+                        const blob = item.getAsFile();
+                        if (blob) insertInlineImageIntoField(blob, el);
+                        return;
+                    }
+                }
+            });
+        });
+
+        document.getElementById('mq-main-img-inp')?.addEventListener('change', async (e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (!f) return;
+            const statusEl = document.getElementById('mq-img-upload-status');
+            if (statusEl) statusEl.textContent = '⏳ Memuat naik rajah utama...';
+            try {
+                mqCurrentMainImageUrl = await uploadInlineOrDiagramImage(f, 1200);
+                syncMqMainImageUI();
+                refreshMqRichPreview();
+                if (statusEl) statusEl.textContent = '✓ Rajah utama dilampirkan!';
+                setTimeout(() => { if (statusEl) statusEl.textContent = ''; }, 3000);
+            } catch (err) {
+                if (statusEl) statusEl.textContent = '';
+                window.alert('Gagal memuat naik rajah: ' + err.message);
+            }
+        });
+
+        document.getElementById('btn-mq-rm-main-img')?.addEventListener('click', () => {
+            mqCurrentMainImageUrl = '';
+            syncMqMainImageUI();
+            refreshMqRichPreview();
+        });
+
         document.getElementById('btn-open-manual-q').addEventListener('click', () => {
             document.getElementById('form-manual-q').reset();
             document.getElementById('mq-edit-id').value = '';
+            mqCurrentMainImageUrl = '';
+            syncMqMainImageUI();
             document.getElementById('mq-modal-title').textContent = '+ Simpan Soalan ke Bank Soalan';
             document.getElementById('mq-mcq-fields').classList.remove('hidden');
             document.getElementById('mq-rubric-field').classList.add('hidden');
             refreshMcqCorrectHighlight();
+            refreshMqRichPreview();
             document.getElementById('modal-manual-q').classList.remove('hidden');
         });
 
         function openEditQuestionModal(q) {
             document.getElementById('form-manual-q').reset();
             document.getElementById('mq-edit-id').value = q.id;
-            document.getElementById('mq-modal-title').textContent = '✏️ Kemas Kini Soalan & Skema Jawapan';
+            mqCurrentMainImageUrl = q.image_url || '';
+            syncMqMainImageUI();
+            document.getElementById('mq-modal-title').textContent = '✏️ Kemas Kini Soalan, Ikon Bergambar & Skema Jawapan';
             document.getElementById('mq-topic').value = q.topic || '';
             document.getElementById('mq-subtopic').value = q.subtopic || '';
             document.getElementById('mq-category').value = q.assessment_category || 'UJIAN TEORI';
@@ -2493,6 +2791,7 @@
             } else {
                 document.getElementById('mq-rubric').value = q.rubric || '';
             }
+            refreshMqRichPreview();
             document.getElementById('modal-manual-q').classList.remove('hidden');
         }
 
@@ -2514,6 +2813,7 @@
                 assessment_category: document.getElementById('mq-category').value,
                 question_type: qType,
                 question_text: document.getElementById('mq-text').value.trim(),
+                image_url: mqCurrentMainImageUrl || null,
                 option_a: qType === 'MCQ' ? document.getElementById('mq-opt-a').value.trim() : '',
                 option_b: qType === 'MCQ' ? document.getElementById('mq-opt-b').value.trim() : '',
                 option_c: qType === 'MCQ' ? document.getElementById('mq-opt-c').value.trim() : '',
@@ -2525,11 +2825,17 @@
             };
 
             if (editId) {
-                let upd = await supabaseClient.from('question_bank').update(row).eq('id', editId);
-                if (upd.error && String(upd.error.message || '').includes('is_shared')) {
-                    const copyRow = { ...row };
-                    delete copyRow.is_shared;
+                let copyRow = { ...row };
+                let upd = null;
+                for (let attempt = 0; attempt < 4; attempt++) {
                     upd = await supabaseClient.from('question_bank').update(copyRow).eq('id', editId);
+                    if (!upd.error) break;
+                    const msg = String(upd.error.message || '');
+                    let stripped = false;
+                    ['is_shared', 'image_url'].forEach((col) => {
+                        if (msg.includes(col) && col in copyRow) { delete copyRow[col]; stripped = true; }
+                    });
+                    if (!stripped) break;
                 }
                 if (upd.error) { showToast(upd.error.message, false); return; }
                 document.getElementById('modal-manual-q').classList.add('hidden');
@@ -2780,7 +3086,7 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                             <span class="status-pill comp-a">${escapeHtml(q.topic)}</span>
                             <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                         </div>
-                        <div style="font-weight: 600;">${i + 1}. ${escapeHtml(q.question_text)}</div>
+                        <div style="font-weight: 600; white-space: pre-line; line-height: 1.52;">${i + 1}. ${richFmt(q.question_text)}</div>
                     </div>
                     <button type="button" class="btn btn-sm btn-danger-outline">Keluarkan</button>
                 `;
@@ -3171,6 +3477,7 @@ Pulangkan JSON sahaja:
                     draftAssignedSubjects.splice(idx, 1);
                     renderProfileAssignedTags();
                     renderProfileCatalogPicker();
+                    persistAssignedSubjectsImmediate(true);
                 });
                 box.appendChild(span);
             });
@@ -3218,6 +3525,7 @@ Pulangkan JSON sahaja:
                     }
                     renderProfileAssignedTags();
                     renderProfileCatalogPicker();
+                    persistAssignedSubjectsImmediate(true);
                 });
                 tbody.appendChild(tr);
             });
@@ -3228,32 +3536,14 @@ Pulangkan JSON sahaja:
         });
         document.getElementById('prof-flt-search').addEventListener('input', renderProfileCatalogPicker);
 
-        document.getElementById('form-inpage-profile').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const btn = document.getElementById('btn-save-inpage-profile');
-            const newName = document.getElementById('prof-full-name').value.trim().toUpperCase();
-            btn.disabled = true;
-            btn.textContent = '⏳ Menyimpan...';
-
-            const { error } = await supabaseClient
-                .from('profiles')
-                .update({
-                    full_name: newName,
-                    assigned_subjects: draftAssignedSubjects
-                })
-                .eq('id', currentUserId);
-
-            btn.disabled = false;
-            btn.textContent = '💾 Simpan Profil & Subjek';
-
-            if (error) {
-                showToast('Gagal menyimpan profil: ' + error.message, false);
-                return;
-            }
-
-            staffProfile.full_name = newName;
+        async function persistAssignedSubjectsImmediate(silent = false) {
+            if (!staffProfile) return;
+            const newName = (document.getElementById('prof-full-name')?.value || staffProfile.full_name || '').trim().toUpperCase();
+            staffProfile.full_name = newName || staffProfile.full_name;
             staffProfile.assigned_subjects = [...draftAssignedSubjects];
-            const dispEl2 = document.getElementById('user-display-name'); if (dispEl2) dispEl2.textContent = newName;
+            try {
+                localStorage.setItem('sas_assigned_subjects_' + currentUserId, JSON.stringify(draftAssignedSubjects));
+            } catch (_) {}
 
             const pillBox = document.getElementById('lecturer-assigned-pills');
             if (pillBox) {
@@ -3261,10 +3551,32 @@ Pulangkan JSON sahaja:
                     ? draftAssignedSubjects.map((s) => `<span class="status-pill comp-a">${escapeHtml(s)}</span>`).join('')
                     : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan.</span>';
             }
-
             renderCatalogTable();
             populateQBankSubjectDropdown();
-            showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan! Akses Bank Soalan dikemas kini.');
+
+            const { error } = await supabaseClient
+                .from('profiles')
+                .update({
+                    full_name: staffProfile.full_name,
+                    assigned_subjects: draftAssignedSubjects
+                })
+                .eq('id', currentUserId);
+
+            if (error && !silent) {
+                showToast('Subjek diaktifkan pada peranti ini (Nota DB: ' + error.message + ')', true);
+            } else if (!silent) {
+                showToast('✓ Profil pengajar & senarai subjek diajar berjaya disimpan! Akses Bank Soalan dikemas kini.');
+            }
+        }
+
+        document.getElementById('form-inpage-profile').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-save-inpage-profile');
+            btn.disabled = true;
+            btn.textContent = '⏳ Menyimpan...';
+            await persistAssignedSubjectsImmediate(false);
+            btn.disabled = false;
+            btn.textContent = '💾 Simpan Profil & Subjek';
         });
 
 
