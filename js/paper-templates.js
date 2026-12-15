@@ -1,6 +1,6 @@
-// js/paper-templates.js (v24 - Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v25 - Imej Sebaris + Kotak Pernyataan +  Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 24;
+    const VERSION = 25;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -99,19 +99,65 @@ window.SAS_PAPER_TEMPLATES = (function () {
     // =====================================================================
     // UTILITI SOALAN ISI TEMPAT KOSONG (TAIP TERUS DI ATAS GARISAN JAWAPAN)
     // =====================================================================
+    function stripInlineImgTokens(text) {
+        return String(text ?? '').replace(/\[IMG(?:\|h=\d+)?\]\([^)\s]+\)/gi, ' ');
+    }
+
     function getBlankRegex() {
         // Padankan 3+ underscore; gabungkan jika garisan panjang terputus baris baru tanpa perkataan/koma di tengah
         return /_{3,}(?:[ \t]*\r?\n[ \t]*_{3,})*/g;
     }
 
     function countInlineBlanks(text) {
-        const matches = String(text || '').match(getBlankRegex());
+        const matches = stripInlineImgTokens(text).match(getBlankRegex());
         return matches ? matches.length : 0;
     }
 
     function hasInlineBlanks(q) {
         if (!q || (q.question_type || 'MCQ') !== 'STRUKTUR_TEKS') return false;
         return countInlineBlanks(q.question_text) > 0;
+    }
+
+    // Pemformat Teks Kaya Selamat: Menyokong [KOTAK]...[/KOTAK], [IMG|h=32](url), **tebal**, __garis bawah__, [i]condong[/i]
+    function renderRichTextSegment(rawStr) {
+        let s = esc(rawStr);
+
+        // 1. Imej sebaris atau rajah penuh: [IMG|h=32](https://...) atau [IMG](https://...)
+        s = s.replace(/\[IMG(?:\|h=(\d+))?\]\((https?:\/\/[^)\s&]+(?:&amp;[^)\s&]+)*)\)/gi, (_, hStr, escapedUrl) => {
+            const hNum = parseInt(hStr || '32', 10);
+            if (hNum >= 140) {
+                return `<img src="${escapedUrl}" alt="Rajah" class="sas-inline-img sas-block-img" style="max-height:${Math.min(hNum, 380)}px;">`;
+            }
+            const safeH = Math.max(16, Math.min(hNum, 139));
+            return `<img src="${escapedUrl}" alt="Ikon" class="sas-inline-img" style="height:${safeH}px;">`;
+        });
+
+        // 2. Kotak Pernyataan bersempadan hitam: [KOTAK]...[/KOTAK] (buang satu newline sejurus selepas/sebelum tag supaya tiada ruang kosong berlebihan)
+        s = s.replace(/\[KOTAK\]\r?\n?([\s\S]*?)\r?\n?\[\/KOTAK\]\r?\n?/gi, (_, inner) => {
+            return `<div class="sas-stmt-box">${inner}</div>`;
+        });
+
+        // 3. Teks Tebal (**teks** atau [b]teks[/b])
+        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/\[b\]([\s\S]*?)\[\/b\]/gi, '<strong>$1</strong>');
+
+        // 4. Garis Bawah (__teks__ hanya jika ada huruf/nombor di dalamnya, atau [u]teks[/u])
+        s = s.replace(/__([^_\n]*[a-zA-Z0-9][^_\n]*)__/g, '<u>$1</u>');
+        s = s.replace(/\[u\]([\s\S]*?)\[\/u\]/gi, '<u>$1</u>');
+
+        // 5. Condong / Italic ([i]teks[/i])
+        s = s.replace(/\[i\]([\s\S]*?)\[\/i\]/gi, '<em>$1</em>');
+
+        return s;
+    }
+
+    function renderRichTextHtml(rawText) {
+        return renderRichTextSegment(String(rawText ?? ''));
+    }
+
+    function hasRichMedia(rawText) {
+        const t = String(rawText ?? '');
+        return /\[IMG(?:\|h=\d+)?\]\(https?:\/\//i.test(t) || /\[KOTAK\]/i.test(t);
     }
 
     function parseSavedBlanks(savedAns, numBlanks) {
@@ -137,14 +183,23 @@ window.SAS_PAPER_TEMPLATES = (function () {
 
     function renderInlineBlanksHtml(questionText, valuesArr = [], opts = {}) {
         const raw = String(questionText ?? '');
+        // Lindungi token [IMG...](...) dahulu supaya underscore di dalam URL gambar tidak dianggap garisan kosong
+        const imgPlaceholders = [];
+        const safeRaw = raw.replace(/\[IMG(?:\|h=\d+)?\]\([^)\s]+\)/gi, (m) => {
+            const key = `@@SASIMG${imgPlaceholders.length}@@`;
+            imgPlaceholders.push(m);
+            return key;
+        });
+        const restoreImgs = (seg) => seg.replace(/@@SASIMG(\d+)@@/g, (_, idx) => imgPlaceholders[Number(idx)] || '');
+
         const re = getBlankRegex();
         let lastIdx = 0;
         let bIdx = 0;
         let html = '';
         let match;
 
-        while ((match = re.exec(raw)) !== null) {
-            html += esc(raw.slice(lastIdx, match.index));
+        while ((match = re.exec(safeRaw)) !== null) {
+            html += renderRichTextSegment(restoreImgs(safeRaw.slice(lastIdx, match.index)));
             const token = match[0].replace(/\s+/g, '');
             const val = String(valuesArr[bIdx] ?? '');
             if (opts.mode === 'print') {
@@ -158,7 +213,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
             bIdx++;
             lastIdx = re.lastIndex;
         }
-        html += esc(raw.slice(lastIdx));
+        html += renderRichTextSegment(restoreImgs(safeRaw.slice(lastIdx)));
         return html;
     }
 
@@ -428,10 +483,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v24')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v25')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23', 'sas-ilkbs-paper-styles-v24'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v24';
+        st.id = 'sas-ilkbs-paper-styles-v25';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -536,6 +591,33 @@ window.SAS_PAPER_TEMPLATES = (function () {
             }
             .jpk-chk-rem-inp:focus { background: #dbeafe; border-bottom: 2px solid #1d4ed8; }
             @media print { .jpk-chk-rem-inp { background: transparent !important; } }
+
+            /* Gaya Imej Sebaris (Inline Icons), Kotak Pernyataan & Format Teks Soalan */
+            .sas-stmt-box {
+                border: 1.8px solid #000000;
+                padding: 9px 14px;
+                margin: 4px 0 10px;
+                background: #ffffff;
+                color: #000000;
+                line-height: 1.5;
+                white-space: pre-line;
+            }
+            .sas-inline-img {
+                display: inline-block;
+                vertical-align: middle;
+                max-width: 100%;
+                width: auto;
+                object-fit: contain;
+                margin: 2px 4px;
+                border-radius: 2px;
+            }
+            .sas-inline-img.sas-block-img {
+                display: block;
+                margin: 8px auto;
+                border: 1px solid #cbd5e1;
+                padding: 3px;
+                background: #ffffff;
+            }
 
             /* Input Jawapan Pelajar Tepat Di Atas Garisan Tempat Kosong */
             .sas-inline-blank-inp {
@@ -1268,7 +1350,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
             if (shouldSkipJpkAutoSection(q, exam)) return '';
             return `
                 <div style="margin:8px 0 12px;padding:0 10px;font-size:13px;color:#000;line-height:1.45;">
-                    <div style="font-weight:700;white-space:pre-line;">${esc(q.question_text || '')}</div>
+                    <div style="font-weight:700;white-space:pre-line;">${renderRichTextHtml(q.question_text || '')}</div>
                     ${q.rubric ? `<div style="margin-top:6px;padding:6px 10px;border:1px solid #000;font-weight:700;text-align:center;">${esc(q.rubric)}</div>` : ''}
                     ${q.image_url ? `<div style="margin-top:8px;text-align:center;"><img src="${esc(q.image_url)}" style="max-height:200px;max-width:100%;border:1px solid #ccc;padding:4px;background:#fff;"></div>` : ''}
                 </div>
@@ -1284,7 +1366,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         <td style="width:105px;border:1.2px solid #000;background:#e5e7eb;font-weight:800;text-align:center;padding:5px;">BAHAGIAN</td>
                         <td rowspan="2" style="border:1.2px solid #000;padding:9px 14px;vertical-align:top;">
                             <div style="font-weight:800;text-transform:uppercase;margin-bottom:3px;">${esc(headTitle)}</div>
-                            <div style="white-space:pre-line;line-height:1.45;">${esc(bodyDesc)}</div>
+                            <div style="white-space:pre-line;line-height:1.45;">${renderRichTextHtml(bodyDesc)}</div>
                             ${q.rubric ? `<div style="margin-top:8px;padding:6px 10px;border:1.2px solid #000;background:#f8fafc;font-weight:700;text-align:center;">${esc(q.rubric)}</div>` : ''}
                         </td>
                     </tr>
@@ -1788,6 +1870,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
         countInlineBlanks,
         hasInlineBlanks,
         parseSavedBlanks,
+        renderRichTextHtml,
+        hasRichMedia,
         renderInlineBlanksHtml,
         encodeJpkSubModules,
         isAntiCheatEnabled,
