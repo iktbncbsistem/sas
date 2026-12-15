@@ -367,6 +367,65 @@
                 border-bottom: 2px solid #0969da;
             }
         }
+        /* =========================================================
+           PUSAT TUNGGAL PROFIL PENGAJAR, KATALOG SUBJEK & TANDATANGAN (v17)
+           ========================================================= */
+        .prof-studio-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 1fr;
+            gap: 18px;
+            align-items: start;
+        }
+        @media (max-width: 980px) {
+            .prof-studio-grid { grid-template-columns: 1fr; }
+        }
+        .prof-card-sec {
+            border: 1px solid #d0d7de;
+            border-radius: 8px;
+            background: #ffffff;
+            overflow: hidden;
+        }
+        .prof-card-hdr {
+            background: #f6f8fa;
+            border-bottom: 1px solid #d0d7de;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1f2328;
+        }
+        .prof-card-body { padding: 14px; }
+        .prof-cat-table-wrap {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #d0d7de;
+            border-radius: 6px;
+        }
+        .prof-cat-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12.5px;
+        }
+        .prof-cat-table th, .prof-cat-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid #e5e7eb;
+            text-align: left;
+            vertical-align: middle;
+        }
+        .prof-cat-table th {
+            position: sticky;
+            top: 0;
+            background: #f6f8fa;
+            font-weight: 700;
+            font-size: 11.5px;
+            color: #57606a;
+            z-index: 2;
+        }
+        .prof-cat-table tbody tr:hover { background: #f0f8ff; }
     </style>
 </head>
 <body>
@@ -639,106 +698,167 @@
         </div>
     </div>
 
-    <!-- MODAL LENGKAP PROFIL PENGAJAR & SUBJEK -->
+    <!-- PUSAT TUNGGAL PROFIL PENGAJAR, KATALOG SUBJEK & TANDATANGAN DIGITAL (v17) -->
     <div id="sig-modal" class="modal-backdrop hidden">
-        <div class="modal-box" style="max-width: 720px; max-height: 92vh; overflow-y: auto;">
-            <div class="modal-head">
-                <h3>👤 Profil Pengajar &amp; Senarai Subjek Diajar</h3>
+        <div class="modal-box" style="max-width: 1120px; max-height: 94vh; overflow-y: auto;">
+            <div class="modal-head" style="position:sticky;top:0;z-index:10;background:#f6f8fa;">
+                <div>
+                    <h3 style="margin:0;">👤 Pusat Profil Pegawai, Subjek Kurikulum &amp; Tandatangan Rasmi</h3>
+                    <div style="font-size:11.5px;color:#57606a;margin-top:2px;">Tetapan tunggal untuk Dashboard Pengajar, Verifikasi PVS &amp; Akses Bank Soalan</div>
+                </div>
                 <button type="button" id="btn-close-sig-modal" class="btn-icon">&times;</button>
             </div>
-            <div class="modal-body" style="display: flex; flex-direction: column; gap: 12px;">
-                <div style="display: grid; grid-template-columns: 200px 1fr; gap: 10px; align-items: center;">
-                    <label style="font-weight: 700;">Jenis Kad Pengenalan <span style="color:#dc2626;">*</span></label>
-                    <input type="text" id="prof-id-type" value="MYKAD" disabled style="background:#e5e7eb;color:#374151;font-weight:600;">
-
-                    <label style="font-weight: 700;">No. Kad Pengenalan</label>
-                    <input type="text" id="prof-ic-number" maxlength="14" placeholder="cth: 740501066221">
-
-                    <label style="font-weight: 700;">Gelaran <span style="color:#dc2626;">*</span></label>
-                    <select id="prof-salutation">
-                        <option value="Encik">Encik</option>
-                        <option value="Puan">Puan</option>
-                        <option value="Cik">Cik</option>
-                        <option value="Ts.">Ts.</option>
-                        <option value="Ir.">Ir.</option>
-                        <option value="Dr.">Dr.</option>
-                        <option value="Hj.">Hj.</option>
-                        <option value="Hjh.">Hjh.</option>
-                    </select>
-
-                    <label style="font-weight: 700;">Nama Penuh <span style="color:#dc2626;">*</span></label>
-                    <input type="text" id="prof-full-name" required style="text-transform: uppercase;">
-
-                    <label style="font-weight: 700;">Jantina <span style="color:#dc2626;">*</span></label>
-                    <select id="prof-gender">
-                        <option value="Lelaki">Lelaki</option>
-                        <option value="Perempuan">Perempuan</option>
-                    </select>
-
-                    <label style="font-weight: 700;">Bangsa <span style="color:#dc2626;">*</span></label>
-                    <select id="prof-race">
-                        <option value="Melayu">Melayu</option>
-                        <option value="Cina">Cina</option>
-                        <option value="India">India</option>
-                        <option value="Bumiputera Sabah">Bumiputera Sabah</option>
-                        <option value="Bumiputera Sarawak">Bumiputera Sarawak</option>
-                        <option value="Lain-lain">Lain-lain</option>
-                    </select>
-
-                    <label style="font-weight: 700;">Agama</label>
-                    <select id="prof-religion">
-                        <option value="Islam">Islam</option>
-                        <option value="Buddha">Buddha</option>
-                        <option value="Hindu">Hindu</option>
-                        <option value="Kristian">Kristian</option>
-                        <option value="Lain-lain">Lain-lain</option>
-                    </select>
-
-                    <label style="font-weight: 700;">Kewarganegaraan</label>
-                    <select id="prof-nationality">
-                        <option value="Malaysia">Malaysia</option>
-                        <option value="Bukan Warganegara">Bukan Warganegara</option>
-                    </select>
-
-                    <label style="font-weight: 700;">Gambar</label>
-                    <div style="display: flex; align-items: center; gap: 10px;">
-                        <input type="file" id="prof-avatar-file" accept="image/*">
-                        <img id="prof-avatar-preview" src="" alt="Gambar Profil" class="hidden" style="width:44px;height:44px;border-radius:6px;object-fit:cover;border:1px solid #cbd5e1;">
-                    </div>
-
-                    <label style="font-weight: 700; align-self: start; padding-top: 8px;">Subjek <span style="color:#dc2626;">*</span></label>
-                    <div>
-                        <div id="prof-subjects-box" style="position:relative;min-height:46px;border:1px solid #cbd5e1;border-radius:6px;padding:8px 30px 8px 8px;background:#fff;display:flex;flex-direction:column;gap:6px;">
-                            <button type="button" id="btn-clear-all-subjects" title="Kosongkan semua subjek" style="position:absolute;top:8px;right:8px;background:none;border:none;color:#64748b;font-size:16px;font-weight:700;cursor:pointer;">&times;</button>
-                            <div id="prof-subjects-tags" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+            <div class="modal-body">
+                <div class="prof-studio-grid">
+                    <!-- LAJUR KIRI: MAKLUMAT PERIBADI PEGAWAI & TANDATANGAN DIGITAL -->
+                    <div class="prof-card-sec">
+                        <div class="prof-card-hdr">
+                            <span>🪪 Butiran Pegawai &amp; Tandatangan Pengesahan</span>
+                            <span class="gh-pill" style="background:#dafbe1;color:#1a7f37;border-color:rgba(26,127,55,0.25);">Cetakan Kertas Rasmi</span>
                         </div>
-                        <div style="display:flex;gap:6px;margin-top:6px;">
-                            <input type="text" id="prof-subject-input" list="ref-subjects-datalist" placeholder="Taip kod & nama subjek (cth: USK 3311 SAINS KEJURUTERAAN 1 (Versi 2018))" style="flex:1;font-size:12.5px;">
-                            <datalist id="ref-subjects-datalist"></datalist>
-                            <button type="button" id="btn-add-prof-subject" class="btn btn-sm btn-primary">+ Tambah Subjek</button>
-                        </div>
-                        <div style="font-size:11.5px;color:#64748b;margin-top:4px;">
-                            * Hanya subjek yang disenaraikan di dalam kotak ini sahaja akan dipaparkan pada skrin anda.
+                        <div class="prof-card-body">
+                            <div style="display: grid; grid-template-columns: 165px 1fr; gap: 9px 10px; align-items: center; font-size: 13px;">
+                                <label style="font-weight: 700;">Jenis Pengenalan <span style="color:#dc2626;">*</span></label>
+                                <input type="text" id="prof-id-type" value="MYKAD" disabled style="background:#e5e7eb;color:#374151;font-weight:600;">
+
+                                <label style="font-weight: 700;">No. Kad Pengenalan</label>
+                                <input type="text" id="prof-ic-number" maxlength="14" placeholder="cth: 740501066221">
+
+                                <label style="font-weight: 700;">Gelaran <span style="color:#dc2626;">*</span></label>
+                                <select id="prof-salutation">
+                                    <option value="Encik">Encik</option>
+                                    <option value="Puan">Puan</option>
+                                    <option value="Cik">Cik</option>
+                                    <option value="Ts.">Ts.</option>
+                                    <option value="Ir.">Ir.</option>
+                                    <option value="Dr.">Dr.</option>
+                                    <option value="Hj.">Hj.</option>
+                                    <option value="Hjh.">Hjh.</option>
+                                </select>
+
+                                <label style="font-weight: 700;">Nama Penuh <span style="color:#dc2626;">*</span></label>
+                                <input type="text" id="prof-full-name" required style="text-transform: uppercase;">
+
+                                <label style="font-weight: 700;">Cop Jawatan Rasmi</label>
+                                <input type="text" id="prof-job-title" placeholder="PENGAJAR SUBJEK (PS)" style="text-transform: uppercase;">
+
+                                <label style="font-weight: 700;">Jantina &amp; Bangsa</label>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                                    <select id="prof-gender">
+                                        <option value="Lelaki">Lelaki</option>
+                                        <option value="Perempuan">Perempuan</option>
+                                    </select>
+                                    <select id="prof-race">
+                                        <option value="Melayu">Melayu</option>
+                                        <option value="Cina">Cina</option>
+                                        <option value="India">India</option>
+                                        <option value="Bumiputera Sabah">Bumiputera Sabah</option>
+                                        <option value="Bumiputera Sarawak">Bumiputera Sarawak</option>
+                                        <option value="Lain-lain">Lain-lain</option>
+                                    </select>
+                                </div>
+
+                                <label style="font-weight: 700;">Agama &amp; Warganegara</label>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                                    <select id="prof-religion">
+                                        <option value="Islam">Islam</option>
+                                        <option value="Buddha">Buddha</option>
+                                        <option value="Hindu">Hindu</option>
+                                        <option value="Kristian">Kristian</option>
+                                        <option value="Lain-lain">Lain-lain</option>
+                                    </select>
+                                    <select id="prof-nationality">
+                                        <option value="Malaysia">Malaysia</option>
+                                        <option value="Bukan Warganegara">Bukan Warganegara</option>
+                                    </select>
+                                </div>
+
+                                <label style="font-weight: 700;">Gambar Profil</label>
+                                <div style="display: flex; align-items: center; gap: 10px;">
+                                    <input type="file" id="prof-avatar-file" accept="image/*" style="font-size:12px;">
+                                    <img id="prof-avatar-preview" src="" alt="Gambar Profil" class="hidden" style="width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid #cbd5e1;">
+                                </div>
+                            </div>
+
+                            <div style="border-top: 1px solid #e2e8f0; padding-top: 12px; margin-top: 14px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <strong style="font-size:12.5px;">✍️ Tandatangan Digital Rasmi (Pengesahan Kertas PS / PVS)</strong>
+                                    <button type="button" id="btn-clear-sig" class="btn btn-sm btn-outline">Padam Kanvas</button>
+                                </div>
+                                <div id="existing-sig-box" class="hidden" style="margin-bottom:6px;display:flex;align-items:center;gap:8px;">
+                                    <span style="font-size:11.5px;color:#57606a;">Tandatangan semasa:</span>
+                                    <img id="existing-sig-img" src="" alt="Tandatangan" style="max-height:48px;border:1px solid #cbd5e1;border-radius:4px;padding:3px;background:#fff;">
+                                </div>
+                                <canvas id="sig-canvas" width="440" height="105" style="width:100%;max-width:440px;height:105px;border:1.5px dashed #94a3b8;border-radius:6px;background:#f8fafc;cursor:crosshair;"></canvas>
+                            </div>
                         </div>
                     </div>
 
-                    <label style="font-weight: 700;">Cop Jawatan Rasmi</label>
-                    <input type="text" id="prof-job-title" placeholder="PENGAJAR SUBJEK (PS)" style="text-transform: uppercase;">
-                </div>
+                    <!-- LAJUR KANAN: PEMILIH SUBJEK TERUS DARIPADA KATALOG KURIKULUM -->
+                    <div class="prof-card-sec">
+                        <div class="prof-card-hdr">
+                            <span>📖 Subjek Yang Anda Ajar (<span id="prof-assigned-count">0</span> Dipilih)</span>
+                            <button type="button" id="btn-clear-all-subjects" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11.5px;">Kosongkan Semua</button>
+                        </div>
+                        <div class="prof-card-body">
+                            <div id="prof-subjects-box" style="min-height:56px;border:1px solid #cbd5e1;border-radius:6px;padding:8px 10px;background:#f8fafc;margin-bottom:12px;">
+                                <div id="prof-subjects-tags" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+                            </div>
 
-                <div style="border-top: 1px solid #e2e8f0; padding-top: 10px; margin-top: 4px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                        <strong style="font-size:12.5px;">Tandatangan Digital Rasmi (Untuk Pengesahan Kertas)</strong>
-                        <button type="button" id="btn-clear-sig" class="btn btn-sm btn-outline">Padam Kanvas</button>
+                            <div style="font-size:12px;font-weight:700;color:#1f2328;margin-bottom:6px;">
+                                Pilih Terus Daripada Katalog Kurikulum Rasmi (Sifar Ralat Kod Subjek):
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;margin-bottom:8px;">
+                                <select id="prof-cat-flt-prog" style="padding:5px 8px;font-size:12px;">
+                                    <option value="">-- Semua Program --</option>
+                                </select>
+                                <select id="prof-cat-flt-sem" style="padding:5px 8px;font-size:12px;">
+                                    <option value="">-- Semua Sem --</option>
+                                    <option value="Sem 1">Sem 1</option>
+                                    <option value="Sem 2">Sem 2</option>
+                                    <option value="Sem 3">Sem 3</option>
+                                    <option value="Sem 4">Sem 4</option>
+                                    <option value="Sem 5">Sem 5</option>
+                                    <option value="Sem 6">Sem 6</option>
+                                </select>
+                                <input type="text" id="prof-cat-flt-search" placeholder="Cari kod / nama subjek..." style="padding:5px 9px;font-size:12px;">
+                            </div>
+
+                            <div class="prof-cat-table-wrap">
+                                <table class="prof-cat-table">
+                                    <thead>
+                                        <tr>
+                                            <th style="width:105px;">Kod Subjek</th>
+                                            <th>Nama Subjek Kurikulum</th>
+                                            <th style="width:92px;text-align:right;">Tindakan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="prof-catalog-picker-tbody">
+                                        <tr><td colspan="3" style="text-align:center;padding:18px;color:#64748b;">Memuatkan Katalog Kurikulum...</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Fallback tambah manual jika subjek khas tiada dalam katalog -->
+                            <details style="margin-top:10px;font-size:12px;color:#57606a;">
+                                <summary style="cursor:pointer;font-weight:600;">Tiada dalam senarai katalog? Tambah kod subjek khas secara manual</summary>
+                                <div style="display:flex;gap:6px;margin-top:6px;">
+                                    <input type="text" id="prof-subject-input" list="ref-subjects-datalist" placeholder="cth: USK 3311 SAINS KEJURUTERAAN 1" style="flex:1;font-size:12px;">
+                                    <datalist id="ref-subjects-datalist"></datalist>
+                                    <button type="button" id="btn-add-prof-subject" class="btn btn-sm btn-outline">+ Tambah</button>
+                                </div>
+                            </details>
+
+                            <div style="font-size:11.5px;color:#57606a;margin-top:10px;background:#f0f8ff;border:1px solid #bfdbfe;border-radius:6px;padding:7px 10px;">
+                                ℹ️ Subjek yang dipilih di sini akan diaktifkan serentak pada <strong>Dashboard Pengajar</strong> dan <strong>Bank Soalan</strong> anda.
+                            </div>
+                        </div>
                     </div>
-                    <div id="existing-sig-box" class="hidden" style="margin-bottom:6px;">
-                        <img id="existing-sig-img" src="" alt="Tandatangan" style="max-height:56px;border:1px solid #cbd5e1;padding:4px;background:#fff;">
-                    </div>
-                    <canvas id="sig-canvas" width="440" height="110" style="width:100%;max-width:440px;height:110px;border:1.5px dashed #94a3b8;border-radius:6px;background:#f8fafc;cursor:crosshair;"></canvas>
                 </div>
             </div>
-            <div class="modal-foot">
-                <button type="button" id="btn-save-sig-profile" class="btn btn-primary">💾 Simpan Profil &amp; Subjek</button>
+            <div class="modal-foot" style="position:sticky;bottom:0;z-index:10;background:#f6f8fa;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <button type="button" id="btn-cancel-sig-modal" class="btn btn-outline">Batal</button>
+                <button type="button" id="btn-save-sig-profile" class="btn btn-primary">💾 Simpan Profil, Subjek &amp; Tandatangan</button>
             </div>
         </div>
     </div>
@@ -911,6 +1031,6 @@
 
     <script src="js/supabase-config.js"></script>
     <script src="js/paper-templates.js?v=25"></script>
-    <script src="js/lecturer.js?v=16"></script>
+    <script src="js/lecturer.js?v=17"></script>
 </body>
 </html>
