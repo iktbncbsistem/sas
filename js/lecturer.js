@@ -1,4 +1,4 @@
-// js/lecturer.js (v16 - Imej Sebaris + Kotak Pernyataan + Pilihan MCQ/Matching Bergambar + Kawalan Anti-Curang)
+// js/lecturer.js (v17 - Pusat Tunggal Profil Pegawai + Pemilih Katalog Subjek + Tandatangan + Anti-Curang)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -191,7 +191,14 @@ async function initLecturer() {
         religion: profile.religion || 'Islam',
         nationality: profile.nationality || 'Malaysia',
         avatar_url: profile.avatar_url || '',
-        assigned_subjects: Array.isArray(profile.assigned_subjects) ? profile.assigned_subjects : [],
+        assigned_subjects: (() => {
+            if (Array.isArray(profile.assigned_subjects) && profile.assigned_subjects.length) return profile.assigned_subjects;
+            try {
+                const cached = JSON.parse(localStorage.getItem('sas_assigned_subjects_' + session.user.id) || '[]');
+                if (Array.isArray(cached) && cached.length) return cached;
+            } catch (_) {}
+            return [];
+        })(),
         job_title: (profile.job_title || defaultJob).toUpperCase(),
         signature_url: profile.signature_url || ''
     };
@@ -228,43 +235,173 @@ function updateHeaderBar() {
     document.getElementById('lecturer-email').textContent = `(${staffProfile.email})`;
 }
 // ============================================================================
-// PROFIL PENGAJAR, TAG SUBJEK DIAJAR & TANDATANGAN DIGITAL
+// PUSAT TUNGGAL PROFIL PEGAWAI, PEMILIH KATALOG SUBJEK & TANDATANGAN DIGITAL (v17)
 // ============================================================================
+let profileCatalogSubjects = [];
+
+function getDraftSubjectLabel(entry) {
+    if (!entry) return '';
+    if (typeof entry === 'string') return entry.trim();
+    return String(entry.label || `${entry.code || entry.subject_code || ''} ${entry.name || entry.subject_name || ''}`).trim();
+}
+
+function getDraftSubjectCode(entry) {
+    if (!entry) return '';
+    if (typeof entry === 'object' && (entry.code || entry.subject_code)) {
+        return extractSubjectCode(entry.code || entry.subject_code);
+    }
+    return extractSubjectCode(getDraftSubjectLabel(entry));
+}
+
+function isSubjectInDraft(subjectCode) {
+    const target = extractSubjectCode(subjectCode);
+    if (!target) return false;
+    return draftAssignedSubjects.some((item) => {
+        const c = getDraftSubjectCode(item);
+        const lbl = getDraftSubjectLabel(item).toUpperCase();
+        return c === target || lbl === target || lbl.startsWith(target + ' ') || lbl.startsWith(target + '-');
+    });
+}
+
 function renderProfileSubjectTags() {
     const box = document.getElementById('prof-subjects-tags');
+    const countEl = document.getElementById('prof-assigned-count');
+    if (countEl) countEl.textContent = draftAssignedSubjects.length;
     if (!box) return;
     box.innerHTML = '';
     if (!draftAssignedSubjects.length) {
-        box.innerHTML = '<span style="color:#94a3b8;font-size:12px;padding:3px 4px;">Tiada subjek dipilih. Taip dan klik "+ Tambah Subjek" di bawah.</span>';
+        box.innerHTML = '<span style="color:#64748b;font-size:12px;padding:3px 4px;">Belum ada subjek dipilih. Klik butang <strong>"+ Pilih"</strong> pada senarai Katalog Kurikulum di bawah.</span>';
         return;
     }
     draftAssignedSubjects.forEach((subj, idx) => {
-        const label = typeof subj === 'string' ? subj : (subj.label || subj.code || '');
+        const label = getDraftSubjectLabel(subj);
         const tag = document.createElement('span');
-        tag.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:5px;padding:4px 10px;font-size:12.5px;font-weight:600;color:#1e293b;';
-        tag.innerHTML = `${escapeHtml(label)} <button type="button" style="background:none;border:none;color:#64748b;font-weight:800;font-size:14px;cursor:pointer;padding:0 2px;">&times;</button>`;
+        tag.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#ddf4ff;border:1px solid rgba(9,105,218,0.28);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;color:#0969da;';
+        tag.innerHTML = `<span>${escapeHtml(label)}</span><button type="button" title="Buang subjek ini" style="background:none;border:none;color:#0969da;font-weight:800;font-size:13px;cursor:pointer;padding:0 2px;line-height:1;">&times;</button>`;
         tag.querySelector('button').addEventListener('click', () => {
             draftAssignedSubjects.splice(idx, 1);
             renderProfileSubjectTags();
+            renderProfileCatalogPicker();
         });
         box.appendChild(tag);
     });
 }
 
+function renderProfileCatalogPicker() {
+    const tbody = document.getElementById('prof-catalog-picker-tbody');
+    if (!tbody) return;
+
+    const fp = document.getElementById('prof-cat-flt-prog')?.value || '';
+    const fs = document.getElementById('prof-cat-flt-sem')?.value || '';
+    const fq = (document.getElementById('prof-cat-flt-search')?.value || '').trim().toLowerCase();
+
+    if (!profileCatalogSubjects.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:18px;color:#64748b;">Belum ada subjek dalam Katalog Kurikulum. Admin boleh mengimport katalog di halaman Bank Soalan, atau tambah secara manual di bawah.</td></tr>';
+        return;
+    }
+
+    const filtered = profileCatalogSubjects.filter((s) => {
+        if (fp && s.course_code !== fp) return false;
+        if (fs && s.semester !== fs) return false;
+        if (fq && !`${s.subject_code} ${s.subject_name} ${s.course_code || ''} ${s.cocu_note || ''}`.toLowerCase().includes(fq)) return false;
+        return true;
+    });
+
+    if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;padding:18px;color:#64748b;">Tiada subjek sepadan dengan tapisan carian.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = '';
+    const seenCodes = new Set();
+    filtered.forEach((s) => {
+        const codeKey = String(s.subject_code || '').trim().toUpperCase();
+        if (!codeKey || seenCodes.has(codeKey)) return;
+        seenCodes.add(codeKey);
+
+        const fullLabel = `${s.subject_code} ${s.subject_name}`.trim();
+        const picked = isSubjectInDraft(codeKey);
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>
+                <strong style="color:#0969da;">${escapeHtml(s.subject_code)}</strong>
+                <div style="font-size:10.5px;color:#656d76;">${escapeHtml(s.course_code || '')}${s.semester ? ' • ' + escapeHtml(s.semester) : ''}</div>
+            </td>
+            <td>
+                <div style="font-weight:600;color:#1f2328;">${escapeHtml(s.subject_name)}</div>
+                ${s.cocu_note ? `<div style="font-size:11px;color:#656d76;">${escapeHtml(s.cocu_note)}</div>` : ''}
+            </td>
+            <td style="text-align:right;">
+                <button type="button" class="btn btn-sm ${picked ? 'btn-danger-outline' : 'btn-outline'}">
+                    ${picked ? '✓ Dipilih' : '+ Pilih'}
+                </button>
+            </td>
+        `;
+        tr.querySelector('button').addEventListener('click', () => {
+            if (picked) {
+                const target = extractSubjectCode(codeKey);
+                draftAssignedSubjects = draftAssignedSubjects.filter((item) => getDraftSubjectCode(item) !== target);
+            } else {
+                draftAssignedSubjects.push({ code: extractSubjectCode(codeKey), label: fullLabel });
+            }
+            renderProfileSubjectTags();
+            renderProfileCatalogPicker();
+        });
+        tbody.appendChild(tr);
+    });
+}
+
+async function loadProfileCatalogData() {
+    const [{ data: catSubs }, { data: exSubs }] = await Promise.all([
+        supabaseClient.from('program_subjects').select('course_code, semester, subject_code, subject_name, cocu_note').order('subject_code'),
+        supabaseClient.from('exams').select('subject_code, subject_name')
+    ]);
+    profileCatalogSubjects = catSubs || [];
+
+    const progSel = document.getElementById('prof-cat-flt-prog');
+    if (progSel) {
+        const curP = progSel.value;
+        progSel.innerHTML = '<option value="">-- Semua Program --</option>';
+        [...new Set(profileCatalogSubjects.map((s) => s.course_code).filter(Boolean))].sort().forEach((c) => {
+            progSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`);
+        });
+        if (curP && Array.from(progSel.options).some((o) => o.value === curP)) progSel.value = curP;
+    }
+
+    const dl = document.getElementById('ref-subjects-datalist');
+    if (dl) {
+        dl.innerHTML = '';
+        const seen = new Set();
+        [...profileCatalogSubjects, ...(exSubs || [])].forEach((x) => {
+            const lbl = `${x.subject_code || ''} ${x.subject_name || ''}`.trim();
+            if (lbl && !seen.has(lbl)) {
+                seen.add(lbl);
+                const opt = document.createElement('option');
+                opt.value = lbl;
+                dl.appendChild(opt);
+            }
+        });
+    }
+    renderProfileCatalogPicker();
+}
+
+['prof-cat-flt-prog', 'prof-cat-flt-sem'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', renderProfileCatalogPicker);
+});
+document.getElementById('prof-cat-flt-search')?.addEventListener('input', renderProfileCatalogPicker);
+
 function addSubjectToDraft() {
     const inp = document.getElementById('prof-subject-input');
-    const raw = inp.value.trim();
+    const raw = (inp?.value || '').trim().toUpperCase();
     if (!raw) return;
     const code = extractSubjectCode(raw);
-    const exists = draftAssignedSubjects.some((s) => {
-        const lbl = typeof s === 'string' ? s : s.label;
-        return lbl.toLowerCase() === raw.toLowerCase();
-    });
-    if (!exists) {
+    if (!isSubjectInDraft(code)) {
         draftAssignedSubjects.push({ code, label: raw });
         renderProfileSubjectTags();
+        renderProfileCatalogPicker();
     }
-    inp.value = '';
+    if (inp) inp.value = '';
 }
 
 document.getElementById('btn-add-prof-subject')?.addEventListener('click', addSubjectToDraft);
@@ -274,6 +411,7 @@ document.getElementById('prof-subject-input')?.addEventListener('keydown', (e) =
 document.getElementById('btn-clear-all-subjects')?.addEventListener('click', () => {
     draftAssignedSubjects = [];
     renderProfileSubjectTags();
+    renderProfileCatalogPicker();
 });
 
 function bindSignatureCanvas() {
@@ -351,26 +489,6 @@ document.getElementById('btn-open-sig-modal').addEventListener('click', async ()
     draftAssignedSubjects = JSON.parse(JSON.stringify(staffProfile.assigned_subjects || []));
     renderProfileSubjectTags();
 
-    // Cadangan autocomplete daripada subjek sedia ada dalam sistem
-    const dl = document.getElementById('ref-subjects-datalist');
-    if (dl) {
-        dl.innerHTML = '';
-        const [{ data: catSubs }, { data: exSubs }] = await Promise.all([
-            supabaseClient.from('program_subjects').select('subject_code, subject_name').order('subject_code'),
-            supabaseClient.from('exams').select('subject_code, subject_name')
-        ]);
-        const seen = new Set();
-        [...(catSubs || []), ...(exSubs || [])].forEach((x) => {
-            const lbl = `${x.subject_code || ''} ${x.subject_name || ''}`.trim();
-            if (lbl && !seen.has(lbl)) {
-                seen.add(lbl);
-                const opt = document.createElement('option');
-                opt.value = lbl;
-                dl.appendChild(opt);
-            }
-        });
-    }
-
     if (staffProfile.signature_url) {
         document.getElementById('existing-sig-img').src = staffProfile.signature_url;
         document.getElementById('existing-sig-box').classList.remove('hidden');
@@ -381,9 +499,21 @@ document.getElementById('btn-open-sig-modal').addEventListener('click', async ()
     clearSigCanvas();
     bindSignatureCanvas();
     document.getElementById('sig-modal').classList.remove('hidden');
+    await loadProfileCatalogData();
 });
 
-document.getElementById('btn-close-sig-modal').addEventListener('click', () => document.getElementById('sig-modal').classList.add('hidden'));
+const closeProfileModalHandler = () => {
+    document.getElementById('sig-modal').classList.add('hidden');
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('open_profile')) {
+        u.searchParams.delete('open_profile');
+        u.searchParams.delete('from_qb');
+        window.history.replaceState({}, '', u.toString());
+    }
+};
+
+document.getElementById('btn-close-sig-modal')?.addEventListener('click', closeProfileModalHandler);
+document.getElementById('btn-cancel-sig-modal')?.addEventListener('click', closeProfileModalHandler);
 document.getElementById('btn-clear-sig').addEventListener('click', clearSigCanvas);
 
 document.getElementById('btn-save-sig-profile').addEventListener('click', async () => {
@@ -396,7 +526,7 @@ document.getElementById('btn-save-sig-profile').addEventListener('click', async 
 
     const btn = document.getElementById('btn-save-sig-profile');
     btn.disabled = true;
-    btn.textContent = '⏳ Menyimpan profil & subjek...';
+    btn.textContent = '⏳ Menyimpan profil, subjek & tandatangan...';
 
     try {
         let avatarUrl = staffProfile.avatar_url || '';
@@ -445,19 +575,48 @@ document.getElementById('btn-save-sig-profile').addEventListener('click', async 
             signature_url: sigUrl || null
         };
 
-        const { error } = await supabaseClient.from('profiles').update(payload).eq('id', currentUserId);
-        if (error) throw new Error(error.message);
+        // Gelung simpanan kalis-skema sekiranya sesetengah lajur tambahan belum ditambah di Supabase
+        let copyPayload = { ...payload };
+        let saveErr = null;
+        for (let attempt = 0; attempt < 6; attempt++) {
+            const res = await supabaseClient.from('profiles').update(copyPayload).eq('id', currentUserId);
+            saveErr = res.error;
+            if (!saveErr) break;
+            const msg = String(saveErr.message || '');
+            const mCol = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation "profiles" does not exist/i);
+            if (mCol && mCol[1] in copyPayload) {
+                delete copyPayload[mCol[1]];
+                continue;
+            }
+            break;
+        }
+        if (saveErr) throw new Error(saveErr.message);
 
         Object.assign(staffProfile, payload);
+        try {
+            localStorage.setItem('sas_assigned_subjects_' + currentUserId, JSON.stringify(draftAssignedSubjects));
+            localStorage.setItem('sas_profile_updated_ts', JSON.stringify({
+                ts: Date.now(),
+                user_id: currentUserId
+            }));
+        } catch (_) {}
+
         updateHeaderBar();
-        document.getElementById('sig-modal').classList.add('hidden');
-        showAlert('Profil Pengajar & senarai subjek berjaya disimpan!', 'success');
+        const openedFromQb = new URLSearchParams(window.location.search).get('from_qb') === '1';
+        closeProfileModalHandler();
+
+        if (openedFromQb && window.opener) {
+            window.close();
+            return;
+        }
+
+        showAlert('✓ Profil Pegawai, subjek kurikulum & tandatangan rasmi berjaya disimpan!', 'success');
         await loadExams();
     } catch (err) {
         showAlert('Gagal menyimpan profil: ' + err.message);
     } finally {
         btn.disabled = false;
-        btn.textContent = '💾 Simpan Profil & Subjek';
+        btn.textContent = '💾 Simpan Profil, Subjek & Tandatangan';
     }
 });
 
