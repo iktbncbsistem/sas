@@ -476,6 +476,41 @@
             color: #fff;
             border-color: #1f2328;
         }
+        /* =========================================================
+           GAYA LENCANA IDENTITI SOALAN & MOD TAPISAN BERFOKUS (v3.3)
+           ========================================================= */
+        .qid-pill {
+            background: #1f2328; color: #ffffff; border: 1px solid #30363d;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px; letter-spacing: 0.2px;
+        }
+        .diff-low { background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.3); }
+        .diff-med { background: #ddf4ff; color: #0969da; border: 1px solid rgba(9,105,218,0.3); }
+        .diff-high { background: #ffebe9; color: #cf222e; border: 1px solid rgba(207,34,46,0.3); }
+        .vet-ok { background: #dafbe1; color: #116329; border: 1px solid #4ac26b; }
+        .vet-rev { background: #ffebe9; color: #cf222e; border: 1px solid rgba(207,34,46,0.35); }
+        .vet-draft { background: #f6f8fa; color: #57606a; border: 1px solid #d0d7de; }
+        .clo-pill { background: #fbefff; color: #8250df; border: 1px solid rgba(130,80,223,0.3); }
+        .ref-pill { background: #fff8c5; color: #9a6700; border: 1px solid rgba(154,103,0,0.3); }
+        .use-pill { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+        .filter-gate-card {
+            border: 1.5px dashed #80ccff; background: #f8fbff; border-radius: 8px;
+            padding: 26px 20px; text-align: center; color: var(--gh-text);
+        }
+        .topic-quick-chip {
+            display: inline-flex; align-items: center; gap: 5px;
+            padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+            background: #ffffff; color: var(--gh-accent); border: 1px solid #80ccff;
+            cursor: pointer; transition: all 0.15s;
+        }
+        .topic-quick-chip:hover { background: var(--gh-accent); color: #ffffff; border-color: var(--gh-accent); }
+        .qb-filter-grid {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-radius: 8px; padding: 12px;
+        }
+        @media (max-width: 960px) { .qb-filter-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 540px) { .qb-filter-grid { grid-template-columns: 1fr; } }
     </style>
 </head>
 <body>
@@ -497,7 +532,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.2</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.3</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -814,7 +849,7 @@
                                 <div>
                                     <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 4px;">2. Semester</label>
                                     <select id="qb-sel-sem">
-                                        <option value="">Semua Sem</option>
+                                        <option value="">-- Sila Pilih Sem --</option>
                                         <option value="Sem 1">Sem 1</option>
                                         <option value="Sem 2">Sem 2</option>
                                         <option value="Sem 3">Sem 3</option>
@@ -834,56 +869,93 @@
                     <div class="panel">
                         <div class="panel-header">
                             <h3 id="qb-active-heading">Koleksi Soalan Dalam Bank (0 soalan)</h3>
-                            <div style="display: flex; gap: 6px;">
-                                <button type="button" id="btn-select-all-filtered" class="btn btn-sm btn-outline">☑️ Pilih Semua Terpapar</button>
-                                <button type="button" id="btn-clear-selection" class="btn btn-sm btn-outline">Kosongkan Pilihan</button>
+                            <div style="display: flex; flex-wrap: wrap; gap: 6px;">
+                                <button type="button" id="btn-reset-qb-filters" class="btn btn-sm btn-outline" title="Set semula semua kotak penapis kepada Sila Pilih">↺ Reset Tapisan</button>
+                                <button type="button" id="btn-select-all-filtered" class="btn btn-sm btn-outline" disabled>☑️ Tandakan Terpapar ke Set</button>
+                                <button type="button" id="btn-clear-selection" class="btn btn-sm btn-outline">Kosongkan Set</button>
                             </div>
                         </div>
                         <div class="panel-body">
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px;">
+                            <div class="qb-filter-grid">
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Tajuk / Modul</label>
-                                    <select id="flt-topic"><option value="">Semua Tajuk</option></select>
+                                    <label style="font-size: 12px; font-weight: 600;">1. Tajuk / Modul</label>
+                                    <select id="flt-topic"><option value="">-- Sila Pilih Tajuk --</option></select>
                                 </div>
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Sub-Tajuk</label>
-                                    <select id="flt-subtopic"><option value="">Semua Sub-Tajuk</option></select>
+                                    <label style="font-size: 12px; font-weight: 600;">2. Sub-Tajuk</label>
+                                    <select id="flt-subtopic"><option value="">-- Sila Pilih Sub-Tajuk --</option></select>
                                 </div>
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Jenis Penilaian</label>
+                                    <label style="font-size: 12px; font-weight: 600;">3. Jenis Penilaian</label>
                                     <select id="flt-category">
-                                        <option value="">Semua Penilaian</option>
+                                        <option value="">-- Sila Pilih Penilaian --</option>
                                         <option value="KUIZ">1. Kuiz</option>
                                         <option value="TUGASAN">2. Tugasan</option>
                                         <option value="UJIAN TEORI">3. Ujian Teori</option>
                                         <option value="OTHER ASSESSMENT (OA)">4. Other Assessments (OA)</option>
                                         <option value="KERTAS KERJA">Kertas Kerja (Core Abilities)</option>
                                         <option value="PEPERIKSAAN AKHIR">Peperiksaan Akhir</option>
+                                        <option value="__ALL__">📋 Semua Jenis Penilaian</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Bentuk Soalan</label>
+                                    <label style="font-size: 12px; font-weight: 600;">4. Bentuk Soalan</label>
                                     <select id="flt-qtype">
-                                        <option value="">Semua Bentuk</option>
+                                        <option value="">-- Sila Pilih Bentuk --</option>
                                         <option value="MCQ">Objektif (A/B/C/D)</option>
                                         <option value="MATCHING">Padanan Garis</option>
                                         <option value="STRUKTUR_TEKS">Struktur / Isian</option>
                                         <option value="LUKISAN_KANVAS">Lukisan Kanvas</option>
                                         <option value="TULISAN_GAMBAR">Muat Naik Gambar/PDF</option>
+                                        <option value="__ALL__">📋 Semua Bentuk Soalan</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Tahap Perkongsian</label>
+                                    <label style="font-size: 12px; font-weight: 600;">5. Aras Kesukaran &amp; Bloom</label>
+                                    <select id="flt-difficulty">
+                                        <option value="">-- Sila Pilih Aras --</option>
+                                        <option value="RENDAH">🟢 Rendah (C1–C2: Mengingat/Memahami)</option>
+                                        <option value="SEDERHANA">🔵 Sederhana (C3–C4: Aplikasi/Analisis)</option>
+                                        <option value="TINGGI">🔴 Tinggi (C5–C6: Menilai/Mencipta)</option>
+                                        <option value="C1">C1 — Mengingat</option>
+                                        <option value="C2">C2 — Memahami</option>
+                                        <option value="C3">C3 — Mengaplikasi</option>
+                                        <option value="C4">C4 — Menganalisis</option>
+                                        <option value="C5">C5 — Menilai</option>
+                                        <option value="C6">C6 — Mencipta</option>
+                                        <option value="__ALL__">📋 Semua Aras Kesukaran</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size: 12px; font-weight: 600;">6. Status Verifikasi (PVS)</label>
+                                    <select id="flt-vetting">
+                                        <option value="">-- Sila Pilih Status --</option>
+                                        <option value="DISAHKAN">✅ Disahkan PVS / KJ</option>
+                                        <option value="DRAF">📝 Draf Pengajar</option>
+                                        <option value="SEMAKAN">⚠️ Perlu Semakan Semula</option>
+                                        <option value="__ALL__">📋 Semua Status Verifikasi</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size: 12px; font-weight: 600;">7. CLO / Work Activity &amp; Kongsi</label>
                                     <select id="flt-visibility">
-                                        <option value="">Semua (Kongsi + Saya)</option>
-                                        <option value="SHARED">🌐 Kongsi (Subjek Ini)</option>
-                                        <option value="MINE">👤 Soalan Saya Sahaja</option>
-                                        <option value="PRIVATE">🔒 Persendirian Saya</option>
+                                        <option value="">-- Sila Pilih Skop / CLO --</option>
+                                        <optgroup label="Tahap Perkongsian">
+                                            <option value="SHARED">🌐 Kongsi (Subjek Ini)</option>
+                                            <option value="MINE">👤 Soalan Saya Sahaja</option>
+                                            <option value="PRIVATE">🔒 Persendirian Saya</option>
+                                        </optgroup>
+                                        <optgroup id="flt-clo-optgroup" label="Pemetaan CLO / Work Activity (WA)">
+                                            <option value="CLO:CLO1">🎯 CLO1 / WA1</option>
+                                            <option value="CLO:CLO2">🎯 CLO2 / WA2</option>
+                                            <option value="CLO:CLO3">🎯 CLO3 / WA3</option>
+                                        </optgroup>
+                                        <option value="__ALL__">📋 Semua Skop Perkongsian</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <label style="font-size: 12px; font-weight: 600;">Carian Teks</label>
-                                    <input type="text" id="flt-keyword" placeholder="Cari kata kunci soalan...">
+                                    <label style="font-size: 12px; font-weight: 600;">8. Carian Kod ID / Kata Kunci</label>
+                                    <input type="text" id="flt-keyword" placeholder="cth: Q004, WIM, atau teks soalan...">
                                 </div>
                             </div>
 
@@ -1265,6 +1337,56 @@
                             </div>
                         </div>
 
+                        <!-- BARIS IDENTITI SOALAN (JSU / BLOOM / CLO / RUJUKAN WIM / STATUS PVS) -->
+                        <div style="background:var(--gh-bg-subtle);border:1px solid var(--gh-border);border-radius:8px;padding:11px 13px;margin-bottom:12px;">
+                            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                                <span style="font-size:12px;font-weight:700;color:var(--gh-accent);">🏷️ Identiti Item Penilaian (JSU, Taksonomi Bloom, CLO/WA &amp; Rujukan WIM)</span>
+                                <span id="mq-auto-code-badge" class="status-pill qid-pill">ID: AUTO</span>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1.15fr 0.85fr 1fr 1fr;gap:10px;">
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label style="font-size:11.5px;">Aras Taksonomi Bloom</label>
+                                    <select id="mq-bloom">
+                                        <option value="C1">C1 — Mengingat (Rendah)</option>
+                                        <option value="C2" selected>C2 — Memahami (Rendah)</option>
+                                        <option value="C3">C3 — Mengaplikasi (Sederhana)</option>
+                                        <option value="C4">C4 — Menganalisis (Sederhana)</option>
+                                        <option value="C5">C5 — Menilai (Tinggi)</option>
+                                        <option value="C6">C6 — Mencipta (Tinggi)</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label style="font-size:11.5px;">Aras Kesukaran</label>
+                                    <select id="mq-difficulty">
+                                        <option value="RENDAH" selected>🟢 Rendah</option>
+                                        <option value="SEDERHANA">🔵 Sederhana</option>
+                                        <option value="TINGGI">🔴 Tinggi</option>
+                                    </select>
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label style="font-size:11.5px;">CLO / Work Activity (WA)</label>
+                                    <input type="text" id="mq-clo" list="dl-clos" placeholder="cth: CLO1 atau WA01">
+                                    <datalist id="dl-clos">
+                                        <option value="CLO1"></option><option value="CLO2"></option><option value="CLO3"></option>
+                                        <option value="WA1"></option><option value="WA2"></option><option value="WA3"></option>
+                                        <option value="CA01"></option><option value="CA02"></option>
+                                    </datalist>
+                                </div>
+                                <div class="form-group" style="margin-bottom:0;">
+                                    <label style="font-size:11.5px;">Status Verifikasi Kualiti</label>
+                                    <select id="mq-vetting">
+                                        <option value="DRAF" selected>📝 Draf Pengajar</option>
+                                        <option value="DISAHKAN">✅ Disahkan PVS / KJ</option>
+                                        <option value="SEMAKAN">⚠️ Perlu Semakan</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
+                                <label style="font-size:11.5px;">Rujukan Sumber WIM / Kertas Penerangan / Nota Muka Surat (Pilihan — memudahkan semakan skema)</label>
+                                <input type="text" id="mq-source-ref" placeholder="cth: Kertas Penerangan UIT1111/M02/P(1/3) m/s 12">
+                            </div>
+                        </div>
+
                         <div class="form-group">
                             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:5px;">
                                 <label style="margin:0;">Pernyataan Soalan * <span style="font-weight:400;font-size:12px;color:var(--gh-muted);">(Highlight perkataan &amp; tekan <strong>Ctrl+V</strong> untuk ganti terus dengan ikon gambar)</span></label>
@@ -1407,6 +1529,16 @@
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div class="form-group">
+                        <label>CLO / Work Activity Lalai (Pilihan)</label>
+                        <input type="text" id="up-clo" placeholder="cth: CLO1 atau WA1 (AI akan auto-anggar Bloom C1–C6)">
+                    </div>
+                    <div class="form-group">
+                        <label>Rujukan Sumber WIM / Dokumen (Pilihan)</label>
+                        <input type="text" id="up-source-ref" placeholder="cth: WIM M02/P(1/3)">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
                         <label>Tahap Perkongsian Soalan</label>
                         <select id="up-shared">
                             <option value="true" selected>🌐 Kongsi — Semua pengajar subjek ini</option>
@@ -1493,6 +1625,143 @@
             const assigned = (Array.isArray(staffProfile?.assigned_subjects) ? staffProfile.assigned_subjects : [])
                 .map((x) => normalizeSubjectEntry(x).toUpperCase());
             return assigned.some((lbl) => lbl === code || lbl.startsWith(code + ' ') || lbl.startsWith(code + '-') || lbl.startsWith(code + '—') || lbl.includes(code));
+        }
+
+        // =====================================================================
+        // ENJIN IDENTITI SOALAN (AUTO-ID, BLOOM C1-C6, KESUKARAN, CLO/WA, WIM, PVS & REKOD GUNA)
+        // Disimpan secara kalis-skema di dalam ruang metadata rubric supaya 100% serasi tanpa ralat DB!
+        // =====================================================================
+        const Q_IDENT_DELIM = '[[SAS_QID_META]]';
+
+        function bloomToDefaultDifficulty(bloomCode) {
+            const b = String(bloomCode || 'C2').toUpperCase();
+            if (['C1', 'C2'].includes(b)) return 'RENDAH';
+            if (['C3', 'C4'].includes(b)) return 'SEDERHANA';
+            return 'TINGGI';
+        }
+
+        function inferQuestionIdentityHeuristic(q = {}) {
+            const txt = String(q.question_text || '').toLowerCase();
+            const qType = String(q.question_type || 'MCQ').toUpperCase();
+            let bloom = qType === 'MCQ' ? 'C2' : 'C3';
+
+            if (/\b(nyatakan|namakan|senaraikan|apakah|siapakah|define|state|name|list|identify|which icon|what is)\b/i.test(txt)) {
+                bloom = 'C1';
+            } else if (/\b(terangkan|jelaskan|bezakan|ringkaskan|explain|describe|classify|compare|fungsi)\b/i.test(txt)) {
+                bloom = 'C2';
+            } else if (/\b(hitungkan|kirakan|gunakan|laksanakan|lengkapkan|susun|calculate|apply|solve|use|demonstrate)\b/i.test(txt)) {
+                bloom = 'C3';
+            } else if (/\b(analisis|bandingkan|kenal pasti punca|mengapa|kesan|analyze|troubleshoot|diagnose|sebab)\b/i.test(txt)) {
+                bloom = 'C4';
+            } else if (/\b(nilaikan|cadangkan|pilih yang paling sesuai|wajarkan|evaluate|justify|recommend)\b/i.test(txt)) {
+                bloom = 'C5';
+            } else if (/\b(rekabentuk|cipta|bina|hasilkan|lakarkan|design|create|formulate|construct)\b/i.test(txt) || qType === 'LUKISAN_KANVAS') {
+                bloom = 'C6';
+            }
+            return {
+                bloom,
+                difficulty: bloomToDefaultDifficulty(bloom)
+            };
+        }
+
+        function unpackQuestionRow(rawRow, seqIndex = 0, subjCodeFallback = '') {
+            if (!rawRow) return rawRow;
+            const rawRubric = String(rawRow.rubric ?? '');
+            let cleanRubric = rawRubric;
+            let meta = {};
+            if (rawRubric.includes(Q_IDENT_DELIM)) {
+                const parts = rawRubric.split(Q_IDENT_DELIM);
+                cleanRubric = (parts[0] || '').trim();
+                try { meta = JSON.parse((parts[1] || '').trim()) || {}; } catch (_) { meta = {}; }
+            }
+
+            const heur = inferQuestionIdentityHeuristic(rawRow);
+            const bloom = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(String(meta.bloom || rawRow.bloom_level || '').toUpperCase())
+                ? String(meta.bloom || rawRow.bloom_level).toUpperCase()
+                : heur.bloom;
+            const difficulty = ['RENDAH', 'SEDERHANA', 'TINGGI'].includes(String(meta.difficulty || rawRow.difficulty_level || '').toUpperCase())
+                ? String(meta.difficulty || rawRow.difficulty_level).toUpperCase()
+                : bloomToDefaultDifficulty(bloom);
+            const vetting = ['DRAF', 'DISAHKAN', 'SEMAKAN'].includes(String(meta.vetting || rawRow.vetting_status || '').toUpperCase())
+                ? String(meta.vetting || rawRow.vetting_status).toUpperCase()
+                : 'DRAF';
+            const clo = String(meta.clo || rawRow.clo_code || '').trim().toUpperCase();
+            const sourceRef = String(meta.source_ref || rawRow.source_ref || '').trim();
+            const usageCount = Math.max(0, parseInt(meta.usage_count ?? rawRow.usage_count ?? 0, 10) || 0);
+            const lastUsed = String(meta.last_used || '').trim();
+            const vettedBy = String(meta.vetted_by || '').trim();
+
+            const sClean = String(rawRow.subject_code || subjCodeFallback || 'SUBJ').replace(/\s+/g, '').toUpperCase();
+            const modMatch = String(rawRow.topic || '').toUpperCase().match(/\b(M0?\d+|CA0?\d+|C0?\d+|TAJUK\s*\d+|BAB\s*\d+)\b/);
+            const modShort = modMatch ? modMatch[1].replace(/\s+/g, '').replace('TAJUK', 'T').replace('BAB', 'B') : 'GEN';
+            const numPart = seqIndex > 0
+                ? String(seqIndex).padStart(3, '0')
+                : String(rawRow.id || '000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+            const itemCode = meta.item_code || `${sClean}-${modShort}-Q${numPart}`;
+
+            return {
+                ...rawRow,
+                rubric: cleanRubric,
+                _raw_rubric_db: rawRubric,
+                _ident: {
+                    item_code: itemCode,
+                    bloom,
+                    difficulty,
+                    clo,
+                    source_ref: sourceRef,
+                    vetting,
+                    vetted_by: vettedBy,
+                    usage_count: usageCount,
+                    last_used: lastUsed
+                }
+            };
+        }
+
+        function packRubricWithIdentity(cleanRubricText, identObj = {}) {
+            const clean = String(cleanRubricText ?? '').split(Q_IDENT_DELIM)[0].trim();
+            const bloom = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(String(identObj.bloom || '').toUpperCase())
+                ? String(identObj.bloom).toUpperCase()
+                : 'C2';
+            const difficulty = ['RENDAH', 'SEDERHANA', 'TINGGI'].includes(String(identObj.difficulty || '').toUpperCase())
+                ? String(identObj.difficulty).toUpperCase()
+                : bloomToDefaultDifficulty(bloom);
+            const vetting = ['DRAF', 'DISAHKAN', 'SEMAKAN'].includes(String(identObj.vetting || '').toUpperCase())
+                ? String(identObj.vetting).toUpperCase()
+                : 'DRAF';
+
+            const payload = {
+                bloom,
+                difficulty,
+                clo: String(identObj.clo || '').trim().toUpperCase(),
+                source_ref: String(identObj.source_ref || '').trim(),
+                vetting,
+                vetted_by: String(identObj.vetted_by || '').trim(),
+                usage_count: Math.max(0, parseInt(identObj.usage_count || 0, 10) || 0),
+                last_used: String(identObj.last_used || '').trim()
+            };
+            if (identObj.item_code) payload.item_code = String(identObj.item_code).trim().toUpperCase();
+            return `${clean}${clean ? '\n' : ''}${Q_IDENT_DELIM}${JSON.stringify(payload)}`;
+        }
+
+        function renderIdentityBadgesHtml(q) {
+            const idn = q?._ident || unpackQuestionRow(q)._ident;
+            const diffCls = idn.difficulty === 'RENDAH' ? 'diff-low' : (idn.difficulty === 'TINGGI' ? 'diff-high' : 'diff-med');
+            const diffLbl = idn.difficulty === 'RENDAH' ? 'Rendah' : (idn.difficulty === 'TINGGI' ? 'Tinggi' : 'Sederhana');
+            const vetMap = {
+                DISAHKAN: { cls: 'vet-ok', lbl: '✅ Sah PVS' },
+                SEMAKAN: { cls: 'vet-rev', lbl: '⚠️ Perlu Semakan' },
+                DRAF: { cls: 'vet-draft', lbl: '📝 Draf' }
+            };
+            const vm = vetMap[idn.vetting] || vetMap.DRAF;
+
+            return `
+                <span class="status-pill qid-pill" title="Kod Siri Unik Item Bank Soalan">${escapeHtml(idn.item_code)}</span>
+                <span class="status-pill ${diffCls}" title="Aras Taksonomi Bloom & Kesukaran">🎯 ${escapeHtml(idn.bloom)} • ${diffLbl}</span>
+                ${idn.clo ? `<span class="status-pill clo-pill" title="Pemetaan CLO / Work Activity">${escapeHtml(idn.clo)}</span>` : ''}
+                <span class="status-pill ${vm.cls}" title="${idn.vetted_by ? 'Disemak oleh: ' + escapeHtml(idn.vetted_by) : 'Status Verifikasi Kualiti Soalan'}">${vm.lbl}</span>
+                ${idn.source_ref ? `<span class="status-pill ref-pill" title="Rujukan Sumber WIM / Kertas Penerangan">📖 ${escapeHtml(idn.source_ref)}</span>` : ''}
+                ${idn.usage_count > 0 ? `<span class="status-pill use-pill" title="Rekod Penggunaan Kertas${idn.last_used ? ' (Terakhir: ' + escapeHtml(idn.last_used) + ')' : ''}">📊 Diguna ${idn.usage_count}x</span>` : ''}
+            `;
         }
 
         async function safeInsertQuestionBank(rowsOrObj) {
@@ -2011,7 +2280,7 @@
             const fmProg = document.getElementById('fm-course-code');
 
             catProg.innerHTML = '<option value="">Semua Program</option>';
-            qbProg.innerHTML = '<option value="">Semua Program</option>';
+            qbProg.innerHTML = '<option value="">-- Sila Pilih Program --</option>';
             fmProg.innerHTML = '';
 
             courses.forEach((c) => {
@@ -2430,6 +2699,7 @@
         async function setActiveSubject(subj) {
             activeSubject = subj;
             selectedQIds.clear();
+            resetQBankFilters();
             document.getElementById('btn-open-upload-ai').disabled = false;
             document.getElementById('btn-open-scheme-ai').disabled = false;
             document.getElementById('btn-open-manual-q').disabled = false;
@@ -2476,8 +2746,31 @@
             }
         }
 
+        function hasActiveQBankFilter() {
+            const ids = ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype', 'flt-difficulty', 'flt-vetting', 'flt-visibility'];
+            if (ids.some((id) => Boolean(document.getElementById(id)?.value))) return true;
+            return Boolean(document.getElementById('flt-keyword')?.value.trim());
+        }
+
+        function resetQBankFilters() {
+            ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype', 'flt-difficulty', 'flt-vetting', 'flt-visibility'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
+            const kw = document.getElementById('flt-keyword');
+            if (kw) kw.value = '';
+        }
+
+        document.getElementById('btn-reset-qb-filters')?.addEventListener('click', () => {
+            resetQBankFilters();
+            applyQuestionFilters();
+        });
+
         async function loadQuestionsForActiveSubject() {
             if (!activeSubject) return;
+            const prevTopic = document.getElementById('flt-topic')?.value || '';
+            const prevSubtopic = document.getElementById('flt-subtopic')?.value || '';
+
             const { data, error } = await supabaseClient
                 .from('question_bank')
                 .select('*')
@@ -2486,61 +2779,103 @@
                 .order('created_at', { ascending: true });
 
             if (error) { showToast(error.message, false); return; }
-            const visible = (data || []).filter((q) => userRole === 'admin' || q.created_by === currentUserId || q.is_shared !== false);
-            bankQuestions = applyCustomQuestionOrder(visible, activeSubject.subject_code);
+            const visibleRaw = (data || []).filter((q) => userRole === 'admin' || q.created_by === currentUserId || q.is_shared !== false);
+            const orderedRaw = applyCustomQuestionOrder(visibleRaw, activeSubject.subject_code);
+            bankQuestions = orderedRaw.map((q, i) => unpackQuestionRow(q, i + 1, activeSubject.subject_code));
             document.getElementById('nav-count-qbank').textContent = bankQuestions.length;
 
             const topics = [...new Set(bankQuestions.map((q) => q.topic).filter(Boolean))].sort();
             const subtopics = [...new Set(bankQuestions.map((q) => q.subtopic).filter(Boolean))].sort();
+            const clos = [...new Set(bankQuestions.map((q) => q._ident?.clo).filter(Boolean))].sort();
 
             const tSel = document.getElementById('flt-topic');
-            tSel.innerHTML = `<option value="">Semua Tajuk (${topics.length})</option>`;
+            tSel.innerHTML = `<option value="">-- Sila Pilih Tajuk (${topics.length}) --</option>`;
             const dl = document.getElementById('dl-topics');
             dl.innerHTML = '';
             topics.forEach((t) => {
-                tSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`);
+                const cnt = bankQuestions.filter((q) => q.topic === t).length;
+                tSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(t)}">${escapeHtml(t)} (${cnt})</option>`);
                 dl.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(t)}"></option>`);
             });
+            if (topics.length) {
+                tSel.insertAdjacentHTML('beforeend', `<option value="__ALL__">📋 Paparkan Semua Tajuk (${bankQuestions.length} soalan)</option>`);
+            }
+            if (prevTopic && Array.from(tSel.options).some((o) => o.value === prevTopic)) tSel.value = prevTopic;
 
             const stSel = document.getElementById('flt-subtopic');
-            stSel.innerHTML = '<option value="">Semua Sub-Tajuk</option>';
+            stSel.innerHTML = '<option value="">-- Sila Pilih Sub-Tajuk --</option>';
             subtopics.forEach((st) => {
                 stSel.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(st)}">${escapeHtml(st)}</option>`);
             });
+            if (subtopics.length) {
+                stSel.insertAdjacentHTML('beforeend', '<option value="__ALL__">📋 Semua Sub-Tajuk</option>');
+            }
+            if (prevSubtopic && Array.from(stSel.options).some((o) => o.value === prevSubtopic)) stSel.value = prevSubtopic;
+
+            const cloGroup = document.getElementById('flt-clo-optgroup');
+            if (cloGroup) {
+                const allClos = [...new Set(['CLO1', 'CLO2', 'CLO3', ...clos])];
+                cloGroup.innerHTML = allClos.map((c) => `<option value="CLO:${escapeHtml(c)}">🎯 ${escapeHtml(c)}</option>`).join('');
+            }
 
             applyQuestionFilters();
         }
 
         function applyQuestionFilters() {
+            const isFilterChosen = hasActiveQBankFilter();
             const ft = document.getElementById('flt-topic').value;
             const fst = document.getElementById('flt-subtopic').value;
             const fcat = document.getElementById('flt-category').value;
             const fqtype = document.getElementById('flt-qtype').value;
+            const fdiff = document.getElementById('flt-difficulty')?.value || '';
+            const fvet = document.getElementById('flt-vetting')?.value || '';
             const fvis = document.getElementById('flt-visibility')?.value || '';
             const fkw = document.getElementById('flt-keyword').value.trim().toLowerCase();
 
-            filteredQuestions = bankQuestions.filter((q) => {
-                if (ft && q.topic !== ft) return false;
-                if (fst && q.subtopic !== fst) return false;
-                if (fcat && q.assessment_category !== fcat) return false;
-                if (fqtype && q.question_type !== fqtype) return false;
-                const isShared = q.is_shared !== false;
-                if (fvis === 'SHARED' && !isShared) return false;
-                if (fvis === 'MINE' && q.created_by !== currentUserId) return false;
-                if (fvis === 'PRIVATE' && (isShared || q.created_by !== currentUserId)) return false;
-                if (fkw && !(q.question_text || '').toLowerCase().includes(fkw)) return false;
-                return true;
-            });
+            if (!isFilterChosen) {
+                filteredQuestions = [];
+            } else {
+                filteredQuestions = bankQuestions.filter((q) => {
+                    const idn = q._ident || {};
+                    if (ft && ft !== '__ALL__' && q.topic !== ft) return false;
+                    if (fst && fst !== '__ALL__' && q.subtopic !== fst) return false;
+                    if (fcat && fcat !== '__ALL__' && q.assessment_category !== fcat) return false;
+                    if (fqtype && fqtype !== '__ALL__' && q.question_type !== fqtype) return false;
+                    if (fdiff && fdiff !== '__ALL__') {
+                        if (['RENDAH', 'SEDERHANA', 'TINGGI'].includes(fdiff) && idn.difficulty !== fdiff) return false;
+                        if (['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(fdiff) && idn.bloom !== fdiff) return false;
+                    }
+                    if (fvet && fvet !== '__ALL__' && idn.vetting !== fvet) return false;
+                    const isShared = q.is_shared !== false;
+                    if (fvis === 'SHARED' && !isShared) return false;
+                    if (fvis === 'MINE' && q.created_by !== currentUserId) return false;
+                    if (fvis === 'PRIVATE' && (isShared || q.created_by !== currentUserId)) return false;
+                    if (fvis.startsWith('CLO:')) {
+                        const targetClo = fvis.slice(4).toUpperCase();
+                        if ((idn.clo || '').toUpperCase() !== targetClo) return false;
+                    }
+                    if (fkw) {
+                        const hay = `${idn.item_code || ''} ${q.question_text || ''} ${q.option_a || ''} ${q.option_b || ''} ${q.option_c || ''} ${q.option_d || ''} ${q.rubric || ''} ${idn.source_ref || ''} ${idn.clo || ''}`.toLowerCase();
+                        if (!hay.includes(fkw)) return false;
+                    }
+                    return true;
+                });
+            }
+
+            const markAllBtn = document.getElementById('btn-select-all-filtered');
+            if (markAllBtn) markAllBtn.disabled = filteredQuestions.length === 0;
 
             document.getElementById('qb-active-heading').textContent = activeSubject
-                ? `${activeSubject.subject_code} — Koleksi Bank Soalan (${filteredQuestions.length} soalan)`
+                ? (isFilterChosen
+                    ? `${activeSubject.subject_code} — Hasil Tapisan (${filteredQuestions.length} daripada ${bankQuestions.length} soalan)`
+                    : `${activeSubject.subject_code} — Bank Soalan Tersedia (${bankQuestions.length} soalan • Sila Pilih Tapisan)`)
                 : 'Koleksi Soalan Dalam Bank';
             renderQuestionBankList();
             updateSetCounters();
         }
 
-        ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype', 'flt-visibility'].forEach((id) => {
-            document.getElementById(id).addEventListener('change', applyQuestionFilters);
+        ['flt-topic', 'flt-subtopic', 'flt-category', 'flt-qtype', 'flt-difficulty', 'flt-vetting', 'flt-visibility'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('change', applyQuestionFilters);
         });
         document.getElementById('flt-keyword').addEventListener('input', applyQuestionFilters);
 
@@ -2548,18 +2883,84 @@
             const box = document.getElementById('qbank-list-container');
             box.innerHTML = '';
 
-            if (!filteredQuestions.length) {
+            if (!activeSubject) {
                 box.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--gh-muted);">
-                    Belum ada soalan bagi subjek ini. Klik <strong>"📄 Upload Word / PDF / Gambar (AI)"</strong> atau <strong>"+ Tambah Soalan Manual"</strong> di atas.
+                    Sila pilih subjek di atas (atau klik butang <strong>Buka Bank</strong> pada jadual Katalog Subjek) terlebih dahulu.
                 </div>`;
                 return;
             }
 
+            if (!bankQuestions.length) {
+                box.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--gh-muted);">
+                    Belum ada soalan dalam Bank Soalan bagi subjek <strong>${escapeHtml(activeSubject.subject_code)}</strong>. Klik <strong>"📄 Upload Soalan (AI)"</strong> atau <strong>"+ Tambah Soalan Manual ↗"</strong> di atas.
+                </div>`;
+                return;
+            }
+
+            // Mod Halaman Kemas: Jangan lambakkan semua soalan selagi pengajar belum memilih kriteria penapis!
+            if (!hasActiveQBankFilter()) {
+                const topicCounts = {};
+                let lowCnt = 0, medCnt = 0, highCnt = 0, vetCnt = 0;
+                bankQuestions.forEach((q) => {
+                    const t = q.topic || 'UMUM';
+                    topicCounts[t] = (topicCounts[t] || 0) + 1;
+                    const d = q._ident?.difficulty || 'SEDERHANA';
+                    if (d === 'RENDAH') lowCnt++;
+                    else if (d === 'TINGGI') highCnt++;
+                    else medCnt++;
+                    if (q._ident?.vetting === 'DISAHKAN') vetCnt++;
+                });
+
+                const chipsHtml = Object.entries(topicCounts).sort((a, b) => a[0].localeCompare(b[0])).map(([tName, cnt]) =>
+                    `<button type="button" class="topic-quick-chip" data-pick-topic="${escapeHtml(tName)}">📁 ${escapeHtml(tName)} <strong>(${cnt})</strong></button>`
+                ).join('');
+
+                box.innerHTML = `
+                    <div class="filter-gate-card">
+                        <div style="font-size:15px;font-weight:700;color:var(--gh-text);margin-bottom:4px;">
+                            🔍 Sila Pilih Kriteria Tapisan Di Atas Untuk Memaparkan Soalan
+                        </div>
+                        <div style="font-size:12.5px;color:var(--gh-muted);max-width:680px;margin:0 auto 14px;">
+                            Subjek <strong>${escapeHtml(activeSubject.subject_code)}</strong> mempunyai <strong>${bankQuestions.length} soalan</strong> tersimpan
+                            (<span style="color:#1a7f37;font-weight:600;">🟢 ${lowCnt} Rendah</span> •
+                             <span style="color:#0969da;font-weight:600;">🔵 ${medCnt} Sederhana</span> •
+                             <span style="color:#cf222e;font-weight:600;">🔴 ${highCnt} Tinggi</span> •
+                             <span style="color:#116329;font-weight:600;">✅ ${vetCnt} Disahkan PVS</span>).
+                            Pilih Tajuk, Jenis Penilaian, atau Aras Kesukaran supaya paparan kekal kemas dan terfokus.
+                        </div>
+                        <div style="font-size:11.5px;font-weight:700;color:var(--gh-muted);text-transform:uppercase;margin-bottom:8px;">⚡ Pintasan Klik Tajuk / Modul:</div>
+                        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:7px;">
+                            ${chipsHtml}
+                        </div>
+                    </div>
+                `;
+                box.querySelectorAll('.topic-quick-chip').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        document.getElementById('flt-topic').value = btn.dataset.pickTopic;
+                        applyQuestionFilters();
+                    });
+                });
+                return;
+            }
+
+            if (!filteredQuestions.length) {
+                box.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--gh-muted);">
+                    Tiada soalan sepadan dengan gabungan penapis yang dipilih. <button type="button" class="btn btn-sm btn-outline" id="btn-empty-reset-flt" style="margin-left:6px;">↺ Reset Tapisan</button>
+                </div>`;
+                document.getElementById('btn-empty-reset-flt')?.addEventListener('click', () => {
+                    resetQBankFilters();
+                    applyQuestionFilters();
+                });
+                return;
+            }
+
             let draggedQId = null;
+            const canVerifyPvs = userRole === 'admin' || userRole === 'pvs';
 
             filteredQuestions.forEach((q, idx) => {
                 const checked = selectedQIds.has(q.id);
                 const canDelete = userRole === 'admin' || q.created_by === currentUserId;
+                const idn = q._ident || unpackQuestionRow(q)._ident;
                 const div = document.createElement('div');
                 div.className = `q-card ${checked ? 'selected' : ''}`;
                 div.dataset.qid = q.id;
@@ -2583,7 +2984,8 @@
                     <span class="q-drag-handle" title="Seret untuk susun kedudukan soalan">⠿</span>
                     <input type="checkbox" class="q-cb" style="margin-top: 5px; transform: scale(1.2); cursor: pointer;" ${checked ? 'checked' : ''}>
                     <div style="flex: 1;">
-                        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px;">
+                            ${renderIdentityBadgesHtml(q)}
                             <span class="status-pill comp-a">📁 ${escapeHtml(q.topic || 'UMUM')}${q.subtopic ? ' › ' + escapeHtml(q.subtopic) : ''}</span>
                             <span class="status-pill comp-d">${escapeHtml(q.assessment_category || 'UJIAN TEORI')}</span>
                             <span class="status-pill comp-e">${(q.question_type === 'STRUKTUR_TEKS' && /_{3,}/.test(q.question_text || '')) ? '✍️ ISI TEMPAT KOSONG' : escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
@@ -2593,13 +2995,18 @@
                         ${q.image_url ? `<div style="margin:6px 0;"><img src="${escapeHtml(q.image_url)}" alt="Rajah" style="max-height:140px;max-width:100%;border:1px solid var(--gh-border);border-radius:4px;padding:3px;background:#fff;"></div>` : ''}
                         ${mcqHtml}
                     </div>
-                    ${canDelete ? `
-                        <div style="display:flex;gap:5px;flex-shrink:0;">
-                            <button type="button" class="btn btn-sm btn-outline btn-edit-q" title="Buka Studio Edit Soalan & Ikon di Tab Baharu">✏️ Edit / Skema ↗</button>
+                    <div style="display:flex;gap:5px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end;">
+                        ${canVerifyPvs ? `
+                            <button type="button" class="btn btn-sm ${idn.vetting === 'DISAHKAN' ? 'btn-primary' : 'btn-outline'} btn-vet-q" title="Klik untuk tukar Status Verifikasi Kualiti (Draf -> Disahkan PVS -> Perlu Semakan)">
+                                ${idn.vetting === 'DISAHKAN' ? '✅ Sah' : (idn.vetting === 'SEMAKAN' ? '⚠️ Semak' : '🛡️ Sahkan')}
+                            </button>
+                        ` : ''}
+                        ${canDelete ? `
+                            <button type="button" class="btn btn-sm btn-outline btn-edit-q" title="Buka Studio Edit Soalan, Identiti & Ikon di Tab Baharu">✏️ Edit / Skema ↗</button>
                             <button type="button" class="btn btn-sm btn-outline btn-toggle-share" title="${isShared ? 'Tukar kepada Persendirian' : 'Kongsi kepada pengajar subjek ini'}">${isShared ? '🔒' : '🌐'}</button>
                             <button type="button" class="btn btn-sm btn-danger-outline btn-del-q">Padam</button>
-                        </div>
-                    ` : ''}
+                        ` : ''}
+                    </div>
                 `;
 
                 div.querySelector('.q-cb').addEventListener('change', (e) => {
@@ -2608,6 +3015,23 @@
                     div.classList.toggle('selected', e.target.checked);
                     updateSetCounters();
                 });
+
+                if (canVerifyPvs) {
+                    div.querySelector('.btn-vet-q')?.addEventListener('click', async () => {
+                        const cycle = { DRAF: 'DISAHKAN', DISAHKAN: 'SEMAKAN', SEMAKAN: 'DRAF' };
+                        const nextVet = cycle[idn.vetting] || 'DISAHKAN';
+                        const nextIdent = {
+                            ...idn,
+                            vetting: nextVet,
+                            vetted_by: nextVet === 'DISAHKAN' ? (staffProfile?.full_name || userRole.toUpperCase()) : idn.vetted_by
+                        };
+                        const packedRubric = packRubricWithIdentity(q.rubric, nextIdent);
+                        const { error } = await supabaseClient.from('question_bank').update({ rubric: packedRubric }).eq('id', q.id);
+                        if (error) { showToast('Gagal mengemas kini status verifikasi: ' + error.message, false); return; }
+                        showToast(nextVet === 'DISAHKAN' ? `✓ Soalan ${idn.item_code} telah disahkan kualitinya!` : `Status ${idn.item_code} ditukar kepada ${nextVet}.`);
+                        await loadQuestionsForActiveSubject();
+                    });
+                }
 
                 if (canDelete) {
                     div.querySelector('.btn-edit-q').addEventListener('click', () => openEditQuestionModal(q));
@@ -2709,7 +3133,12 @@
         }
 
         document.getElementById('mq-correct')?.addEventListener('change', () => { refreshMcqCorrectHighlight(); refreshMqRichPreview(); });
-        ['mq-topic', 'mq-subtopic', 'mq-category', 'mq-type', 'mq-marks', 'mq-rubric'].forEach((id) => {
+        document.getElementById('mq-bloom')?.addEventListener('change', (e) => {
+            const diffSel = document.getElementById('mq-difficulty');
+            if (diffSel) diffSel.value = bloomToDefaultDifficulty(e.target.value);
+            refreshMqRichPreview();
+        });
+        ['mq-topic', 'mq-subtopic', 'mq-category', 'mq-type', 'mq-marks', 'mq-rubric', 'mq-difficulty', 'mq-clo', 'mq-vetting', 'mq-source-ref'].forEach((id) => {
             document.getElementById(id)?.addEventListener('input', refreshMqRichPreview);
             document.getElementById(id)?.addEventListener('change', refreshMqRichPreview);
         });
@@ -2888,6 +3317,9 @@
             content.innerHTML = `
                 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px dashed #e2e8f0;">
                     <div style="display:flex;flex-wrap:wrap;gap:5px;">
+                        <span class="status-pill qid-pill">${escapeHtml(document.getElementById('mq-auto-code-badge')?.textContent || 'ID: AUTO')}</span>
+                        <span class="status-pill ${document.getElementById('mq-difficulty')?.value === 'RENDAH' ? 'diff-low' : (document.getElementById('mq-difficulty')?.value === 'TINGGI' ? 'diff-high' : 'diff-med')}">🎯 ${escapeHtml(document.getElementById('mq-bloom')?.value || 'C2')} • ${escapeHtml(document.getElementById('mq-difficulty')?.value || 'RENDAH')}</span>
+                        ${document.getElementById('mq-clo')?.value?.trim() ? `<span class="status-pill clo-pill">${escapeHtml(document.getElementById('mq-clo').value.trim().toUpperCase())}</span>` : ''}
                         <span class="status-pill comp-a">📁 ${escapeHtml(topicVal)}${subtopicVal ? ' › ' + escapeHtml(subtopicVal) : ''}</span>
                         <span class="status-pill comp-d">${escapeHtml(catVal)}</span>
                     </div>
@@ -3559,19 +3991,32 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function populateEditorFormFields(q = null) {
+        let mqLoadedIdentMeta = {};
+
+        function populateEditorFormFields(rawQ = null) {
             const prevTopic = document.getElementById('mq-topic')?.value || '';
             const prevSubtopic = document.getElementById('mq-subtopic')?.value || '';
             const prevCat = document.getElementById('mq-category')?.value || 'UJIAN TEORI';
+            const prevClo = document.getElementById('mq-clo')?.value || '';
+            const prevRef = document.getElementById('mq-source-ref')?.value || '';
 
             document.getElementById('form-manual-q').reset();
-            if (!q) {
+            if (!rawQ) {
+                mqLoadedIdentMeta = {};
                 document.getElementById('mq-edit-id').value = '';
                 mqCurrentMainImageUrl = '';
                 syncMqMainImageUI();
                 document.getElementById('mq-topic').value = prevTopic;
                 document.getElementById('mq-subtopic').value = prevSubtopic;
                 document.getElementById('mq-category').value = prevCat;
+                document.getElementById('mq-bloom').value = 'C2';
+                document.getElementById('mq-difficulty').value = 'RENDAH';
+                document.getElementById('mq-clo').value = prevClo;
+                document.getElementById('mq-vetting').value = (userRole === 'admin' || userRole === 'pvs') ? 'DISAHKAN' : 'DRAF';
+                document.getElementById('mq-source-ref').value = prevRef;
+                const codeBadge = document.getElementById('mq-auto-code-badge');
+                if (codeBadge) codeBadge.textContent = `${(activeSubject?.subject_code || 'SUBJ').replace(/\s+/g, '')}-BAHARU`;
+
                 const heading = '+ Tambah Soalan Baharu ke Bank Soalan';
                 document.getElementById('mq-modal-title').textContent = heading;
                 document.getElementById('mq-studio-top-title').textContent = heading;
@@ -3588,19 +4033,31 @@
                 return;
             }
 
+            const seqPos = editorOrderedQIds.indexOf(rawQ.id);
+            const q = unpackQuestionRow(rawQ, seqPos >= 0 ? seqPos + 1 : 0, activeSubject?.subject_code || rawQ.subject_code);
+            mqLoadedIdentMeta = { ...(q._ident || {}) };
+
             document.getElementById('mq-edit-id').value = q.id;
             mqCurrentMainImageUrl = q.image_url || '';
             syncMqMainImageUI();
-            const heading = '✏️ Studio Kemas Kini Soalan, Ikon Bergambar & Skema Jawapan';
+            const heading = `✏️ Studio Kemas Kini Soalan (${q._ident.item_code})`;
             document.getElementById('mq-modal-title').textContent = heading;
             document.getElementById('mq-studio-top-title').textContent = heading;
-            document.title = `Edit Soalan (${q.subject_code || activeSubject?.subject_code || ''}) | SAS`;
+            document.title = `${q._ident.item_code} | Edit Soalan SAS`;
             document.getElementById('mq-topic').value = q.topic || '';
             document.getElementById('mq-subtopic').value = q.subtopic || '';
             document.getElementById('mq-category').value = q.assessment_category || 'UJIAN TEORI';
             document.getElementById('mq-type').value = q.question_type || 'MCQ';
             document.getElementById('mq-marks').value = q.marks || 1;
             document.getElementById('mq-shared').value = q.is_shared === false ? 'false' : 'true';
+            document.getElementById('mq-bloom').value = q._ident.bloom || 'C2';
+            document.getElementById('mq-difficulty').value = q._ident.difficulty || 'RENDAH';
+            document.getElementById('mq-clo').value = q._ident.clo || '';
+            document.getElementById('mq-vetting').value = q._ident.vetting || 'DRAF';
+            document.getElementById('mq-source-ref').value = q._ident.source_ref || '';
+            const codeBadge = document.getElementById('mq-auto-code-badge');
+            if (codeBadge) codeBadge.textContent = q._ident.item_code;
+
             document.getElementById('mq-text').value = q.question_text || '';
 
             const isMcq = (q.question_type || 'MCQ') === 'MCQ';
@@ -3613,6 +4070,7 @@
                 document.getElementById('mq-opt-c').value = q.option_c || '';
                 document.getElementById('mq-opt-d').value = q.option_d || '';
                 document.getElementById('mq-correct').value = String(q.correct_answer || 'A').toUpperCase();
+                document.getElementById('mq-rubric').value = '';
                 refreshMcqCorrectHighlight();
             } else {
                 document.getElementById('mq-rubric').value = q.rubric || '';
@@ -3817,7 +4275,20 @@
                 option_d: qType === 'MCQ' ? document.getElementById('mq-opt-d').value.trim() : '',
                 correct_answer: qType === 'MCQ' ? document.getElementById('mq-correct').value : 'A',
                 marks: parseFloat(document.getElementById('mq-marks').value) || 1,
-                rubric: qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
+                rubric: packRubricWithIdentity(
+                    qType !== 'MCQ' ? document.getElementById('mq-rubric').value.trim() : '',
+                    {
+                        ...mqLoadedIdentMeta,
+                        bloom: document.getElementById('mq-bloom')?.value || 'C2',
+                        difficulty: document.getElementById('mq-difficulty')?.value || 'RENDAH',
+                        clo: document.getElementById('mq-clo')?.value || '',
+                        source_ref: document.getElementById('mq-source-ref')?.value || '',
+                        vetting: document.getElementById('mq-vetting')?.value || 'DRAF',
+                        vetted_by: document.getElementById('mq-vetting')?.value === 'DISAHKAN'
+                            ? (mqLoadedIdentMeta.vetted_by || staffProfile?.full_name || userRole.toUpperCase())
+                            : ''
+                    }
+                ),
                 is_shared: document.getElementById('mq-shared').value === 'true'
             };
 
@@ -3994,7 +4465,7 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
                         patch.correct_answer = String(u.correct_answer).toUpperCase();
                     }
                     if (orig.question_type !== 'MCQ' && u.rubric) {
-                        patch.rubric = String(u.rubric).trim();
+                        patch.rubric = packRubricWithIdentity(String(u.rubric).trim(), orig._ident || {});
                     }
                     if (Object.keys(patch).length) {
                         const { error } = await supabaseClient.from('question_bank').update(patch).eq('id', orig.id);
@@ -4066,11 +4537,15 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
                     ? 'Susun pilihan jawapan MCQ mengikut taksonomi (angka kecil ke besar, atau teks pendek ke panjang).'
                     : 'PENTING: KEKALKAN 100% susunan asal pilihan A, B, C, dan D tepat seperti urutan dalam dokumen asal (JANGAN ubah atau susun semula urutan pilihan jawapan).';
 
+                const defaultClo = (document.getElementById('up-clo')?.value || '').trim().toUpperCase();
+                const defaultRef = (document.getElementById('up-source-ref')?.value || '').trim();
+
                 parts.push({
                     text: `Ekstrak semua soalan daripada dokumen/gambar ini mengikut urutan nombor soalan untuk Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
 ${orderInstruction}
+Bagi setiap soalan, klasifikasikan juga Aras Taksonomi Bloom ("C1"|"C2"|"C3"|"C4"|"C5"|"C6") dan Aras Kesukaran ("RENDAH"|"SEDERHANA"|"TINGGI").
 Pulangkan JSON Array sahaja:
-[{"topic":"${defaultTopic}","subtopic":"${defaultSubtopic}","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"..."}]
+[{"topic":"${defaultTopic}","subtopic":"${defaultSubtopic}","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"...","bloom":"C2","difficulty":"RENDAH"}]
 ${rawText ? '\nTEKS:\n' + rawText : ''}`
                 });
 
@@ -4079,6 +4554,14 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                 if (!arr.length) throw new Error('Tiada soalan dapat diekstrak.');
 
                 const toInsert = arr.map((q) => {
+                    const heur = inferQuestionIdentityHeuristic(q);
+                    const bloomCode = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(String(q.bloom || '').toUpperCase())
+                        ? String(q.bloom).toUpperCase()
+                        : heur.bloom;
+                    const diffCode = ['RENDAH', 'SEDERHANA', 'TINGGI'].includes(String(q.difficulty || '').toUpperCase())
+                        ? String(q.difficulty).toUpperCase()
+                        : bloomToDefaultDifficulty(bloomCode);
+
                     let row = {
                         subject_code: activeSubject.subject_code,
                         subject_name: activeSubject.subject_name,
@@ -4091,7 +4574,13 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                         option_c: q.option_c || '', option_d: q.option_d || '',
                         correct_answer: ['A', 'B', 'C', 'D'].includes(String(q.correct_answer || '').toUpperCase()) ? String(q.correct_answer).toUpperCase() : 'A',
                         marks: parseFloat(q.marks) || (q.question_type === 'MCQ' ? 1 : 5),
-                        rubric: q.rubric || '',
+                        rubric: packRubricWithIdentity(q.rubric || '', {
+                            bloom: bloomCode,
+                            difficulty: diffCode,
+                            clo: String(q.clo || defaultClo).trim().toUpperCase(),
+                            source_ref: defaultRef,
+                            vetting: 'DRAF'
+                        }),
                         is_shared: document.getElementById('up-shared').value === 'true',
                         created_by: currentUserId
                     };
@@ -4105,7 +4594,8 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                 document.getElementById('modal-upload-ai').classList.add('hidden');
                 document.getElementById('up-file-input').value = '';
                 document.getElementById('up-raw-text').value = '';
-                showToast(`✓ ${toInsert.length} soalan berjaya disimpan ke dalam Bank Soalan!`);
+                document.getElementById('flt-topic').value = defaultTopic;
+                showToast(`✓ ${toInsert.length} soalan (lengkap dengan tag Bloom & Aras Kesukaran AI) berjaya disimpan ke dalam Bank Soalan!`);
                 await loadQuestionsForActiveSubject();
             } catch (err) {
                 statusEl.textContent = '❌ Ralat: ' + err.message;
@@ -4137,7 +4627,8 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                 row.className = 'q-card';
                 row.innerHTML = `
                     <div style="flex: 1;">
-                        <div style="display: flex; gap: 6px; margin-bottom: 4px;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px;">
+                            ${renderIdentityBadgesHtml(q)}
                             <span class="status-pill comp-a">${escapeHtml(q.topic)}</span>
                             <span class="status-pill comp-e">${escapeHtml(q.question_type)} • ${q.marks || 1}m</span>
                         </div>
@@ -4174,7 +4665,17 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
 
             try {
                 const catalog = bankQuestions.map((q) => ({
-                    id: q.id, topic: q.topic, type: q.question_type, marks: q.marks, text: q.question_text.slice(0, 130)
+                    id: q.id,
+                    code: q._ident?.item_code,
+                    topic: q.topic,
+                    type: q.question_type,
+                    marks: q.marks,
+                    bloom: q._ident?.bloom,
+                    difficulty: q._ident?.difficulty,
+                    clo: q._ident?.clo,
+                    vetting: q._ident?.vetting,
+                    used_times: q._ident?.usage_count || 0,
+                    text: q.question_text.slice(0, 130)
                 }));
 
                 const prompt = `Anda ialah Ejen AI Pembina Set Penilaian TVET ILKBS bagi subjek "${activeSubject.subject_code} — ${activeSubject.subject_name}" (${activeSubject.cocu_note || ''}).
@@ -4207,7 +4708,12 @@ Pulangkan JSON sahaja:
                         option_c: nq.option_c || '', option_d: nq.option_d || '',
                         correct_answer: ['A', 'B', 'C', 'D'].includes(String(nq.correct_answer || '').toUpperCase()) ? String(nq.correct_answer).toUpperCase() : 'A',
                         marks: parseFloat(nq.marks) || (nq.question_type === 'STRUKTUR_TEKS' ? 5 : 1),
-                        rubric: nq.rubric || '',
+                        rubric: packRubricWithIdentity(nq.rubric || '', {
+                            ...inferQuestionIdentityHeuristic(nq),
+                            bloom: nq.bloom || inferQuestionIdentityHeuristic(nq).bloom,
+                            difficulty: nq.difficulty || inferQuestionIdentityHeuristic(nq).difficulty,
+                            vetting: 'DRAF'
+                        }),
                         is_shared: true,
                         created_by: currentUserId
                         };
@@ -4436,6 +4942,19 @@ Pulangkan JSON sahaja:
                     }
                     throw new Error(qMsg);
                 }
+
+                // Rekod sejarah penggunaan soalan (usage_count + tarikh/tajuk kertas) secara automatik dalam Bank Soalan
+                const todayStr = new Date().toLocaleDateString('ms-MY');
+                await Promise.all(picked.map((pq) => {
+                    const curIdn = pq._ident || {};
+                    const nextRubric = packRubricWithIdentity(pq.rubric || '', {
+                        ...curIdn,
+                        usage_count: (curIdn.usage_count || 0) + 1,
+                        last_used: `${customTitleVal} (${todayStr})`
+                    });
+                    return supabaseClient.from('question_bank').update({ rubric: nextRubric }).eq('id', pq.id);
+                })).catch(() => {});
+                await loadQuestionsForActiveSubject();
 
                 clearSetDraftForActiveSubject();
 
