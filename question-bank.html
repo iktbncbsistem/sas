@@ -511,6 +511,52 @@
         }
         @media (max-width: 960px) { .qb-filter-grid { grid-template-columns: repeat(2, 1fr); } }
         @media (max-width: 540px) { .qb-filter-grid { grid-template-columns: 1fr; } }
+
+        /* =========================================================
+           STUDIO AI: EKSTRAK SOALAN LAMA & JANA SOALAN DARI NOTA/ARTIKEL (v3.5)
+           ========================================================= */
+        .ai-mode-switch {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+            background: var(--gh-bg-subtle); border: 1px solid var(--gh-border);
+            border-radius: 8px; padding: 6px; margin-bottom: 14px;
+        }
+        @media (max-width: 600px) { .ai-mode-switch { grid-template-columns: 1fr; } }
+        .ai-mode-tab {
+            border: 1.5px solid transparent; border-radius: 6px; background: transparent;
+            padding: 9px 12px; text-align: left; cursor: pointer;
+            display: flex; flex-direction: column; gap: 2px; transition: all 0.15s;
+            font-family: inherit; color: var(--gh-text);
+        }
+        .ai-mode-tab:hover { background: rgba(255,255,255,0.75); }
+        .ai-mode-tab.active {
+            background: #ffffff; border-color: var(--gh-purple);
+            box-shadow: 0 2px 6px rgba(130, 80, 223, 0.12);
+        }
+        .ai-mode-tab .m-title { font-size: 13px; font-weight: 700; color: var(--gh-text); }
+        .ai-mode-tab.active .m-title { color: var(--gh-purple); }
+        .ai-mode-tab .m-sub { font-size: 11px; color: var(--gh-muted); font-weight: 400; }
+        .ai-gen-config-card {
+            background: #faf5ff; border: 1.5px solid #d8b9ff; border-radius: 8px;
+            padding: 12px 14px; margin-bottom: 12px;
+        }
+        .ai-prev-wrap {
+            margin-top: 14px; border: 1.5px solid #80ccff; border-radius: 8px;
+            background: #f8fbff; overflow: hidden;
+        }
+        .ai-prev-hdr {
+            background: #ddf4ff; border-bottom: 1px solid #80ccff;
+            padding: 10px 14px; display: flex; flex-wrap: wrap;
+            justify-content: space-between; align-items: center; gap: 8px;
+        }
+        .ai-prev-list {
+            max-height: 340px; overflow-y: auto; padding: 12px;
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .ai-prev-card {
+            background: #ffffff; border: 1px solid var(--gh-border);
+            border-radius: 6px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start;
+        }
+        .ai-prev-card.unchecked { opacity: 0.52; background: #f6f8fa; }
     </style>
 </head>
 <body>
@@ -532,7 +578,7 @@
                     <a href="lecturer.html" class="org-link">sas-penilaian</a>
                     <span class="slash">/</span>
                     <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.4</span>
+                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.5</span>
                     <span id="role-badge" class="gh-pill">PS</span>
                     <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
                 </div>
@@ -752,7 +798,8 @@
                         <div class="panel-header">
                             <h2>🗄️ Fasa 2: Pilih Subjek &amp; Pengumpulan Bank Soalan</h2>
                             <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-purple" disabled>📄 Upload Soalan (AI)</button>
+                                <button type="button" id="btn-open-gen-ai" class="btn btn-sm btn-purple" disabled title="Muat naik fail Nota / WIM / Kertas Penerangan atau tampal artikel untuk menjana soalan baharu dengan AI">✨ Jana Dari Nota / Artikel (AI)</button>
+                                <button type="button" id="btn-open-upload-ai" class="btn btn-sm btn-outline" style="border-color:#8250df;color:#8250df;font-weight:600;" disabled title="Salin masuk soalan sedia ada daripada kertas ujian lama (Word / PDF / Gambar)">📄 Ekstrak Kertas Lama (AI)</button>
                                 <button type="button" id="btn-open-scheme-ai" class="btn btn-sm btn-accent" disabled>🔑 Padan Skema Jawapan (AI)</button>
                                 <button type="button" id="btn-open-manual-q" class="btn btn-sm btn-primary" disabled>+ Tambah Soalan Manual ↗</button>
                             </div>
@@ -1419,24 +1466,37 @@
         </div>
     </div>
 
-    <!-- MODAL D: UPLOAD FAIL SOALAN PUKAL DENGAN AI -->
+    <!-- MODAL D: STUDIO AI — JANA SOALAN DARI NOTA/WIM/ARTIKEL ATAU EKSTRAK KERTAS LAMA (v3.5) -->
     <div id="modal-upload-ai" class="modal-backdrop hidden">
-        <div class="modal-box">
-            <div class="panel-header">
-                <h3>📄 Upload &amp; Ekstrak Soalan Sedia Ada (Word / PDF / Gambar)</h3>
+        <div class="modal-box" style="max-width: 880px;">
+            <div class="panel-header" style="position:sticky;top:0;z-index:10;">
+                <h3 id="up-modal-heading">✨ Studio AI: Jana Soalan Baharu Dari Nota / WIM / Artikel</h3>
                 <button type="button" id="btn-close-upload-ai" class="btn btn-sm btn-outline">Tutup</button>
             </div>
             <div class="panel-body">
-                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 10px;">
-                    <div class="form-group">
-                        <label>Tajuk / Modul Lalai *</label>
-                        <input type="text" id="up-topic" value="TAJUK 1">
+                <!-- SUIS 2 MOD: JANA SOALAN BAHARU vs EKSTRAK SOALAN SEDIA ADA -->
+                <div class="ai-mode-switch">
+                    <button type="button" class="ai-mode-tab active" data-ai-mode="GENERATE">
+                        <span class="m-title">✨ Mod 1: Jana Soalan Baharu (Nota / WIM / Artikel)</span>
+                        <span class="m-sub">Upload Kertas Penerangan, slaid nota, buku atau paste artikel &rarr; AI bina soalan + skema</span>
+                    </button>
+                    <button type="button" class="ai-mode-tab" data-ai-mode="EXTRACT">
+                        <span class="m-title">📄 Mod 2: Ekstrak Kertas Soalan Sedia Ada</span>
+                        <span class="m-sub">Salin masuk soalan daripada dokumen ujian lama (.docx / .pdf / gambar kertas soalan)</span>
+                    </button>
+                </div>
+
+                <!-- TETAPAN METADATA UMUM BANK SOALAN -->
+                <div style="display: grid; grid-template-columns: 1.1fr 0.9fr 1fr; gap: 10px; margin-bottom: 8px;">
+                    <div class="form-group" style="margin-bottom:4px;">
+                        <label>Tajuk / Modul Sasaran *</label>
+                        <input type="text" id="up-topic" list="dl-topics" value="TAJUK 1" placeholder="cth: M02 MICROSOFT OFFICE">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" style="margin-bottom:4px;">
                         <label>Sub-Tajuk (Pilihan)</label>
-                        <input type="text" id="up-subtopic" placeholder="cth: 1.1 Konsep Asas">
+                        <input type="text" id="up-subtopic" placeholder="cth: 2.1 Microsoft Word">
                     </div>
-                    <div class="form-group">
+                    <div class="form-group" style="margin-bottom:4px;">
                         <label>Kategori Penilaian</label>
                         <select id="up-category">
                             <option value="KUIZ">1. Kuiz</option>
@@ -1448,43 +1508,126 @@
                         </select>
                     </div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div class="form-group">
-                        <label>CLO / Work Activity Lalai (Pilihan)</label>
-                        <input type="text" id="up-clo" placeholder="cth: CLO1 atau WA1 (AI akan auto-anggar Bloom C1–C6)">
+
+                <div style="display: grid; grid-template-columns: 0.9fr 1.1fr 1fr 1.1fr; gap: 10px; margin-bottom: 10px;">
+                    <div class="form-group" style="margin-bottom:2px;">
+                        <label>CLO / Work Activity</label>
+                        <input type="text" id="up-clo" list="dl-clos" placeholder="cth: CLO1 / WA1">
                     </div>
-                    <div class="form-group">
-                        <label>Rujukan Sumber WIM / Dokumen (Pilihan)</label>
-                        <input type="text" id="up-source-ref" placeholder="cth: WIM M02/P(1/3)">
+                    <div class="form-group" style="margin-bottom:2px;">
+                        <label>Rujukan Sumber WIM / Artikel</label>
+                        <input type="text" id="up-source-ref" placeholder="Auto-isi nama fail atau taip rujukan...">
                     </div>
-                </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                    <div class="form-group">
-                        <label>Tahap Perkongsian Soalan</label>
+                    <div class="form-group" style="margin-bottom:2px;">
+                        <label>Tahap Perkongsian</label>
                         <select id="up-shared">
-                            <option value="true" selected>🌐 Kongsi — Semua pengajar subjek ini</option>
-                            <option value="false">🔒 Persendirian — Hanya saya &amp; Admin</option>
+                            <option value="true" selected>🌐 Kongsi (Subjek Ini)</option>
+                            <option value="false">🔒 Persendirian</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>Susunan Pilihan Jawapan MCQ (A/B/C/D)</label>
+                    <div class="form-group" style="margin-bottom:2px;">
+                        <label>Susunan Pilihan MCQ</label>
                         <select id="up-taxonomy-mode">
-                            <option value="TAXONOMY">📐 Ikut Taksonomi Tangga / Angka</option>
-                            <option value="ORIGINAL">📌 Kekalkan Susunan Asal Dokumen (Standard JPK)</option>
+                            <option value="TAXONOMY">📐 Taksonomi Tangga / Angka</option>
+                            <option value="ORIGINAL">📌 Susunan Asal / Rawak JPK</option>
                         </select>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>Pilih Fail Soalan (.docx, .pdf, atau berbilang gambar .png / .jpg)</label>
-                    <input type="file" id="up-file-input" accept=".doc,.docx,.pdf,image/*" multiple>
+
+                <!-- PANEL KONFIGURASI JSU & KOMPOSISI SOALAN (KHUSUS MOD JANA SOALAN DARI NOTA/ARTIKEL) -->
+                <div id="up-gen-settings-box" class="ai-gen-config-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                        <strong style="font-size:12.5px;color:#6e40c9;">🎯 Komposisi JSU &amp; Bentuk Soalan Yang Mahu Dijana Oleh AI:</strong>
+                        <span id="gen-total-summary-pill" class="status-pill comp-e">Jumlah: 9 Soalan</span>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:10px;margin-bottom:10px;">
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">🔘 Objektif (MCQ 1m)</label>
+                            <input type="number" id="gen-cnt-mcq" value="5" min="0" max="40">
+                        </div>
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">✍️ Isi Tempat Kosong (_____)</label>
+                            <input type="number" id="gen-cnt-blank" value="2" min="0" max="25">
+                        </div>
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">📝 Struktur / Subjektif</label>
+                            <input type="number" id="gen-cnt-subj" value="2" min="0" max="20">
+                        </div>
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">Markah Setiap Struktur</label>
+                            <input type="number" id="gen-subj-marks" value="5" min="1" max="25" step="0.5">
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1.25fr 0.85fr;gap:10px;margin-bottom:8px;">
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">📊 Sasaran Aras Kesukaran &amp; Taksonomi Bloom (JSU)</label>
+                            <select id="gen-bloom-target">
+                                <option value="JSU_SEIMBANG" selected>⚖️ Seimbang JSU TVET (40% Rendah C1–C2 • 40% Sederhana C3–C4 • 20% Tinggi C5–C6)</option>
+                                <option value="RENDAH">🟢 Fokus Aras Rendah (C1–C2: Mengingat Fakta, Definisi &amp; Konsep Asas)</option>
+                                <option value="SEDERHANA">🔵 Fokus Aras Sederhana (C3–C4: Aplikasi Kerja, Prosedur &amp; Analisis Situasi)</option>
+                                <option value="TINGGI">🔴 Fokus Aras Tinggi / KBAT (C5–C6: Troubleshooting, Menilai &amp; Penyelesaian Masalah)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">🌐 Bahasa Soalan &amp; Skema</label>
+                            <select id="gen-lang">
+                                <option value="AUTO" selected>Ikut Bahasa Nota / Artikel Asal</option>
+                                <option value="BM">Bahasa Melayu Rasmi</option>
+                                <option value="BI">Bahasa Inggeris (English)</option>
+                                <option value="DWIBAHASA">Dwibahasa (BM / English ILKBS)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">💡 Fokus Topik / Arahan Tambahan Kepada AI (Pilihan)</label>
+                        <input type="text" id="gen-focus-prompt" placeholder="cth: Fokus pada langkah keselamatan bengkel, fungsi alatan pengukuran, atau senario amali sebenar...">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Atau Tampal Teks Soalan Mentah:</label>
-                    <textarea id="up-raw-text" rows="5" placeholder="Tampal teks soalan di sini..."></textarea>
+
+                <!-- INPUT FAIL RUJUKAN ATAU ARTIKEL TAMPAL -->
+                <div style="background:var(--gh-bg-subtle);border:1px solid var(--gh-border);border-radius:8px;padding:12px;">
+                    <div class="form-group" style="margin-bottom:10px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+                            <label id="lbl-up-file-input" style="margin:0;">📂 1. Muat Naik Fail Kertas Penerangan (WIM) / Nota Kuliah / Buku (.docx, .doc, .pdf, .txt, atau gambar)</label>
+                            <span id="up-file-summary" style="font-size:11.5px;font-weight:700;color:var(--gh-accent);"></span>
+                        </div>
+                        <input type="file" id="up-file-input" accept=".doc,.docx,.pdf,.txt,.md,image/*" multiple>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:4px;">
+                            <label id="lbl-up-raw-text" style="margin:0;">📋 2. Atau Tampal (Paste) Artikel / Petikan Nota / Teks WIM Di Sini:</label>
+                            <div style="display:flex;align-items:center;gap:8px;font-size:11.5px;">
+                                <span id="up-word-count-lbl" style="color:var(--gh-muted);font-weight:600;">0 patah perkataan</span>
+                                <button type="button" id="btn-clear-up-text" style="background:none;border:none;color:var(--gh-danger);cursor:pointer;font-size:11.5px;font-weight:600;padding:0;">Kosongkan</button>
+                            </div>
+                        </div>
+                        <textarea id="up-raw-text" rows="6" placeholder="Tampal petikan artikel teknikal, kandungan Kertas Penerangan (WIM), atau nota kuliah di sini... Anda juga boleh menggabungkan fail di atas bersama nota tambahan di sini."></textarea>
+                    </div>
                 </div>
-                <div id="up-ai-status" style="font-size: 12.5px; font-weight: 600; color: var(--gh-purple); margin-bottom: 10px;"></div>
-                <div style="display: flex; justify-content: flex-end;">
-                    <button type="button" id="btn-process-upload-ai" class="btn btn-purple">🤖 Ekstrak &amp; Simpan Semua ke Bank Soalan</button>
+
+                <div id="up-ai-status" style="font-size: 12.5px; font-weight: 600; color: var(--gh-purple); margin: 10px 0;"></div>
+
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                    <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;cursor:pointer;color:var(--gh-text);">
+                        <input type="checkbox" id="up-auto-add-to-set" style="width:auto;cursor:pointer;">
+                        <span>☑️ Masukkan terus soalan yang disimpan ke dalam Set Kertas Semasa (Fasa 3)</span>
+                    </label>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button type="button" id="btn-preview-upload-ai" class="btn btn-outline" style="border-color:#8250df;color:#8250df;font-weight:700;">👁️ Jana &amp; Semak Pratonton (AI)</button>
+                        <button type="button" id="btn-process-upload-ai" class="btn btn-purple">⚡ Jana &amp; Simpan Terus ke Bank</button>
+                    </div>
+                </div>
+
+                <!-- KOTAK PRATONTON SEMAKAN INTERAKTIF SEBELUM SIMPAN KE BANK SOALAN -->
+                <div id="up-ai-preview-wrap" class="ai-prev-wrap hidden">
+                    <div class="ai-prev-hdr">
+                        <div>
+                            <strong id="up-prev-count-title" style="font-size:13px;color:#0a3069;">📋 Pratonton Soalan Dijana AI (0 dipilih)</strong>
+                            <div style="font-size:11.5px;color:#334155;">Nyah-tanda mana-mana soalan yang tidak diperlukan sebelum menyimpan ke Bank Soalan.</div>
+                        </div>
+                        <button type="button" id="btn-commit-ai-preview" class="btn btn-primary">💾 Simpan Terpilih ke Bank Soalan</button>
+                    </div>
+                    <div id="up-ai-preview-list" class="ai-prev-list"></div>
                 </div>
             </div>
         </div>
@@ -2662,6 +2805,8 @@
             selectedQIds.clear();
             resetQBankFilters();
             document.getElementById('btn-open-upload-ai').disabled = false;
+            const genAiBtn = document.getElementById('btn-open-gen-ai');
+            if (genAiBtn) genAiBtn.disabled = false;
             document.getElementById('btn-open-scheme-ai').disabled = false;
             document.getElementById('btn-open-manual-q').disabled = false;
             document.getElementById('builder-active-subj').textContent = `${subj.subject_code} — ${subj.subject_name} (${subj.course_code} • ${subj.semester})`;
@@ -2853,7 +2998,7 @@
 
             if (!bankQuestions.length) {
                 box.innerHTML = `<div style="text-align: center; padding: 28px; color: var(--gh-muted);">
-                    Belum ada soalan dalam Bank Soalan bagi subjek <strong>${escapeHtml(activeSubject.subject_code)}</strong>. Klik <strong>"📄 Upload Soalan (AI)"</strong> atau <strong>"+ Tambah Soalan Manual ↗"</strong> di atas.
+                    Belum ada soalan dalam Bank Soalan bagi subjek <strong>${escapeHtml(activeSubject.subject_code)}</strong>. Klik <strong>"✨ Jana Dari Nota / Artikel (AI)"</strong>, <strong>"📄 Ekstrak Kertas Lama (AI)"</strong>, atau <strong>"+ Tambah Soalan Manual ↗"</strong> di atas.
                 </div>`;
                 return;
             }
@@ -4446,36 +4591,306 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
             }
         });
 
-        // Upload Fail Soalan Pukal dengan AI (Menyokong berbilang gambar & pilihan Taksonomi vs Susunan Asal)
-        document.getElementById('btn-open-upload-ai').addEventListener('click', () => {
+        // =====================================================================
+        // STUDIO AI 2-MOD: JANA SOALAN BAHARU DARI NOTA/WIM/ARTIKEL & EKSTRAK KERTAS LAMA (v3.5)
+        // =====================================================================
+        let upAiCurrentMode = 'GENERATE'; // 'GENERATE' | 'EXTRACT'
+        let upAiDraftItems = [];
+
+        function extractLegacyDocTextForBank(arrayBuffer) {
+            const bytes = new Uint8Array(arrayBuffer);
+            const chunks = [];
+            let cur = '';
+            for (let i = 0; i < bytes.length - 1; i += 2) {
+                const code = bytes[i] | (bytes[i + 1] << 8);
+                if ((code >= 32 && code <= 126) || code === 10 || code === 13 || code === 9) {
+                    cur += String.fromCharCode(code);
+                } else {
+                    if (cur.trim().length >= 4) chunks.push(cur.trim());
+                    cur = '';
+                }
+            }
+            if (cur.trim().length >= 4) chunks.push(cur.trim());
+            let txt = chunks.join('\n');
+            if (txt.length < 80) {
+                const asc = [];
+                let acc = '';
+                for (let i = 0; i < bytes.length; i++) {
+                    const b = bytes[i];
+                    if ((b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9) acc += String.fromCharCode(b);
+                    else { if (acc.trim().length >= 5) asc.push(acc.trim()); acc = ''; }
+                }
+                if (acc.trim().length >= 5) asc.push(acc.trim());
+                txt = asc.join('\n');
+            }
+            return txt.replace(/\r/g, '\n').split('\n').map((l) => l.trim())
+                .filter((l) => l.length > 1 && !/^(Root Entry|WordDocument|SummaryInformation|Table|CompObj|Microsoft Word|Normal\.dot|Times New Roman|Calibri|Tahoma|Arial)/i.test(l))
+                .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        async function compressImageForGeminiInline(file) {
+            const bmp = await createImageBitmap(file);
+            const sc = Math.min(1, 1500 / Math.max(bmp.width, bmp.height));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(bmp.width * sc));
+            c.height = Math.max(1, Math.round(bmp.height * sc));
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, c.width, c.height);
+            ctx.drawImage(bmp, 0, 0, c.width, c.height);
+            return c.toDataURL('image/jpeg', 0.84).split(',')[1];
+        }
+
+        function updateGenSummaryPill() {
+            const mcq = Math.max(0, parseInt(document.getElementById('gen-cnt-mcq')?.value || '0', 10) || 0);
+            const blk = Math.max(0, parseInt(document.getElementById('gen-cnt-blank')?.value || '0', 10) || 0);
+            const sbj = Math.max(0, parseInt(document.getElementById('gen-cnt-subj')?.value || '0', 10) || 0);
+            const pill = document.getElementById('gen-total-summary-pill');
+            if (pill) pill.textContent = `Jumlah Sasaran: ${mcq + blk + sbj} Soalan`;
+        }
+
+        ['gen-cnt-mcq', 'gen-cnt-blank', 'gen-cnt-subj'].forEach((id) => {
+            document.getElementById(id)?.addEventListener('input', updateGenSummaryPill);
+        });
+
+        function updateUpWordCount() {
+            const txt = (document.getElementById('up-raw-text')?.value || '').trim();
+            const words = txt ? txt.split(/\s+/).length : 0;
+            const lbl = document.getElementById('up-word-count-lbl');
+            if (lbl) lbl.textContent = `${words} patah perkataan`;
+        }
+
+        document.getElementById('up-raw-text')?.addEventListener('input', updateUpWordCount);
+        document.getElementById('btn-clear-up-text')?.addEventListener('click', () => {
+            const ta = document.getElementById('up-raw-text');
+            if (ta) ta.value = '';
+            updateUpWordCount();
+        });
+
+        document.getElementById('up-file-input')?.addEventListener('change', (e) => {
+            const files = Array.from(e.target.files || []);
+            const sumEl = document.getElementById('up-file-summary');
+            if (sumEl) {
+                sumEl.textContent = files.length
+                    ? `✓ ${files.length} fail dipilih (${files.map((f) => f.name).join(', ').slice(0, 60)})`
+                    : '';
+            }
+            const refInp = document.getElementById('up-source-ref');
+            if (files.length && refInp && !refInp.value.trim()) {
+                refInp.value = files[0].name.replace(/\.[^.]+$/, '');
+            }
+        });
+
+        function setUpAiMode(mode) {
+            upAiCurrentMode = mode === 'EXTRACT' ? 'EXTRACT' : 'GENERATE';
+            const isGen = upAiCurrentMode === 'GENERATE';
+
+            document.querySelectorAll('.ai-mode-tab').forEach((tab) => {
+                tab.classList.toggle('active', tab.dataset.aiMode === upAiCurrentMode);
+            });
+            document.getElementById('up-gen-settings-box')?.classList.toggle('hidden', !isGen);
+
+            const heading = document.getElementById('up-modal-heading');
+            if (heading) {
+                heading.textContent = isGen
+                    ? '✨ Studio AI: Jana Soalan Baharu Dari Nota / WIM / Artikel'
+                    : '📄 Studio AI: Ekstrak Soalan Sedia Ada Dari Kertas Ujian Lama';
+            }
+
+            const fLbl = document.getElementById('lbl-up-file-input');
+            if (fLbl) {
+                fLbl.textContent = isGen
+                    ? '📂 1. Muat Naik Fail Kertas Penerangan (WIM) / Nota Kuliah / Buku (.docx, .doc, .pdf, .txt, atau gambar)'
+                    : '📂 1. Pilih Fail Kertas Soalan Lama (.docx, .doc, .pdf, atau berbilang gambar .png / .jpg)';
+            }
+
+            const tLbl = document.getElementById('lbl-up-raw-text');
+            const ta = document.getElementById('up-raw-text');
+            if (tLbl) {
+                tLbl.textContent = isGen
+                    ? '📋 2. Atau Tampal (Paste) Artikel / Petikan Nota / Teks WIM Di Sini:'
+                    : '📋 2. Atau Tampal Teks Soalan Mentah Sedia Ada:';
+            }
+            if (ta) {
+                ta.placeholder = isGen
+                    ? 'Tampal petikan artikel teknikal, kandungan Kertas Penerangan (WIM), atau nota kuliah di sini... AI akan membaca fakta daripada bahan ini dan membina soalan beserta skema jawapan secara automatik.'
+                    : 'Tampal teks kertas soalan lama (cth: 1. Apakah... A. ... B. ...) di sini untuk diekstrak masuk ke Bank Soalan.';
+            }
+
+            const prevBtn = document.getElementById('btn-preview-upload-ai');
+            const procBtn = document.getElementById('btn-process-upload-ai');
+            if (prevBtn) prevBtn.textContent = isGen ? '👁️ Jana & Semak Pratonton (AI)' : '👁️ Ekstrak & Semak Pratonton (AI)';
+            if (procBtn) procBtn.textContent = isGen ? '⚡ Jana & Simpan Terus ke Bank' : '⚡ Ekstrak & Simpan Terus ke Bank';
+
             document.getElementById('up-ai-status').textContent = '';
+            updateGenSummaryPill();
+        }
+
+        document.querySelectorAll('.ai-mode-tab').forEach((tab) => {
+            tab.addEventListener('click', () => setUpAiMode(tab.dataset.aiMode));
+        });
+
+        function openAiStudioModal(defaultMode = 'GENERATE') {
+            document.getElementById('up-ai-status').textContent = '';
+            document.getElementById('up-ai-preview-wrap')?.classList.add('hidden');
+            upAiDraftItems = [];
+            const curTopicFlt = document.getElementById('flt-topic')?.value || '';
+            if (curTopicFlt && curTopicFlt !== '__ALL__') {
+                document.getElementById('up-topic').value = curTopicFlt;
+            }
             const upTaxSel = document.getElementById('up-taxonomy-mode');
             if (upTaxSel) {
                 upTaxSel.value = getActiveSubjectComponentKey() === 'D' ? 'ORIGINAL' : 'TAXONOMY';
             }
+            setUpAiMode(defaultMode);
             document.getElementById('modal-upload-ai').classList.remove('hidden');
-        });
+        }
+
+        document.getElementById('btn-open-gen-ai')?.addEventListener('click', () => openAiStudioModal('GENERATE'));
+        document.getElementById('btn-open-upload-ai')?.addEventListener('click', () => openAiStudioModal('EXTRACT'));
         document.getElementById('btn-close-upload-ai').addEventListener('click', () => document.getElementById('modal-upload-ai').classList.add('hidden'));
 
-        document.getElementById('btn-process-upload-ai').addEventListener('click', async () => {
+        function renderUpAiPreviewCards() {
+            const wrap = document.getElementById('up-ai-preview-wrap');
+            const listEl = document.getElementById('up-ai-preview-list');
+            const titleEl = document.getElementById('up-prev-count-title');
+            const commitBtn = document.getElementById('btn-commit-ai-preview');
+            if (!wrap || !listEl) return;
+
+            if (!upAiDraftItems.length) {
+                wrap.classList.add('hidden');
+                return;
+            }
+
+            const updateHeaderCount = () => {
+                const pickedCnt = upAiDraftItems.filter((x) => x._picked !== false).length;
+                if (titleEl) titleEl.textContent = `📋 Pratonton Hasil AI (${pickedCnt} daripada ${upAiDraftItems.length} soalan dipilih)`;
+                if (commitBtn) {
+                    commitBtn.disabled = pickedCnt === 0;
+                    commitBtn.textContent = `💾 Simpan ${pickedCnt} Soalan ke Bank Soalan`;
+                }
+            };
+
+            listEl.innerHTML = '';
+            upAiDraftItems.forEach((item, idx) => {
+                const row = item.row;
+                const idn = unpackQuestionRow(row, idx + 1, activeSubject?.subject_code)._ident;
+                const isMcq = row.question_type === 'MCQ';
+                const isBlank = row.question_type === 'STRUKTUR_TEKS' && /_{3,}/.test(row.question_text || '');
+                const cleanRub = unpackQuestionRow(row).rubric;
+
+                const card = document.createElement('div');
+                card.className = `ai-prev-card ${item._picked === false ? 'unchecked' : ''}`;
+                card.innerHTML = `
+                    <input type="checkbox" class="ai-prev-cb" style="margin-top:4px;transform:scale(1.2);cursor:pointer;" ${item._picked !== false ? 'checked' : ''}>
+                    <div style="flex:1;min-width:0;">
+                        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:5px;">
+                            <span class="status-pill ${idn.difficulty === 'RENDAH' ? 'diff-low' : (idn.difficulty === 'TINGGI' ? 'diff-high' : 'diff-med')}">🎯 ${escapeHtml(idn.bloom)} • ${escapeHtml(idn.difficulty)}</span>
+                            <span class="status-pill comp-e">${isBlank ? '✍️ ISI TEMPAT KOSONG' : escapeHtml(row.question_type)} • ${row.marks}m</span>
+                            <span class="status-pill comp-a">📁 ${escapeHtml(row.topic)}</span>
+                        </div>
+                        <div style="font-weight:600;font-size:13px;white-space:pre-line;line-height:1.5;color:#1f2328;">${idx + 1}. ${richFmt(row.question_text)}</div>
+                        ${isMcq ? `
+                            <div style="margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:3px 14px;font-size:12px;color:var(--gh-muted);">
+                                ${['A', 'B', 'C', 'D'].map((L) => {
+                                    const ok = row.correct_answer === L;
+                                    return `<div style="${ok ? 'color:#1a7f37;font-weight:700;' : ''}">${L}. ${richFmt(row['option_' + L.toLowerCase()] || '')} ${ok ? '✓' : ''}</div>`;
+                                }).join('')}
+                            </div>
+                        ` : `<div style="margin-top:5px;font-size:12px;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:4px 8px;"><strong>🔑 Skema:</strong> ${escapeHtml(cleanRub || '-')}</div>`}
+                    </div>
+                `;
+                card.querySelector('.ai-prev-cb').addEventListener('change', (ev) => {
+                    item._picked = ev.target.checked;
+                    card.classList.toggle('unchecked', !ev.target.checked);
+                    updateHeaderCount();
+                });
+                listEl.appendChild(card);
+            });
+
+            updateHeaderCount();
+            wrap.classList.remove('hidden');
+            wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        async function commitAiPreviewItemsToBank(rowsToSave, defaultTopic) {
+            if (!rowsToSave.length) return;
+            const { data: insertedRows, error } = await safeInsertQuestionBank(rowsToSave);
+            if (error) throw new Error(error.message);
+
+            const autoAdd = Boolean(document.getElementById('up-auto-add-to-set')?.checked);
+            if (autoAdd && Array.isArray(insertedRows)) {
+                insertedRows.forEach((iq) => { if (iq?.id) selectedQIds.add(iq.id); });
+            }
+
+            document.getElementById('modal-upload-ai').classList.add('hidden');
+            document.getElementById('up-file-input').value = '';
+            document.getElementById('up-file-summary').textContent = '';
+            document.getElementById('up-raw-text').value = '';
+            updateUpWordCount();
+            document.getElementById('up-ai-preview-wrap')?.classList.add('hidden');
+            upAiDraftItems = [];
+
+            document.getElementById('flt-topic').value = defaultTopic;
+            showToast(`✓ ${rowsToSave.length} soalan baharu${autoAdd ? ' (dan terus ditanda ke Set Kertas)' : ''} berjaya disimpan ke dalam Bank Soalan!`);
+            await loadQuestionsForActiveSubject();
+        }
+
+        document.getElementById('btn-commit-ai-preview')?.addEventListener('click', async () => {
+            const pickedRows = upAiDraftItems.filter((x) => x._picked !== false).map((x) => x.row);
+            if (!pickedRows.length) return;
+            const btn = document.getElementById('btn-commit-ai-preview');
+            const defaultTopic = document.getElementById('up-topic').value.trim().toUpperCase() || 'TAJUK 1';
+            btn.disabled = true;
+            btn.textContent = '⏳ Menyimpan ke Bank Soalan...';
+            try {
+                await commitAiPreviewItemsToBank(pickedRows, defaultTopic);
+            } catch (err) {
+                document.getElementById('up-ai-status').textContent = '❌ Ralat menyimpan: ' + err.message;
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        async function runAiUploadOrGenerator(saveImmediately = false) {
             if (!activeSubject) return;
             const apiKey = await getGeminiApiKey();
             if (!apiKey) { window.alert('Sila minta Admin simpan Kunci Gemini AI di Dashboard terlebih dahulu.'); return; }
 
+            const isGen = upAiCurrentMode === 'GENERATE';
             const files = Array.from(document.getElementById('up-file-input').files || []);
             let rawText = document.getElementById('up-raw-text').value.trim();
             const defaultTopic = document.getElementById('up-topic').value.trim().toUpperCase() || 'TAJUK 1';
             const defaultSubtopic = document.getElementById('up-subtopic').value.trim();
             const category = document.getElementById('up-category').value;
             const useTaxonomy = document.getElementById('up-taxonomy-mode')?.value === 'TAXONOMY';
+            const defaultClo = (document.getElementById('up-clo')?.value || '').trim().toUpperCase();
+            const defaultRef = (document.getElementById('up-source-ref')?.value || (files[0] ? files[0].name.replace(/\.[^.]+$/, '') : '')).trim();
             const statusEl = document.getElementById('up-ai-status');
-            const btn = document.getElementById('btn-process-upload-ai');
+            const prevBtn = document.getElementById('btn-preview-upload-ai');
+            const procBtn = document.getElementById('btn-process-upload-ai');
 
-            if (!files.length && !rawText) { window.alert('Sila pilih fail atau tampal teks soalan.'); return; }
-            btn.disabled = true;
-            statusEl.textContent = useTaxonomy
-                ? `⏳ Ejen AI sedang mengekstrak soalan (${files.length || 1} sumber) & menyusun taksonomi pilihan jawapan...`
-                : `⏳ Ejen AI sedang mengekstrak soalan (${files.length || 1} sumber) & mengekalkan susunan asal dokumen...`;
+            if (!files.length && !rawText) {
+                window.alert(isGen
+                    ? 'Sila muat naik fail Kertas Penerangan (WIM) / Nota atau tampal teks artikel terlebih dahulu.'
+                    : 'Sila pilih fail kertas soalan atau tampal teks soalan terlebih dahulu.');
+                return;
+            }
+
+            const cntMcq = Math.max(0, parseInt(document.getElementById('gen-cnt-mcq')?.value || '0', 10) || 0);
+            const cntBlank = Math.max(0, parseInt(document.getElementById('gen-cnt-blank')?.value || '0', 10) || 0);
+            const cntSubj = Math.max(0, parseInt(document.getElementById('gen-cnt-subj')?.value || '0', 10) || 0);
+            const subjMarks = parseFloat(document.getElementById('gen-subj-marks')?.value || '5') || 5;
+            if (isGen && (cntMcq + cntBlank + cntSubj) <= 0) {
+                window.alert('Sila tetapkan sekurang-kurangnya 1 soalan untuk dijana (MCQ, Isi Tempat Kosong, atau Struktur).');
+                return;
+            }
+
+            prevBtn.disabled = true;
+            procBtn.disabled = true;
+            statusEl.textContent = isGen
+                ? `⏳ Ejen AI sedang membaca bahan nota/artikel & membina ${cntMcq + cntBlank + cntSubj} soalan baharu mengikut spesifikasi JSU...`
+                : `⏳ Ejen AI sedang mengekstrak soalan (${files.length || 1} sumber)...`;
 
             try {
                 const parts = [];
@@ -4483,38 +4898,92 @@ ${rawText ? '\nTEKS SKEMA JAWAPAN:\n' + rawText : ''}`
                     const ext = file.name.split('.').pop().toLowerCase();
                     if (ext === 'docx') {
                         const res = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
-                        rawText = (res.value || '') + '\n' + rawText;
+                        rawText = `[SUMBER FAIL: ${file.name}]\n` + (res.value || '') + '\n\n' + rawText;
+                    } else if (ext === 'doc') {
+                        const docTxt = extractLegacyDocTextForBank(await file.arrayBuffer());
+                        rawText = `[SUMBER FAIL: ${file.name}]\n` + docTxt + '\n\n' + rawText;
+                    } else if (['txt', 'md', 'csv'].includes(ext)) {
+                        const plainTxt = await file.text();
+                        rawText = `[SUMBER FAIL: ${file.name}]\n` + plainTxt + '\n\n' + rawText;
+                    } else if (file.type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+                        const b64Img = await compressImageForGeminiInline(file);
+                        parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64Img } });
                     } else {
-                        const b64 = await new Promise((resolve) => {
+                        const b64Pdf = await new Promise((resolve) => {
                             const r = new FileReader();
                             r.onload = () => resolve(r.result.split(',')[1]);
                             r.readAsDataURL(file);
                         });
-                        parts.push({ inlineData: { mimeType: file.type || 'application/pdf', data: b64 } });
+                        parts.push({ inlineData: { mimeType: file.type || 'application/pdf', data: b64Pdf } });
                     }
                 }
 
                 const orderInstruction = useTaxonomy
-                    ? 'Susun pilihan jawapan MCQ mengikut taksonomi (angka kecil ke besar, atau teks pendek ke panjang).'
-                    : 'PENTING: KEKALKAN 100% susunan asal pilihan A, B, C, dan D tepat seperti urutan dalam dokumen asal (JANGAN ubah atau susun semula urutan pilihan jawapan).';
+                    ? 'Susun pilihan jawapan MCQ A, B, C, D mengikut taksonomi (angka kecil ke besar, atau teks pendek ke panjang) dan pastikan "correct_answer" merujuk huruf jawapan betul selepas disusun.'
+                    : (isGen
+                        ? 'Agihkan kedudukan jawapan betul ("correct_answer") secara seimbang antara A, B, C, dan D.'
+                        : 'PENTING: KEKALKAN 100% susunan asal pilihan A, B, C, dan D tepat seperti urutan dalam dokumen asal.');
 
-                const defaultClo = (document.getElementById('up-clo')?.value || '').trim().toUpperCase();
-                const defaultRef = (document.getElementById('up-source-ref')?.value || '').trim();
+                if (isGen) {
+                    const bloomTarget = document.getElementById('gen-bloom-target')?.value || 'JSU_SEIMBANG';
+                    const langMode = document.getElementById('gen-lang')?.value || 'AUTO';
+                    const focusPrompt = (document.getElementById('gen-focus-prompt')?.value || '').trim();
 
-                parts.push({
-                    text: `Ekstrak semua soalan daripada dokumen/gambar ini mengikut urutan nombor soalan untuk Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
+                    const bloomGuideMap = {
+                        JSU_SEIMBANG: 'Agihkan aras kesukaran mengikut nisbah JSU TVET: ~40% RENDAH (C1-C2), ~40% SEDERHANA (C3-C4), dan ~20% TINGGI (C5-C6).',
+                        RENDAH: 'Bina kesemua soalan pada aras RENDAH (Taksonomi Bloom C1 Mengingat & C2 Memahami fakta/definisi asas).',
+                        SEDERHANA: 'Bina kesemua soalan pada aras SEDERHANA (Taksonomi Bloom C3 Mengaplikasi & C4 Menganalisis prosedur kerja/situasi).',
+                        TINGGI: 'Bina kesemua soalan pada aras TINGGI / KBAT (Taksonomi Bloom C5 Menilai & C6 Penyelesaian masalah/troubleshooting teknikal).'
+                    };
+                    const langGuideMap = {
+                        AUTO: 'Gunakan bahasa yang sama dengan dokumen/artikel sumber yang diberikan.',
+                        BM: 'Tulis semua soalan, pilihan jawapan, dan skema dalam Bahasa Melayu rasmi yang jelas dan tepat.',
+                        BI: 'Write all questions, options, and marking schemes in clear, professional English.',
+                        DWIBAHASA: 'Tulis setiap pernyataan soalan dalam format Dwibahasa ILKBS/JPK (Bahasa Melayu diikuti terjemahan Bahasa Inggeris).'
+                    };
+
+                    const compReqs = [];
+                    if (cntMcq > 0) compReqs.push(`- ${cntMcq} soalan Objektif ("question_type": "MCQ", "marks": 1) lengkap dengan 4 pilihan (option_a, option_b, option_c, option_d) yang munasabah serta 1 jawapan tepat ("correct_answer": "A"|"B"|"C"|"D").`);
+                    if (cntBlank > 0) compReqs.push(`- ${cntBlank} soalan Isi Tempat Kosong ("question_type": "STRUKTUR_TEKS") di mana kata kunci penting dalam ayat digantikan dengan tepat 1 atau 2 garisan kosong "______" (6 underscore). Tetapkan "marks" mengikut bilangan garisan kosong (1 atau 2), dan tulis jawapan tepat bagi setiap garisan kosong dipisahkan dengan koma di dalam medan "rubric" (contoh: "formal, sopan").`);
+                    if (cntSubj > 0) compReqs.push(`- ${cntSubj} soalan Struktur / Subjektif ("question_type": "STRUKTUR_TEKS", "marks": ${subjMarks}) yang menguji kefahaman/aplikasi tanpa garisan underscore, lengkap dengan isi jawapan penuh & agihan markah di dalam medan "rubric".`);
+
+                    parts.push({
+                        text: `Anda ialah Pakar Pembangunan Item Penilaian TVET ILKBS / JPK NOSS bagi subjek "${activeSubject.subject_code} — ${activeSubject.subject_name}".
+Berdasarkan HANYA fakta, konsep, prosedur, dan kandungan daripada dokumen/artikel/nota rujukan yang dilampirkan ini, CIPTA SET SOALAN PENILAIAN BAHARU mengikut spesifikasi berikut:
+
+KOMPOSISI SOALAN WAJIB DIJANA (JUMLAH ${cntMcq + cntBlank + cntSubj} SOALAN):
+${compReqs.join('\n')}
+
+ARAS TAKSONOMI BLOOM & JSU:
+- ${bloomGuideMap[bloomTarget] || bloomGuideMap.JSU_SEIMBANG}
+- Labelkan setiap soalan dengan tepat: "bloom" ("C1"|"C2"|"C3"|"C4"|"C5"|"C6") dan "difficulty" ("RENDAH"|"SEDERHANA"|"TINGGI").
+
+BAHASA & SUSUNAN:
+- ${langGuideMap[langMode] || langGuideMap.AUTO}
+- ${orderInstruction}
+- Jangan tulis nombor soalan (1., 2.) di permulaan "question_text" dan jangan tulis huruf (A., B.) di permulaan "option_a".."option_d".
+${focusPrompt ? `- FOKUS KHUSUS PENGAJAR: "${focusPrompt}"` : ''}
+
+Pulangkan JSON Array sahaja mengikut struktur tepat ini:
+[{"topic":"${defaultTopic}","subtopic":"${defaultSubtopic}","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"...","bloom":"C2","difficulty":"RENDAH"}]
+${rawText ? '\nBAHAN RUJUKAN / ARTIKEL / NOTA KULIAH:\n' + rawText.slice(0, 65000) : ''}`
+                    });
+                } else {
+                    parts.push({
+                        text: `Ekstrak semua soalan sedia ada daripada dokumen/gambar ini mengikut urutan nombor soalan untuk Bank Soalan subjek "${activeSubject.subject_code} ${activeSubject.subject_name}".
 ${orderInstruction}
 Bagi setiap soalan, klasifikasikan juga Aras Taksonomi Bloom ("C1"|"C2"|"C3"|"C4"|"C5"|"C6") dan Aras Kesukaran ("RENDAH"|"SEDERHANA"|"TINGGI").
 Pulangkan JSON Array sahaja:
 [{"topic":"${defaultTopic}","subtopic":"${defaultSubtopic}","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"...","bloom":"C2","difficulty":"RENDAH"}]
-${rawText ? '\nTEKS:\n' + rawText : ''}`
-                });
+${rawText ? '\nTEKS SOALAN:\n' + rawText.slice(0, 65000) : ''}`
+                    });
+                }
 
                 const res = await callGeminiJson(apiKey, parts);
-                const arr = Array.isArray(res) ? res : (res.questions || []);
-                if (!arr.length) throw new Error('Tiada soalan dapat diekstrak.');
+                const arr = Array.isArray(res) ? res : (res.questions || res.items || []);
+                if (!arr.length) throw new Error('Tiada soalan dapat dijana/diekstrak daripada bahan tersebut.');
 
-                const toInsert = arr.map((q) => {
+                const builtRows = arr.map((q) => {
                     const heur = inferQuestionIdentityHeuristic(q);
                     const bloomCode = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'].includes(String(q.bloom || '').toUpperCase())
                         ? String(q.bloom).toUpperCase()
@@ -4523,18 +4992,24 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                         ? String(q.difficulty).toUpperCase()
                         : bloomToDefaultDifficulty(bloomCode);
 
+                    const qTypeNorm = ['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(q.question_type) ? q.question_type : 'MCQ';
+                    const cleanStem = String(q.question_text || '').replace(/^\s*\d+[\.)]\s+/, '').trim();
+                    const stripOptPrefix = (s) => String(s || '').replace(/^\s*[A-Da-d][\.)]\s+/, '').trim();
+
                     let row = {
                         subject_code: activeSubject.subject_code,
                         subject_name: activeSubject.subject_name,
                         topic: String(q.topic || defaultTopic).trim().toUpperCase(),
                         subtopic: String(q.subtopic || defaultSubtopic).trim(),
                         assessment_category: category,
-                        question_type: ['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(q.question_type) ? q.question_type : 'MCQ',
-                        question_text: String(q.question_text || '').trim(),
-                        option_a: q.option_a || '', option_b: q.option_b || '',
-                        option_c: q.option_c || '', option_d: q.option_d || '',
+                        question_type: qTypeNorm,
+                        question_text: cleanStem,
+                        option_a: qTypeNorm === 'MCQ' ? stripOptPrefix(q.option_a) : '',
+                        option_b: qTypeNorm === 'MCQ' ? stripOptPrefix(q.option_b) : '',
+                        option_c: qTypeNorm === 'MCQ' ? stripOptPrefix(q.option_c) : '',
+                        option_d: qTypeNorm === 'MCQ' ? stripOptPrefix(q.option_d) : '',
                         correct_answer: ['A', 'B', 'C', 'D'].includes(String(q.correct_answer || '').toUpperCase()) ? String(q.correct_answer).toUpperCase() : 'A',
-                        marks: parseFloat(q.marks) || (q.question_type === 'MCQ' ? 1 : 5),
+                        marks: parseFloat(q.marks) || (qTypeNorm === 'MCQ' ? 1 : subjMarks),
                         rubric: packRubricWithIdentity(q.rubric || '', {
                             bloom: bloomCode,
                             difficulty: diffCode,
@@ -4549,21 +5024,23 @@ ${rawText ? '\nTEKS:\n' + rawText : ''}`
                     return row;
                 }).filter((r) => r.question_text);
 
-                const { error } = await safeInsertQuestionBank(toInsert);
-                if (error) throw new Error(error.message);
-
-                document.getElementById('modal-upload-ai').classList.add('hidden');
-                document.getElementById('up-file-input').value = '';
-                document.getElementById('up-raw-text').value = '';
-                document.getElementById('flt-topic').value = defaultTopic;
-                showToast(`✓ ${toInsert.length} soalan (lengkap dengan tag Bloom & Aras Kesukaran AI) berjaya disimpan ke dalam Bank Soalan!`);
-                await loadQuestionsForActiveSubject();
+                if (saveImmediately) {
+                    await commitAiPreviewItemsToBank(builtRows, defaultTopic);
+                } else {
+                    upAiDraftItems = builtRows.map((row) => ({ row, _picked: true }));
+                    statusEl.textContent = `✓ ${builtRows.length} soalan siap ${isGen ? 'dijana daripada bahan rujukan' : 'diekstrak'}! Semak pratonton di bawah dan klik "💾 Simpan ke Bank Soalan".`;
+                    renderUpAiPreviewCards();
+                }
             } catch (err) {
-                statusEl.textContent = '❌ Ralat: ' + err.message;
+                statusEl.textContent = '❌ Ralat AI: ' + err.message;
             } finally {
-                btn.disabled = false;
+                prevBtn.disabled = false;
+                procBtn.disabled = false;
             }
-        });
+        }
+
+        document.getElementById('btn-preview-upload-ai')?.addEventListener('click', () => runAiUploadOrGenerator(false));
+        document.getElementById('btn-process-upload-ai')?.addEventListener('click', () => runAiUploadOrGenerator(true));
 
         // =====================================================================
         // FASA 4 & 5: PEMBENTUKAN SET SOALAN & EJEN AI
