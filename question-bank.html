@@ -841,6 +841,51 @@
             margin: 0;
             user-select: none;
         }
+        .multi-group-picker-box {
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            overflow: hidden;
+        }
+        .multi-grp-hdr {
+            background: #eff6ff;
+            border-bottom: 1px solid #bfdbfe;
+            padding: 6px 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            font-size: 11.5px;
+        }
+        .multi-grp-list {
+            max-height: 155px;
+            overflow-y: auto;
+            padding: 6px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .multi-grp-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 6px;
+            border-radius: 5px;
+            font-size: 12.5px;
+            cursor: pointer;
+            margin: 0;
+            user-select: none;
+        }
+        .multi-grp-item:hover { background: #f1f5f9; }
+        .multi-grp-item.is-checked { background: #eff6ff; font-weight: 600; color: #1e3a8a; }
+        .multi-grp-item input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            cursor: pointer;
+            accent-color: #2563eb;
+        }
     </style>
 </head>
 <body>
@@ -857,7 +902,7 @@
                     <img src="https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png" alt="Jata Negara" class="sas-brand-logo" onerror="this.style.display='none'">
                     <div class="sas-brand-txt">
                         <span class="sas-brand-title">SAS IKTBN</span>
-                        <span class="sas-brand-sub">Chembong v3.8</span>
+                        <span class="sas-brand-sub">Chembong v3.9</span>
                     </div>
                 </a>
 
@@ -1275,10 +1320,30 @@
                                 <button type="button" class="btn btn-sm btn-outline btn-open-tpl-library">📑 Pustaka Templat</button>
                             </div>
                             <form id="form-export-paper" class="panel-body">
-                                <div style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 10px;">
+                                <div style="display: grid; grid-template-columns: 1.25fr 0.85fr; gap: 10px; align-items: start;">
                                     <div class="form-group">
-                                        <label>Pilih Kumpulan Pelajar Sasaran *</label>
-                                        <select id="exp-group-id" required></select>
+                                        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                                            <label style="margin:0;">Kumpulan Pelajar Sasaran *</label>
+                                            <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#2563eb;cursor:pointer;margin:0;">
+                                                <input type="checkbox" id="cb-exp-multi-group" style="width:auto;margin:0;cursor:pointer;">
+                                                <span>🌐 Gabung Program</span>
+                                            </label>
+                                        </div>
+                                        <!-- Mod Tunggal (Subjek Teknikal) -->
+                                        <div id="exp-single-group-wrap">
+                                            <select id="exp-group-id"></select>
+                                        </div>
+                                        <!-- Mod Gabungan Berbilang Program (Subjek Umum / Core Abilities) -->
+                                        <div id="exp-multi-group-wrap" class="multi-group-picker-box hidden">
+                                            <div class="multi-grp-hdr">
+                                                <span id="exp-multi-count-lbl" style="font-weight:700;color:#1e3a8a;">0 kumpulan dipilih</span>
+                                                <div style="display:flex;gap:4px;">
+                                                    <button type="button" id="btn-pick-all-sem-groups" class="btn btn-sm btn-outline" style="padding:1px 7px;font-size:11px;background:#fff;border-color:#93c5fd;color:#1d4ed8;font-weight:700;">☑️ Semua Sem Ini</button>
+                                                    <button type="button" id="btn-clear-multi-groups" class="btn btn-sm btn-outline" style="padding:1px 6px;font-size:11px;background:#fff;">Kosong</button>
+                                                </div>
+                                            </div>
+                                            <div id="exp-multi-group-list" class="multi-grp-list"></div>
+                                        </div>
                                     </div>
                                     <div class="form-group">
                                         <label>Jenis Penilaian *</label>
@@ -1955,7 +2020,7 @@
 
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/paper-templates.js?v=25"></script>
+    <script src="js/paper-templates.js?v=26"></script>
     <script>
         let currentUserId = null;
         let userRole = 'lecturer';
@@ -2703,26 +2768,136 @@
             const qbProg = document.getElementById('qb-sel-prog');
             const fmProg = document.getElementById('fm-course-code');
 
-            catProg.innerHTML = '<option value="">Semua Program</option>';
-            qbProg.innerHTML = '<option value="">-- Sila Pilih Program --</option>';
-            fmProg.innerHTML = '';
+            catProg.innerHTML = '<option value="">Semua Program</option><option value="UMUM">🌐 UMUM (Merentas Program)</option>';
+            qbProg.innerHTML = '<option value="">-- Semua / Merentas Program --</option><option value="UMUM">🌐 UMUM (Merentas Program)</option>';
+            fmProg.innerHTML = '<option value="UMUM">🌐 UMUM — Subjek Umum / Core Abilities (Semua Program)</option>';
 
             courses.forEach((c) => {
+                if (String(c.code || '').toUpperCase() === 'UMUM') return;
                 const txt = `${c.code} — ${c.name}`;
                 catProg.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)}</option>`);
                 qbProg.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c.code)}">${escapeHtml(c.code)}</option>`);
                 fmProg.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(c.code)}">${escapeHtml(txt)}</option>`);
             });
 
+            renderExportGroupPickerUI();
+        }
+
+        let selectedTargetGroupIds = new Set();
+
+        function isCrossProgramGeneralSubject(subj = activeSubject) {
+            if (!subj) return false;
+            if (String(subj.course_code || '').trim().toUpperCase() === 'UMUM') return true;
+            const rawCat = subj.subject_category || (
+                String(subj.subject_code || '').startsWith('NCS') ? 'D' : (String(subj.subject_code || '').startsWith('U') ? 'E' : 'A')
+            );
+            const compKey = classifyComponentKey(rawCat);
+            return compKey === 'D' || compKey === 'E';
+        }
+
+        function updateMultiGroupCountLabel() {
+            const lbl = document.getElementById('exp-multi-count-lbl');
+            if (!lbl) return;
+            const cnt = selectedTargetGroupIds.size;
+            lbl.textContent = cnt > 0 ? `✓ ${cnt} program dipilih (1 PIN)` : '0 kumpulan dipilih';
+            lbl.style.color = cnt > 0 ? '#15803d' : '#9a6700';
+        }
+
+        function renderExportGroupPickerUI() {
             const expG = document.getElementById('exp-group-id');
+            const multiList = document.getElementById('exp-multi-group-list');
+            const multiCb = document.getElementById('cb-exp-multi-group');
+            const singleWrap = document.getElementById('exp-single-group-wrap');
+            const multiWrap = document.getElementById('exp-multi-group-wrap');
+            const pickSemBtn = document.getElementById('btn-pick-all-sem-groups');
+            if (!expG || !multiList) return;
+
+            const prevSingle = expG.value;
+            const targetSem = activeSubject?.semester || 'Sem 1';
+            const isGeneral = isCrossProgramGeneralSubject(activeSubject);
+
+            if (pickSemBtn) {
+                pickSemBtn.textContent = `☑️ Pilih Semua ${targetSem}`;
+            }
+
+            // Susun kumpulan: kumpulan pada semester subjek aktif diletakkan di atas
+            const sortedGroups = [...groups].sort((a, b) => {
+                const aMatch = (a.current_semester || 'Sem 1') === targetSem ? 0 : 1;
+                const bMatch = (b.current_semester || 'Sem 1') === targetSem ? 0 : 1;
+                if (aMatch !== bMatch) return aMatch - bMatch;
+                return `${a.code} ${b.session}`.localeCompare(`${b.code} ${a.session}`);
+            });
+
             expG.innerHTML = '<option value="">-- Pilih Kumpulan Pelajar --</option>';
-            groups.forEach((g) => {
+            sortedGroups.forEach((g) => {
                 expG.insertAdjacentHTML('beforeend',
                     `<option value="${g.id}">${escapeHtml(g.code)} • Sesi ${escapeHtml(g.session)} (${escapeHtml(g.current_semester || 'Sem 1')})</option>`
                 );
             });
+            if (prevSingle && sortedGroups.some((g) => String(g.id) === String(prevSingle))) {
+                expG.value = prevSingle;
+            } else if (!isGeneral && activeSubject?.course_code) {
+                const autoTechGrp = sortedGroups.find((g) =>
+                    String(g.code || '').toUpperCase() === String(activeSubject.course_code || '').toUpperCase() &&
+                    (g.current_semester || 'Sem 1') === targetSem
+                );
+                if (autoTechGrp) expG.value = autoTechGrp.id;
+            }
+
+            multiList.innerHTML = '';
+            if (!sortedGroups.length) {
+                multiList.innerHTML = '<div style="padding:8px;font-size:12px;color:#64748b;">Tiada kumpulan pelajar aktif ditemui.</div>';
+            } else {
+                sortedGroups.forEach((g) => {
+                    const checked = selectedTargetGroupIds.has(String(g.id));
+                    const lbl = document.createElement('label');
+                    lbl.className = `multi-grp-item ${checked ? 'is-checked' : ''}`;
+                    lbl.innerHTML = `
+                        <input type="checkbox" value="${escapeHtml(g.id)}" ${checked ? 'checked' : ''}>
+                        <span><strong>${escapeHtml(g.code)}</strong> • Sesi ${escapeHtml(g.session)} <span style="color:#2563eb;font-weight:700;">(${escapeHtml(g.current_semester || 'Sem 1')})</span></span>
+                    `;
+                    const cb = lbl.querySelector('input');
+                    cb.addEventListener('change', () => {
+                        if (cb.checked) selectedTargetGroupIds.add(String(g.id));
+                        else selectedTargetGroupIds.delete(String(g.id));
+                        lbl.classList.toggle('is-checked', cb.checked);
+                        updateMultiGroupCountLabel();
+                        if (typeof saveSetDraftDebounced === 'function') saveSetDraftDebounced();
+                    });
+                    multiList.appendChild(lbl);
+                });
+            }
+
+            const isMultiMode = Boolean(multiCb?.checked);
+            singleWrap?.classList.toggle('hidden', isMultiMode);
+            multiWrap?.classList.toggle('hidden', !isMultiMode);
+            updateMultiGroupCountLabel();
         }
 
+        document.getElementById('cb-exp-multi-group')?.addEventListener('change', (e) => {
+            const singleVal = document.getElementById('exp-group-id')?.value;
+            if (e.target.checked && singleVal && selectedTargetGroupIds.size === 0) {
+                selectedTargetGroupIds.add(String(singleVal));
+            }
+            renderExportGroupPickerUI();
+        });
+
+        document.getElementById('btn-pick-all-sem-groups')?.addEventListener('click', () => {
+            const targetSem = activeSubject?.semester || 'Sem 1';
+            const semGroups = groups.filter((g) => (g.current_semester || 'Sem 1') === targetSem);
+            const pool = semGroups.length ? semGroups : groups;
+            pool.forEach((g) => selectedTargetGroupIds.add(String(g.id)));
+            renderExportGroupPickerUI();
+            if (typeof saveSetDraftDebounced === 'function') saveSetDraftDebounced();
+        });
+
+        document.getElementById('btn-clear-multi-groups')?.addEventListener('click', () => {
+            selectedTargetGroupIds.clear();
+            renderExportGroupPickerUI();
+            if (typeof saveSetDraftDebounced === 'function') saveSetDraftDebounced();
+        });
+
+        // Deduplikasi Subjek Umum dalam dropdown Fasa 2 jika dipilih tanpa penapis program (supaya UHB 1111 tidak berulang bagi setiap program)
         // =====================================================================
         // FASA 1: KATALOG SUBJEK
         // =====================================================================
@@ -3083,22 +3258,39 @@
             }
 
             const list = allowedCatalog.filter((s) => {
-                if (pVal && s.course_code !== pVal) return false;
+                const isGen = isCrossProgramGeneralSubject(s);
+                if (pVal) {
+                    if (pVal === 'UMUM') {
+                        if (!isGen) return false;
+                    } else if (s.course_code !== pVal && s.course_code !== 'UMUM') {
+                        return false;
+                    }
+                }
                 if (sVal && s.semester !== sVal) return false;
                 return true;
             });
 
-            sel.innerHTML = userRole === 'admin'
-                ? '<option value="">-- Pilih Subjek Kurikulum (Semua Akses Admin) --</option>'
-                : `<option value="">-- Pilih Subjek Anda (${list.length} subjek berdaftar) --</option>`;
+            const uniqueOptions = [];
             const seen = new Set();
             list.forEach((s) => {
-                const key = `${s.course_code}|${s.semester}|${s.subject_code}`;
+                const isGen = isCrossProgramGeneralSubject(s);
+                // Jika tiada program spesifik dipilih, gabungkan Subjek Umum/Core Abilities mengikut Semester + Kod Subjek sahaja (elak duplikasi merentas program)
+                const key = (!pVal || pVal === 'UMUM') && isGen
+                    ? `UMUM|${s.semester}|${s.subject_code}`
+                    : `${s.course_code}|${s.semester}|${s.subject_code}`;
                 if (seen.has(key)) return;
                 seen.add(key);
+                uniqueOptions.push({ s, isGen });
+            });
+
+            sel.innerHTML = userRole === 'admin'
+                ? '<option value="">-- Pilih Subjek Kurikulum (Semua Akses Admin) --</option>'
+                : `<option value="">-- Pilih Subjek Anda (${uniqueOptions.length} subjek berdaftar) --</option>`;
+            uniqueOptions.forEach(({ s, isGen }) => {
                 const opt = document.createElement('option');
                 opt.value = s.id;
-                opt.textContent = `[${s.course_code} • ${s.semester}] ${s.subject_code} — ${s.subject_name}`;
+                const tagProg = (!pVal || pVal === 'UMUM') && isGen ? 'UMUM • Semua Program' : s.course_code;
+                opt.textContent = `[${tagProg} • ${s.semester}] ${s.subject_code} — ${s.subject_name}`;
                 if (s.subject_code === prevCode) opt.selected = true;
                 sel.appendChild(opt);
             });
@@ -3138,6 +3330,13 @@
             if (aiTaxCb) aiTaxCb.checked = !isStdJpkSubject;
             const expTaxCb = document.getElementById('exp-use-taxonomy');
             if (expTaxCb) expTaxCb.checked = false;
+            const multiCb = document.getElementById('cb-exp-multi-group');
+            const isGenSubj = isCrossProgramGeneralSubject(subj);
+            if (multiCb) {
+                multiCb.checked = isGenSubj;
+                selectedTargetGroupIds.clear();
+            }
+            renderExportGroupPickerUI();
             autoMatchPaperTemplate();
             await loadQuestionsForActiveSubject();
             restoreSetDraftForActiveSubject();
@@ -5500,7 +5699,20 @@ Pulangkan JSON sahaja:
         document.getElementById('form-export-paper').addEventListener('submit', async (e) => {
             e.preventDefault();
             if (!activeSubject) { window.alert('Sila pilih subjek dahulu.'); return; }
-            const groupId = document.getElementById('exp-group-id').value;
+            const isMultiGrp = Boolean(document.getElementById('cb-exp-multi-group')?.checked);
+            const targetGroupIds = isMultiGrp
+                ? Array.from(selectedTargetGroupIds).filter(Boolean)
+                : [document.getElementById('exp-group-id').value].filter(Boolean);
+            if (!targetGroupIds.length) {
+                window.alert(isMultiGrp
+                    ? 'Sila tandakan sekurang-kurangnya 1 kumpulan program sasaran (atau klik "☑️ Pilih Semua Sem").'
+                    : 'Sila pilih kumpulan pelajar sasaran terlebih dahulu.');
+                return;
+            }
+            const groupId = targetGroupIds[0];
+            const targetGroupObjs = targetGroupIds.map((gid) => groups.find((g) => String(g.id) === String(gid))).filter(Boolean);
+            const targetGroupLabels = targetGroupObjs.map((g) => `${g.code} (${g.session})`);
+
             const picked = bankQuestions.filter((q) => selectedQIds.has(q.id));
             if (!picked.length) { window.alert('Tiada soalan dipilih dalam set ini.'); return; }
 
@@ -5563,20 +5775,29 @@ Pulangkan JSON sahaja:
                     ca_title: document.getElementById('ca-ability-title')?.value?.trim() || '',
                     ability_statement: document.getElementById('ca-ability-stmt')?.value?.trim() || '',
                     purpose: document.getElementById('ca-purpose')?.value?.trim() || '',
-                    instruction: document.getElementById('ca-instruction')?.value?.trim() || ''
+                    instruction: document.getElementById('ca-instruction')?.value?.trim() || '',
+                    target_group_ids: targetGroupIds,
+                    target_group_labels: targetGroupLabels
                 } : {
                     assessment_type: assessType,
-                    force_ilkbs: true
+                    force_ilkbs: true,
+                    target_group_ids: targetGroupIds,
+                    target_group_labels: targetGroupLabels
                 };
 
                 const encodedSubModules = isCoreAbilitiesJpk
                     ? `${paperMetaObj.ability_statement}\n---JPK_META---\n${JSON.stringify(paperMetaObj)}`
-                    : `\n---JPK_META---\n${JSON.stringify({ force_ilkbs: true })}`;
+                    : `\n---JPK_META---\n${JSON.stringify({ force_ilkbs: true, target_group_ids: targetGroupIds, target_group_labels: targetGroupLabels })}`;
 
                 const selectedGroup = groups.find((g) => String(g.id) === String(groupId));
-                const resolvedCourseCode = selectedGroup?.course_code || selectedGroup?.code || activeSubject.course_code || '';
+                const isCombinedMulti = targetGroupIds.length > 1;
+                const resolvedCourseCode = isCombinedMulti
+                    ? 'GABUNGAN'
+                    : (selectedGroup?.course_code || selectedGroup?.code || activeSubject.course_code || '');
                 const matchedCourse = courses.find((c) => String(c.code || '').toUpperCase() === String(resolvedCourseCode).toUpperCase());
-                const resolvedCourseName = (selectedGroup?.course_name || matchedCourse?.name || resolvedCourseCode || activeSubject.subject_name || 'UMUM').trim();
+                const resolvedCourseName = isCombinedMulti
+                    ? `GABUNGAN (${targetGroupObjs.map((g) => g.code).join(', ')})`
+                    : (selectedGroup?.course_name || matchedCourse?.name || resolvedCourseCode || activeSubject.subject_name || 'UMUM').trim();
 
                 const answerKeyObj = {};
                 let qNumCounter = 0;
@@ -5830,6 +6051,8 @@ Pulangkan JSON sahaja:
                     const payload = {
                         ts: Date.now(),
                         selected_ids: Array.from(selectedQIds),
+                        multi_group_on: Boolean(document.getElementById('cb-exp-multi-group')?.checked),
+                        multi_group_ids: Array.from(selectedTargetGroupIds),
                         fields
                     };
                     localStorage.setItem(key, JSON.stringify(payload));
@@ -5858,6 +6081,14 @@ Pulangkan JSON sahaja:
                             el.value = parsed.fields[id];
                         }
                     });
+                    if (typeof parsed.multi_group_on === 'boolean') {
+                        const mCb = document.getElementById('cb-exp-multi-group');
+                        if (mCb) mCb.checked = parsed.multi_group_on;
+                    }
+                    if (Array.isArray(parsed.multi_group_ids) && parsed.multi_group_ids.length) {
+                        selectedTargetGroupIds = new Set(parsed.multi_group_ids.map(String));
+                    }
+                    renderExportGroupPickerUI();
                     syncTemplateMetaFields();
                 }
                 renderQuestionBankList();
