@@ -91,7 +91,7 @@
             font-size: 11.5px; color: var(--gh-muted);
         }
 
-        .gh-main { flex: 1; min-width: 0; max-width: 1360px; margin: 0 auto; width: 100%; padding: 18px 24px 64px; background: #fff; }
+        .gh-main { flex: 1; min-width: 0; max-width: 1420px; margin: 0 auto; width: 100%; padding: 18px 24px 64px; background: #fff; }
 
         /* TAB BAR GITHUB */
         .gh-nav { display: flex; gap: 6px; border-bottom: 1px solid var(--gh-border); margin-bottom: 16px; overflow-x: auto; }
@@ -557,6 +557,290 @@
             border-radius: 6px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start;
         }
         .ai-prev-card.unchecked { opacity: 0.52; background: #f6f8fa; }
+        /* =========================================================
+           HEADER TUNGGAL MINIMALIS BERSEPADU SAS IKTBN (v3.6)
+           ========================================================= */
+        .sas-slim-header {
+            position: sticky;
+            top: 0;
+            z-index: 45;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 7px 20px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        .sas-slim-inner {
+            max-width: 1420px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px 14px;
+        }
+        .sas-brand-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: inherit;
+            flex-shrink: 0;
+        }
+        .sas-brand-logo {
+            height: 32px;
+            width: auto;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+        .sas-brand-txt {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+        }
+        .sas-brand-title {
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0f172a;
+            letter-spacing: -0.2px;
+        }
+        .sas-brand-sub {
+            font-size: 11px;
+            font-weight: 500;
+            color: #64748b;
+        }
+        .sas-global-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 5px;
+            flex: 1;
+            justify-content: flex-start;
+            margin-left: 8px;
+        }
+        .sas-nav-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #334155;
+            font-size: 13px;
+            font-weight: 600;
+            font-family: inherit;
+            text-decoration: none;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;
+        }
+        .sas-nav-pill:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+        .sas-nav-pill.active {
+            background: #2563eb;
+            color: #ffffff;
+            border-color: #2563eb;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.24);
+        }
+        .sas-step-circle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 18px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+            flex-shrink: 0;
+        }
+        .sas-nav-pill.active .sas-step-circle {
+            background: #ffffff;
+            color: #2563eb;
+            border-color: #ffffff;
+        }
+        .sas-nav-cnt {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 6px;
+            min-width: 20px;
+            height: 18px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            background: #e2e8f0;
+            color: #334155;
+        }
+        .sas-nav-pill.active .sas-nav-cnt {
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+        }
+        .sas-user-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+        .sas-autosave-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 600;
+            background: #ecfdf5;
+            color: #15803d;
+            border: 1px solid #bbf7d0;
+            white-space: nowrap;
+        }
+        .sas-profile-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 11px 4px 6px;
+            border-radius: 8px;
+            border: 1px solid #d0d7de;
+            background: #ffffff;
+            color: #1f2328;
+            text-decoration: none;
+            cursor: pointer;
+            text-align: left;
+            font-family: inherit;
+            transition: background-color 0.15s, border-color 0.15s;
+        }
+        .sas-profile-btn:hover {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+        .sas-avatar-circle {
+            width: 28px;
+            height: 28px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #2563eb;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            flex-shrink: 0;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .sas-avatar-circle img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .sas-prof-meta {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.2;
+        }
+        .sas-prof-name-row {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
+            white-space: nowrap;
+        }
+        .sas-prof-role-inline {
+            color: #2563eb;
+            font-weight: 700;
+        }
+        .sas-prof-email-row {
+            font-size: 10.5px;
+            color: #64748b;
+            max-width: 175px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .sas-logout-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 11px;
+            border-radius: 8px;
+            border: 1px solid #d0d7de;
+            background: #ffffff;
+            color: #1f2328;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.15s;
+        }
+        .sas-logout-btn:hover {
+            background: #ffebe9;
+            color: #cf222e;
+            border-color: rgba(207, 34, 46, 0.35);
+        }
+        /* Bar Pilihan Kumpulan Pelajar Penuh Lebar (Dashboard Pengajar) */
+        .group-selector-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding: 10px 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+        .group-sel-left {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+            min-width: 260px;
+        }
+        .group-dropdown-select {
+            min-width: 320px;
+            max-width: 540px;
+            flex: 1;
+            padding: 6px 12px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .group-dropdown-select:focus {
+            outline: none;
+            border-color: #2563eb;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+        }
+        .btn-new-group-inline {
+            background: #ffffff !important;
+            color: #2563eb !important;
+            border: 1px solid #93c5fd !important;
+            font-weight: 600 !important;
+        }
+        .btn-new-group-inline:hover {
+            background: #eff6ff !important;
+            border-color: #2563eb !important;
+        }
+        .archive-toggle-inline {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12.5px;
+            color: #475569;
+            cursor: pointer;
+            margin: 0;
+            user-select: none;
+        }
     </style>
 </head>
 <body>
@@ -566,56 +850,65 @@
     </div>
 
     <div id="app-shell" class="hidden">
-        <!-- HEADER GITHUB (SAMA 100% DENGAN LECTURER.HTML + BUTANG PROFIL KE LECTURER.HTML) -->
-        <header class="gh-header">
-            <div class="gh-header-top">
-                <div class="gh-brand">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
-                        <path d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>
-                    </svg>
-                    <a href="lecturer.html" class="org-link">iktbncbsistem</a>
-                    <span class="slash">/</span>
-                    <a href="lecturer.html" class="org-link">sas-penilaian</a>
-                    <span class="slash">/</span>
-                    <span class="repo">bank-soalan</span>
-                    <span class="gh-pill" style="background:#eaeef2;color:#57606a;">v3.5</span>
-                    <span id="role-badge" class="gh-pill">PS</span>
-                    <span id="qb-autosave-pill" class="gh-pill" style="color:#1a7f37;border-color:rgba(26,127,55,0.3);background:#dafbe1;">🟢 Auto-Save Aktif</span>
-                </div>
-                <div class="gh-user-bar">
-                    <a href="lecturer.html?open_profile=1&amp;from_qb=1" target="_blank" rel="noopener" class="btn btn-sm btn-outline" title="Urus Profil, Tandatangan &amp; Subjek Diajar di Dashboard Utama">👤 Profil &amp; Subjek Diajar ↗</a>
-                    <a href="lecturer.html" class="btn btn-sm btn-outline">← Dashboard Utama</a>
-                    <button id="btn-logout" class="btn btn-sm btn-danger-outline" type="button">Log Keluar</button>
+        <!-- HEADER TUNGGAL MINIMALIS BERSEPADU SAS IKTBN (v3.6 — SAMA 100% DENGAN LECTURER.HTML) -->
+        <header class="sas-slim-header">
+            <div class="sas-slim-inner">
+                <a href="lecturer.html" class="sas-brand-left">
+                    <img src="https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png" alt="Jata Negara" class="sas-brand-logo" onerror="this.style.display='none'">
+                    <div class="sas-brand-txt">
+                        <span class="sas-brand-title">SAS IKTBN</span>
+                        <span class="sas-brand-sub">Chembong v3.6</span>
+                    </div>
+                </a>
+
+                <nav class="sas-global-nav" aria-label="Navigasi Utama Sistem">
+                    <a href="lecturer.html" class="sas-nav-pill">
+                        <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M6.906.664a1.749 1.749 0 0 1 2.187 0l5.25 4.2c.415.332.657.835.657 1.367v7.019A1.75 1.75 0 0 1 13.25 15h-3.5a.75.75 0 0 1-.75-.75V9H7v5.25a.75.75 0 0 1-.75.75h-3.5A1.75 1.75 0 0 1 1 13.25V6.23c0-.531.242-1.034.657-1.366l5.25-4.2Zm1.25 1.171a.25.25 0 0 0-.312 0l-5.25 4.2a.25.25 0 0 0-.094.196v7.019c0 .138.112.25.25.25H5.5V8.25a.75.75 0 0 1 .75-.75h3.5a.75.75 0 0 1 .75.75v5.25h2.75a.25.25 0 0 0 .25-.25V6.23a.25.25 0 0 0-.094-.195Z"/></svg>
+                        <span>Dashboard</span>
+                    </a>
+                    <button type="button" class="sas-nav-pill step-item active" data-step-view="view-catalog" data-step-no="1">
+                        <span class="sas-step-circle">1</span>
+                        <span>Katalog Subjek</span>
+                        <span id="nav-count-catalog" class="sas-nav-cnt">0</span>
+                    </button>
+                    <button type="button" class="sas-nav-pill step-item" data-step-view="view-qbank" data-step-no="2">
+                        <span class="sas-step-circle">2</span>
+                        <span>Bank Soalan</span>
+                        <span id="nav-count-qbank" class="sas-nav-cnt">0</span>
+                    </button>
+                    <button type="button" class="sas-nav-pill step-item" data-step-view="view-builder" data-step-no="3">
+                        <span class="sas-step-circle">3</span>
+                        <span>Pembentukan Set</span>
+                        <span id="nav-count-set" class="sas-nav-cnt">0</span>
+                    </button>
+                    <button type="button" id="step-4-studio" class="sas-nav-pill step-item" data-step-no="4">
+                        <span class="sas-step-circle">4</span>
+                        <span>Studio &amp; PIN</span>
+                    </button>
+                </nav>
+
+                <div class="sas-user-right">
+                    <span id="qb-autosave-pill" class="sas-autosave-badge">● Auto-Save</span>
+                    <a href="lecturer.html?open_profile=1&amp;return_to=qb" class="sas-profile-btn" title="Klik untuk urus Profil Pegawai, Subjek Diajar &amp; Tandatangan Rasmi">
+                        <span class="sas-avatar-circle" id="header-avatar-box">
+                            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor"><path d="M10.561 8.073a6.005 6.005 0 0 1 3.432 5.142.75.75 0 1 1-1.498.07 4.5 4.5 0 0 0-8.99 0 .75.75 0 0 1-1.498-.07 6.004 6.004 0 0 1 3.431-5.142 3.999 3.999 0 1 1 5.123 0ZM10.5 5a2.5 2.5 0 1 0-5 0 2.5 2.5 0 0 0 5 0Z"/></svg>
+                        </span>
+                        <span class="sas-prof-meta">
+                            <span class="sas-prof-name-row"><span id="user-display-name">Pegawai</span> <span class="sas-prof-role-inline">(<span id="role-badge">PS</span>)</span></span>
+                            <span id="user-email" class="sas-prof-email-row">-</span>
+                        </span>
+                    </a>
+                    <button id="btn-logout" class="sas-logout-btn" type="button" title="Log Keluar Sistem">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.75C2 1.784 2.784 1 3.75 1h2.5a.75.75 0 0 1 0 1.5h-2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 2 13.25Zm10.44 4.5-1.97-1.97a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l3.25 3.25a.75.75 0 0 1 0 1.06l-3.25 3.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.97-1.97H6.75a.75.75 0 0 1 0-1.5Z"/></svg>
+                        <span>Log Keluar</span>
+                    </button>
                 </div>
             </div>
         </header>
 
         <div class="app-layout">
-            
-
-            <!-- KANDUNGAN UTAMA KANAN -->
+            <!-- KANDUNGAN UTAMA PENUH LEBAR -->
             <main class="gh-main">
-                
-
-                <!-- STEPPER ALIRAN KERJA AKADEMIK 1 - 4 (PROFIL DIPUSATKAN DI DASHBOARD UTAMA) -->
-                <div class="gh-stepper">
-                    <div class="step-item active" data-step-view="view-catalog">
-                        <span class="step-num">1</span>
-                        <div class="step-txt">Katalog Subjek <span id="nav-count-catalog" class="count-counter">0</span><span class="step-sub">Import &amp; Kurikulum</span></div>
-                    </div>
-                    <div class="step-item" data-step-view="view-qbank">
-                        <span class="step-num">2</span>
-                        <div class="step-txt">Bank Soalan <span id="nav-count-qbank" class="count-counter">0</span><span class="step-sub">Tapisan &amp; Identiti JSU</span></div>
-                    </div>
-                    <div class="step-item" data-step-view="view-builder">
-                        <span class="step-num">3</span>
-                        <div class="step-txt">Pembentukan Set <span id="nav-count-set" class="count-counter">0</span><span class="step-sub">Manual &amp; Ejen AI</span></div>
-                    </div>
-                    <div class="step-item" id="step-4-studio">
-                        <span class="step-num">4</span>
-                        <div class="step-txt">Studio &amp; PIN<span class="step-sub">Kertas Digital ILKBS</span></div>
-                    </div>
-                </div>
 
                 <div id="toast-box" class="gh-alert hidden"></div>
 
@@ -1969,8 +2262,8 @@
             throw new Error(lastErr);
         }
 
-        // Navigasi Tab, Sidebar & Stepper (4 Fasa Akademik)
-        function switchView(viewId) {
+        // Navigasi Header Tunggal Minimalis (4 Langkah Akademik Bersepadu)
+        function switchView(viewId, activeStepOverride = null) {
             ['view-catalog', 'view-qbank', 'view-builder', 'view-analytics'].forEach((id) => {
                 document.getElementById(id)?.classList.toggle('hidden', id !== viewId);
             });
@@ -1980,11 +2273,33 @@
             document.querySelectorAll('.tab-btn[data-view]').forEach((btn) => {
                 btn.classList.toggle('active', btn.dataset.view === viewId);
             });
-            document.querySelectorAll('.step-item[data-step-view]').forEach((node) => {
-                node.classList.toggle('active', node.dataset.stepView === viewId);
+
+            document.querySelectorAll('.step-item').forEach((node) => {
+                if (activeStepOverride === 4) {
+                    node.classList.toggle('active', node.id === 'step-4-studio');
+                } else {
+                    node.classList.toggle('active', node.dataset.stepView === viewId);
+                }
             });
 
-            if (viewId === 'view-builder') renderSetPreview();
+            if (!isStandaloneEditorTab) {
+                const stepNumMap = { 'view-catalog': '1', 'view-qbank': '2', 'view-builder': activeStepOverride === 4 ? '4' : '3' };
+                const sNo = stepNumMap[viewId];
+                if (sNo) {
+                    const u = new URL(window.location.href);
+                    u.searchParams.set('step', sNo);
+                    window.history.replaceState({}, '', u.toString());
+                }
+            }
+
+            if (viewId === 'view-builder') {
+                renderSetPreview();
+                if (activeStepOverride === 4) {
+                    setTimeout(() => {
+                        document.getElementById('exp-group-id')?.focus();
+                    }, 80);
+                }
+            }
             if (viewId === 'view-analytics') loadAnalyticsTable();
         }
 
@@ -1996,7 +2311,7 @@
         });
 
         document.getElementById('step-4-studio')?.addEventListener('click', () => {
-            switchView('view-builder');
+            switchView('view-builder', 4);
         });
         document.getElementById('btn-logout').addEventListener('click', async () => {
             await supabaseClient.auth.signOut();
@@ -2306,7 +2621,7 @@
 
             let profRes = await supabaseClient
                 .from('profiles')
-                .select('role, email, full_name, assigned_subjects')
+                .select('role, email, full_name, avatar_url, assigned_subjects')
                 .eq('id', currentUserId)
                 .single();
             if (profRes.error) {
@@ -2331,29 +2646,30 @@
                 } catch (_) {}
             }
 
-            const emailStr = prof.email || session.user.email || '';
-            const fullName = (prof.full_name || '').toUpperCase();
-            const dispEl = document.getElementById('user-display-name'); if (dispEl) dispEl.textContent = fullName;
-            const emailEl = document.getElementById('user-email'); if (emailEl) emailEl.textContent = emailStr ? `(${emailStr})` : '';
+            const emailStr = prof.email || session.user.email || '-';
+            const rawName = String(prof.full_name || '').trim();
+            const compactName = rawName
+                ? rawName.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase())
+                : 'Pegawai';
+            const dispEl = document.getElementById('user-display-name'); if (dispEl) dispEl.textContent = compactName;
+            const emailEl = document.getElementById('user-email'); if (emailEl) emailEl.textContent = emailStr;
+            const avBox = document.getElementById('header-avatar-box');
+            if (avBox && prof.avatar_url) {
+                avBox.innerHTML = `<img src="${escapeHtml(prof.avatar_url)}" alt="Profil">`;
+            }
 
             const roleBadge = document.getElementById('role-badge');
             if (userRole === 'admin') {
-                roleBadge.textContent = 'Admin / CPKK';
-                roleBadge.classList.add('admin-pill');
+                if (roleBadge) roleBadge.textContent = 'Admin';
                 document.getElementById('admin-import-card').classList.remove('hidden');
             } else {
-                if (userRole === 'pvs') {
-                    roleBadge.textContent = 'PVS (Verifikasi)';
-                    roleBadge.classList.add('pvs-pill');
-                } else {
-                    roleBadge.textContent = 'PS (Pengajar Subjek)';
-                }
+                if (roleBadge) roleBadge.textContent = userRole === 'pvs' ? 'PVS' : 'PS';
                 document.getElementById('lecturer-info-card').classList.remove('hidden');
                 const pillBox = document.getElementById('lecturer-assigned-pills');
                 const subs = Array.isArray(prof.assigned_subjects) ? prof.assigned_subjects : [];
                 pillBox.innerHTML = subs.length
                     ? subs.map((s) => `<span class="status-pill comp-a">${escapeHtml(typeof s === 'string' ? s : (s.label || s.code))}</span>`).join('')
-                    : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan. Klik butang "👤 Profil Pengajar & Subjek" di atas untuk memilih subjek anda.</span>';
+                    : '<span style="color:var(--gh-muted);font-size:12px;">Belum ada subjek ditetapkan. Klik kad profil anda di penjuru kanan atas untuk memilih subjek anda.</span>';
             }
 
             const urlParams = new URLSearchParams(window.location.search);
@@ -2364,7 +2680,12 @@
 
             document.getElementById('guard-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
-            switchView('view-catalog');
+
+            const reqStep = urlParams.get('step') || '1';
+            if (reqStep === '2') switchView('view-qbank');
+            else if (reqStep === '3') switchView('view-builder');
+            else if (reqStep === '4') switchView('view-builder', 4);
+            else switchView('view-catalog');
 
             await loadCoursesAndGroups();
             await loadCatalogSubjects();
@@ -5487,7 +5808,7 @@ Pulangkan JSON sahaja:
                 pill.style.borderColor = 'rgba(9,105,218,0.3)';
             } else {
                 const now = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
-                pill.textContent = `🟢 Auto-Save (${now})`;
+                pill.textContent = `● Auto-Save (${now})`;
                 pill.style.background = '#dafbe1';
                 pill.style.color = '#1a7f37';
                 pill.style.borderColor = 'rgba(26,127,55,0.3)';
