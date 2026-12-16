@@ -1,4 +1,4 @@
-// js/lecturer.js (v18 - Header Tunggal Minimalis Bersepadu + Dropdown Kumpulan Penuh Lebar + Profil Katalog)
+// js/lecturer.js (v19 - Header Bersih Tanpa Auto-Save + Dropdown Penapis Sesi/Kod/Sem "- Sila Pilih -")
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -1046,12 +1046,43 @@ async function loadStudents() {
 }
 
 function populateFilterDropdowns() {
+    const sessions = [...new Set([
+        ...refSessions.map((x) => x.session_code),
+        ...allStudents.map((s) => s.intake_session)
+    ].filter((v) => v && v !== '-'))].sort((a, b) => String(b).localeCompare(String(a)));
+
+    const codes = [...new Set([
+        ...refCourses.map((x) => x.code),
+        ...allStudents.map((s) => s.course_code)
+    ].filter((v) => v && v !== '-'))].sort();
+
+    const sems = [...new Set([
+        ...SEMESTERS,
+        ...allStudents.map((s) => s.semester)
+    ].filter((v) => v && v !== '-'))];
+
     const genders = [...new Set(allStudents.map((s) => s.gender).filter((v) => v && v !== '-'))].sort();
     const races = [...new Set(allStudents.map((s) => s.race).filter((v) => v && v !== '-'))].sort();
-    const gSel = document.getElementById('f-gender'); gSel.innerHTML = '<option value="">Semua</option>';
-    const rSel = document.getElementById('f-race'); rSel.innerHTML = '<option value="">Semua</option>';
-    genders.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; gSel.appendChild(o); });
-    races.forEach((v) => { const o = document.createElement('option'); o.value = v; o.textContent = v; rSel.appendChild(o); });
+
+    const fillSelect = (id, defaultLabel, items) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const prev = el.value;
+        el.innerHTML = `<option value="">${defaultLabel}</option>`;
+        items.forEach((v) => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            el.appendChild(o);
+        });
+        if (prev && items.includes(prev)) el.value = prev;
+    };
+
+    fillSelect('f-session', '- Sila Pilih -', sessions);
+    fillSelect('f-code', '- Sila Pilih -', codes);
+    fillSelect('f-sem', '- Sila Pilih -', sems);
+    fillSelect('f-gender', 'Semua', genders);
+    fillSelect('f-race', 'Semua', races);
 }
 
 function applyStudentFilters(reset = true) {
@@ -1067,9 +1098,9 @@ function applyStudentFilters(reset = true) {
     const fst = document.getElementById('f-status').value;
 
     filteredStudents = allStudents.filter((s) => {
-        if (fs && !(s.intake_session || '').toLowerCase().includes(fs)) return false;
-        if (fc && !(s.course_code || '').toLowerCase().includes(fc)) return false;
-        if (fsem && !(s.semester || '').toLowerCase().includes(fsem)) return false;
+        if (fs && (s.intake_session || '').trim().toLowerCase() !== fs) return false;
+        if (fc && (s.course_code || '').trim().toLowerCase() !== fc) return false;
+        if (fsem && (s.semester || '').trim().toLowerCase() !== fsem) return false;
         if (fic && !(s.ic_number || '').toLowerCase().includes(fic)) return false;
         if (fn && !(s.full_name || '').toLowerCase().includes(fn)) return false;
         if (fg && s.gender !== fg) return false;
@@ -1145,8 +1176,8 @@ function renderStudentsTable() {
     });
 }
 
-['f-session', 'f-code', 'f-sem', 'f-ic', 'f-name', 'f-matric'].forEach((id) => document.getElementById(id).addEventListener('input', () => applyStudentFilters(true)));
-['f-gender', 'f-race', 'f-train-status', 'f-status'].forEach((id) => document.getElementById(id).addEventListener('change', () => applyStudentFilters(true)));
+['f-ic', 'f-name', 'f-matric'].forEach((id) => document.getElementById(id)?.addEventListener('input', () => applyStudentFilters(true)));
+['f-session', 'f-code', 'f-sem', 'f-gender', 'f-race', 'f-train-status', 'f-status'].forEach((id) => document.getElementById(id)?.addEventListener('change', () => applyStudentFilters(true)));
 document.getElementById('btn-first-page').addEventListener('click', () => { currentPage = 1; renderStudentsTable(); });
 document.getElementById('btn-prev-page').addEventListener('click', () => { if (currentPage > 1) { currentPage--; renderStudentsTable(); } });
 document.getElementById('btn-next-page').addEventListener('click', () => { currentPage++; renderStudentsTable(); });
