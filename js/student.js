@@ -1,4 +1,4 @@
-// js/student.js (v19 - Sokongan Penilaian Gabungan Program Subjek Umum + Imej Sebaris + Auto-Save 2 Lapisan)
+// js/student.js (v20 - Auto-Marking AI Skala 0-5 Semasa Hantar + Upload Imej/Word/Excel/PDF)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -1649,7 +1649,7 @@ function renderDigitalQuestions() {
                                 </label>
                                 <label class="btn btn-sm btn-outline" style="cursor:pointer;">
                                     🖼️ Pilih Galeri / PDF
-                                    <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
+                                    <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
                                 </label>
                             </div>
                             <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
@@ -1680,12 +1680,52 @@ function renderDigitalQuestions() {
                 `;
                 postInitQueue.push(() => initQuestionDrawingCanvas(q.id, card));
 
+            } else if (qType === 'RUBRIK_SKALA') {
+                bodyWrap.style.paddingLeft = '0';
+                const hasSnap = Boolean(saved.fileDataUrl);
+                const isDocOrSheet = saved.fileMime && !saved.fileMime.startsWith('image/') && saved.fileMime !== 'application/pdf';
+                const rubParsed = TPL.parseRubricScaleScores ? TPL.parseRubricScaleScores(saved, (TPL.extractRubricScaleItems?.(q) || []).length) : { studentPlainNote: '' };
+
+                bodyWrap.innerHTML = `
+                    <div class="camera-capture-box" style="margin-bottom:14px;">
+                        <div style="font-size:12.5px;color:#0a3069;font-weight:700;margin-bottom:8px;">
+                            Muat Naik Fail Tugasan / Laporan Anda (Gambar, Word .doc/.docx, Excel .xls/.xlsx, atau PDF):
+                        </div>
+                        <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
+                            <label class="btn-snap-camera">
+                                📷 Snap / Gambar
+                                <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
+                            </label>
+                            <label class="btn btn-outline" style="cursor:pointer;background:#fff;">
+                                📎 Pilih Fail (Imej / Word / Excel / PDF)
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
+                            </label>
+                        </div>
+                        <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
+                            ${hasSnap ? (saved.fileMime === 'application/pdf'
+                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                : (isDocOrSheet
+                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📎 Fail Dokumen / Hamparan Dilampirkan: ${escapeHtml(saved.fileName || 'Dokumen')}</div>`
+                                    : `<img src="${saved.fileDataUrl}" alt="Lampiran Tugasan">`)) : ''}
+                            <div style="font-size:12px;font-weight:700;color:#1a7f37;">
+                                ${hasSnap ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
+                            </div>
+                        </div>
+                        <div style="margin-top:10px;text-align:left;">
+                            <textarea class="allow-input opt-text-ans" rows="2" placeholder="Catatan / ringkasan jawapan pelajar (Pilihan)..." style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #93c5fd;border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;">${escapeHtml(rubParsed.studentPlainNote || '')}</textarea>
+                        </div>
+                    </div>
+                    <div style="font-size:12px;font-weight:700;color:#1e293b;margin-bottom:4px;">📋 Jadual Kriteria Pemarkahan (Skala 0 – 5 — Ditanda Semasa Semakan):</div>
+                    ${TPL.renderOaRubricMatrixHtml ? TPL.renderOaRubricMatrixHtml({ question: q, answer: saved, interactivePs: false, showMarks: false }) : ''}
+                `;
+                bindTextAndSnapInputs(q, bodyWrap);
             } else {
                 const hasSnap = Boolean(saved.fileDataUrl);
+                const isDocOrSheet = saved.fileMime && !saved.fileMime.startsWith('image/') && saved.fileMime !== 'application/pdf';
                 bodyWrap.innerHTML = `
                     <div class="camera-capture-box">
                         <div style="font-size:12.5px;color:#0a3069;font-weight:600;margin-bottom:10px;">
-                            Ambil gambar kertas jawapan bertulis atau muat naik fail PDF tugasan anda:
+                            Muat naik gambar jawapan, fail Word (.doc/.docx), Excel (.xls/.xlsx), atau PDF:
                         </div>
                         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
                             <label class="btn-snap-camera">
@@ -1693,15 +1733,16 @@ function renderDigitalQuestions() {
                                 <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
                             </label>
                             <label class="btn btn-outline" style="cursor:pointer;">
-                                🖼️ Pilih Galeri / PDF
-                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf">
+                                📎 Pilih Galeri / Word / Excel / PDF
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
                             </label>
                         </div>
                         <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
-                            ${hasSnap && saved.fileMime === 'application/pdf'
+                            ${hasSnap ? (saved.fileMime === 'application/pdf'
                                 ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
-                                : `<img src="${hasSnap ? saved.fileDataUrl : ''}" alt="Pratonton Kertas Jawapan">`
-                            }
+                                : (isDocOrSheet
+                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📎 Fail Dilampirkan: ${escapeHtml(saved.fileName || 'Dokumen')}</div>`
+                                    : `<img src="${saved.fileDataUrl}" alt="Pratonton Kertas Jawapan">`)) : ''}
                             <div style="font-size:12px;font-weight:700;color:#1a7f37;">
                                 ${hasSnap ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
                             </div>
@@ -1819,9 +1860,12 @@ function bindTextAndSnapInputs(q, bodyWrap) {
 
         try {
             const existingTxt = answersMap[q.id]?.answer_text || '';
-            if (file.type === 'application/pdf') {
-                if (file.size > 2000000) {
-                    window.alert('Saiz fail PDF melebihi 2 MB.');
+            const fNameLower = String(file.name || '').toLowerCase();
+            const isOfficeDoc = /\.(docx|doc|xlsx|xls|csv)$/i.test(fNameLower);
+
+            if (file.type === 'application/pdf' || fNameLower.endsWith('.pdf')) {
+                if (file.size > 3500000) {
+                    window.alert('Saiz fail PDF melebihi 3.5 MB.');
                     prevBox.classList.add('hidden');
                     return;
                 }
@@ -1834,6 +1878,52 @@ function bindTextAndSnapInputs(q, bodyWrap) {
                 const kb = Math.round(file.size / 1024);
                 answersMap[q.id] = { fileDataUrl: pdfUrl, fileMime: 'application/pdf', fileName: file.name, sizeKb: kb, answer_text: existingTxt };
                 prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12px;">✓ Fail PDF Dilampirkan: ${escapeHtml(file.name)} (${kb} KB)</div>`;
+            } else if (isOfficeDoc) {
+                if (file.size > 5000000) {
+                    window.alert('Saiz fail dokumen/hamparan melebihi 5 MB.');
+                    prevBox.classList.add('hidden');
+                    return;
+                }
+                let extractedDocText = '';
+                try {
+                    if (fNameLower.endsWith('.docx') && window.mammoth) {
+                        const mRes = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
+                        extractedDocText = (mRes.value || '').trim();
+                    } else if (/\.(xlsx|xls|csv)$/i.test(fNameLower) && window.XLSX) {
+                        const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
+                        extractedDocText = wb.SheetNames.map((shName) => {
+                            const csvTxt = XLSX.utils.sheet_to_csv(wb.Sheets[shName]);
+                            return `[Sheet: ${shName}]\n` + csvTxt;
+                        }).join('\n\n').trim();
+                    } else if (fNameLower.endsWith('.doc')) {
+                        const bytes = new Uint8Array(await file.arrayBuffer());
+                        let acc = '';
+                        for (let i = 0; i < bytes.length; i++) {
+                            const b = bytes[i];
+                            if ((b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9) acc += String.fromCharCode(b);
+                            else acc += ' ';
+                        }
+                        extractedDocText = acc.replace(/\s{3,}/g, ' ').trim().slice(0, 12000);
+                    }
+                } catch (_) {}
+
+                const fileDataUrl = await new Promise((res, rej) => {
+                    const r = new FileReader();
+                    r.onload = () => res(r.result);
+                    r.onerror = rej;
+                    r.readAsDataURL(file);
+                });
+                const kb = Math.round(file.size / 1024);
+                const mimeResolved = file.type || (fNameLower.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : (fNameLower.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream'));
+                answersMap[q.id] = {
+                    fileDataUrl,
+                    fileMime: mimeResolved,
+                    fileName: file.name,
+                    extractedText: extractedDocText.slice(0, 14000),
+                    sizeKb: kb,
+                    answer_text: existingTxt
+                };
+                prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12px;">✓ Fail ${escapeHtml(file.name)} dilampirkan (${kb} KB)${extractedDocText ? ' • Kandungan sedia untuk Auto-Marking AI' : ''}</div>`;
             } else {
                 const { dataUrl, approxKb } = await compressImageToDataUrl(file, 1200, 0.74);
                 answersMap[q.id] = { fileDataUrl: dataUrl, fileMime: 'image/jpeg', fileName: file.name, sizeKb: approxKb, answer_text: existingTxt };
@@ -2277,6 +2367,169 @@ document.getElementById('btn-submit-exam').addEventListener('click', async () =>
     await submitFinalExam('NORMAL');
 });
 
+async function runStudentAutoAiGrading(examObj, qList, sentItems) {
+    const { data: keyRow } = await supabaseClient.from('ai_settings').select('value').eq('key', 'gemini_api_key').maybeSingle();
+    const apiKey = keyRow?.value?.trim() || '';
+    if (!apiKey) return;
+
+    const { data: subRow } = await supabaseClient
+        .from('submissions')
+        .select('id, attempt_number')
+        .eq('exam_id', examObj.id)
+        .eq('student_ic', studentProfile.ic_number)
+        .order('attempt_number', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+    if (!subRow?.id) return;
+
+    const { data: dbAnsRows } = await supabaseClient
+        .from('submission_answers')
+        .select('id, question_id, answer_text, answer_file_url')
+        .eq('submission_id', subRow.id);
+    if (!dbAnsRows || !dbAnsRows.length) return;
+
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const gradable = dbAnsRows.map((a) => {
+        const q = qList.find((x) => String(x.id) === String(a.question_id)) || {};
+        const qType = q.question_type || 'MCQ';
+        if (qType === 'ARAHAN' || qType === 'MCQ' || qType === 'MATCHING') return null;
+
+        const sent = sentItems.find((si) => String(si.question_id) === String(a.question_id)) || {};
+        const localAns = answersMap[a.question_id] || {};
+        const rubricItems = qType === 'RUBRIK_SKALA' && TPL?.extractRubricScaleItems ? TPL.extractRubricScaleItems(q) : [];
+
+        let plainStudentNote = a.answer_text || '';
+        let docExtract = localAns.extractedText || '';
+        if (String(plainStudentNote).includes('_oa_rubric_submission')) {
+            try {
+                const parsed = JSON.parse(plainStudentNote);
+                plainStudentNote = parsed.student_note || '';
+                docExtract = parsed.extracted_text || docExtract;
+            } catch (_) {}
+        }
+
+        return {
+            ans_id: a.id,
+            qType,
+            question_text: q.question_text || '',
+            rubric_hint: q.rubric || '',
+            max_marks: Number(q.marks) || (rubricItems.length ? rubricItems.length * 5 : 5),
+            rubric_items: rubricItems,
+            student_text: plainStudentNote,
+            extracted_doc_text: docExtract,
+            file_url: a.answer_file_url || sent.answer_file_url || '',
+            fileDataUrl: localAns.fileDataUrl || '',
+            fileMime: localAns.fileMime || ''
+        };
+    }).filter(Boolean);
+
+    if (!gradable.length) return;
+
+    const parts = [];
+    const metaPayload = [];
+    for (const item of gradable) {
+        if (item.fileDataUrl && String(item.fileDataUrl).startsWith('data:image/')) {
+            const b64 = item.fileDataUrl.split(',')[1];
+            if (b64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } });
+        } else if (item.fileDataUrl && item.fileMime === 'application/pdf') {
+            const b64 = item.fileDataUrl.split(',')[1];
+            if (b64) parts.push({ inlineData: { mimeType: 'application/pdf', data: b64 } });
+        }
+        metaPayload.push({
+            ans_id: item.ans_id,
+            qType: item.qType,
+            question_text: item.question_text,
+            rubric_hint: item.rubric_hint,
+            max_marks: item.max_marks,
+            rubric_items: item.rubric_items.map((r, i) => ({ no: i + 1, item: r.item, max: r.max || 5 })),
+            student_text: item.student_text,
+            extracted_doc_text: item.extracted_doc_text,
+            has_attachment: Boolean(item.file_url || item.fileDataUrl)
+        });
+    }
+
+    parts.push({
+        text: `Anda ialah Penilai Automatik TVET ILKBS / JPK. Semak jawapan pelajar berdasarkan dokumen/gambar/teks/jadual Excel/Word yang dilampirkan.
+Bagi item bertipe "RUBRIK_SKALA": beri skor integer 0 hingga 5 bagi SETIAP "rubric_items" dalam array "scores" (panjang "scores" MESTI sama dengan bilangan "rubric_items"), dan jumlahkan sebagai "markah".
+Bagi item jenis lain: beri "markah" antara 0 hingga "max_marks".
+Pulangkan JSON Array sahaja:
+[{"ans_id":"...","scores":[4,5,...],"markah":nombor,"ulasan":"ulasan ringkas BM/BI"}]
+Data: ${JSON.stringify(metaPayload)}`
+    });
+
+    const models = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.0-flash'];
+    let aiArr = null;
+    for (const m of models) {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig: { responseMimeType: 'application/json', temperature: 0.15, maxOutputTokens: 8192 }
+            })
+        });
+        const d = await res.json();
+        if (res.ok && d.candidates?.[0]?.content?.parts?.[0]?.text) {
+            const parsed = JSON.parse(d.candidates[0].content.parts[0].text);
+            aiArr = Array.isArray(parsed) ? parsed : (parsed.results || parsed.items || []);
+            break;
+        }
+    }
+    if (!Array.isArray(aiArr) || !aiArr.length) return;
+
+    let totalEarned = 0;
+    let totalMax = 0;
+    for (const gItem of gradable) {
+        const match = aiArr.find((x) => String(x.ans_id) === String(gItem.ans_id));
+        if (!match) {
+            totalMax += gItem.max_marks;
+            continue;
+        }
+        let mVal = 0;
+        let remarkVal = match.ulasan || 'Disemak oleh AI';
+        if (gItem.qType === 'RUBRIK_SKALA' && gItem.rubric_items.length > 0 && TPL?.encodeRubricScaleRemark) {
+            const rawScores = Array.isArray(match.scores) ? match.scores : [];
+            const normScores = gItem.rubric_items.map((_, idx) => {
+                const v = Number(rawScores[idx]);
+                return Number.isNaN(v) ? 3 : Math.min(5, Math.max(0, Math.round(v)));
+            });
+            mVal = normScores.reduce((s, n) => s + n, 0);
+            remarkVal = TPL.encodeRubricScaleRemark(match.ulasan || 'Auto-Marking AI (Skala 0-5)', normScores);
+        } else {
+            mVal = Math.min(gItem.max_marks, Math.max(0, parseFloat(match.markah) || 0));
+        }
+        totalEarned += mVal;
+        totalMax += gItem.max_marks;
+
+        await supabaseClient
+            .from('submission_answers')
+            .update({
+                ai_suggested_marks: mVal,
+                ai_feedback: remarkVal,
+                marks_awarded: mVal,
+                is_correct: mVal >= gItem.max_marks * 0.5
+            })
+            .eq('id', gItem.ans_id);
+    }
+
+    if (totalMax > 0) {
+        const pct = Number(((totalEarned / totalMax) * 100).toFixed(2));
+        const reqPass = Number(examObj.pass_mark) || 50;
+        await supabaseClient
+            .from('submissions')
+            .update({
+                raw_score: totalEarned,
+                max_marks: totalMax,
+                raw_percentage: pct,
+                percentage: pct,
+                is_passed: pct >= reqPass,
+                needs_manual_grading: true,
+                result_label: 'MENUNGGU SEMAKAN'
+            })
+            .eq('id', subRow.id);
+    }
+}
+
 async function submitFinalExam(reason = 'NORMAL') {
     if (!activeExam || isSubmitting) return;
     isSubmitting = true;
@@ -2309,6 +2562,17 @@ async function submitFinalExam(reason = 'NORMAL') {
     try {
         const itemsPayload = [];
 
+        const TPL_REF = window.SAS_PAPER_TEMPLATES;
+        const resolveUploadExt = (ansObj) => {
+            const fn = String(ansObj?.fileName || '').toLowerCase();
+            const m = fn.match(/\.(pdf|docx|doc|xlsx|xls|csv|png|jpg|jpeg|webp)$/);
+            if (m) return m[1];
+            if (ansObj?.fileMime === 'application/pdf') return 'pdf';
+            if (String(ansObj?.fileMime || '').includes('spreadsheetml')) return 'xlsx';
+            if (String(ansObj?.fileMime || '').includes('wordprocessingml')) return 'docx';
+            return 'jpg';
+        };
+
         for (const q of examQuestions) {
             if ((q.question_type || 'MCQ') === 'ARAHAN') continue;
 
@@ -2317,24 +2581,36 @@ async function submitFinalExam(reason = 'NORMAL') {
 
             if (!uploadedUrl && ans.fileDataUrl) {
                 const blob = dataUrlToBlob(ans.fileDataUrl);
-                const ext = ans.fileMime === 'application/pdf' ? 'pdf' : 'jpg';
+                const ext = resolveUploadExt(ans);
                 const filePath = `jawapan_pelajar/${studentProfile.ic_number}_${activeExam.id}_${q.id}_${Date.now()}.${ext}`;
                 const { error: upErr } = await supabaseClient.storage
                     .from('evidens-sas')
-                    .upload(filePath, blob, { contentType: ans.fileMime || 'image/jpeg', upsert: true });
+                    .upload(filePath, blob, { contentType: ans.fileMime || 'application/octet-stream', upsert: true });
 
                 if (upErr) throw new Error('Gagal memuat naik lampiran jawapan: ' + upErr.message);
                 uploadedUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(filePath).data.publicUrl;
-                // Simpan URL yang telah berjaya dimuat naik supaya jika terputus pada soalan seterusnya, tak perlu upload semula
                 ans.uploadedUrl = uploadedUrl;
                 answersMap[q.id] = ans;
                 saveLocalDraft({ immediate: true });
             }
 
+            let outText = ans.answer_text || '';
+            if ((q.question_type || 'MCQ') === 'RUBRIK_SKALA') {
+                outText = JSON.stringify({
+                    _oa_rubric_submission: true,
+                    student_note: String(ans.answer_text || '').trim(),
+                    extracted_text: String(ans.extractedText || '').slice(0, 12000),
+                    file_name: ans.fileName || '',
+                    file_mime: ans.fileMime || ''
+                });
+            } else if (ans.extractedText && !outText.includes('[KANDUNGAN_FAIL]:')) {
+                outText = (outText ? outText + '\n\n' : '') + '[KANDUNGAN_FAIL]: ' + String(ans.extractedText).slice(0, 8000);
+            }
+
             itemsPayload.push({
                 question_id: q.id,
                 selected_option: ans.selected_option || '',
-                answer_text: ans.answer_text || '',
+                answer_text: outText,
                 answer_file_url: uploadedUrl || ''
             });
         }
@@ -2352,6 +2628,15 @@ async function submitFinalExam(reason = 'NORMAL') {
             if (!srvMsg.toLowerCase().includes('telah dihantar') && !srvMsg.toLowerCase().includes('already submitted')) {
                 throw new Error(srvMsg);
             }
+        }
+
+        // Auto-Marking AI sebaik sahaja pelajar hantar (jika kotak Auto-AI aktif pada kertas)
+        const autoAiActive = TPL_REF?.isAutoAiMarkingEnabled ? TPL_REF.isAutoAiMarkingEnabled(activeExam) : true;
+        if (autoAiActive) {
+            btn.textContent = '🤖 Auto-Marking AI sedang menyemak jawapan...';
+            try {
+                await runStudentAutoAiGrading(activeExam, examQuestions, itemsPayload);
+            } catch (_) {}
         }
 
         stopOfflineSubmitAutoRetry();
