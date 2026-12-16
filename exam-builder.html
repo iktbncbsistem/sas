@@ -6,6 +6,7 @@
     <title>Studio Pembina Kertas Soalan Digital | SAS</title>
     <link rel="stylesheet" href="css/style.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
     <style>
         :root {
@@ -322,10 +323,16 @@
                                 <strong style="font-size:13px;color:#0f172a;">🎯 Kumpulan Pelajar Sasaran (1 PIN Sesi) *</strong>
                                 <span id="eb-multi-count-badge" style="margin-left:8px;font-size:11.5px;font-weight:700;color:#2563eb;"></span>
                             </div>
-                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;margin:0;background:#eff6ff;border:1px solid #93c5fd;padding:3px 10px;border-radius:999px;">
-                                <input type="checkbox" id="cb-eb-multi-group" style="width:auto;margin:0;cursor:pointer;">
-                                <span>🌐 Gabung Beberapa Program (Subjek Umum / Core Abilities)</span>
-                            </label>
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#6b21a8;cursor:pointer;margin:0;background:#faf5ff;border:1px solid #d8b9ff;padding:3px 10px;border-radius:999px;" title="Lalai: AKTIF. AI akan menyemak terus jawapan/fail gambar/Word/Excel pelajar sebaik sahaja dihantar. Pengajar boleh betulkan markah AI jika tidak setuju.">
+                                    <input type="checkbox" id="cb-eb-auto-ai" checked style="width:auto;margin:0;cursor:pointer;accent-color:#8250df;">
+                                    <span>🤖 Auto-Marking AI Semasa Pelajar Hantar</span>
+                                </label>
+                                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;margin:0;background:#eff6ff;border:1px solid #93c5fd;padding:3px 10px;border-radius:999px;">
+                                    <input type="checkbox" id="cb-eb-multi-group" style="width:auto;margin:0;cursor:pointer;">
+                                    <span>🌐 Gabung Beberapa Program (Subjek Umum / Core Abilities)</span>
+                                </label>
+                            </div>
                         </div>
 
                         <!-- Mod 1 Kumpulan (Subjek Teknikal) -->
@@ -541,7 +548,8 @@
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-match">+ 🔗 Padanan Garis (Matching)</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-text">+ Struktur / Isian Pendek</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-canvas">+ Lukisan Kanvas</button>
-                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-photo">+ Kamera / Fail PDF Tugasan</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-photo">+ 📎 Fail (Imej/Word/Excel/PDF)</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-rubric" style="border-color:#8250df;color:#6e40c9;font-weight:700;">+ 📋 Jadual Rubrik Skala (0–5)</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-sort-all-mcq" style="border-color:#0969da;color:#0969da;font-weight:700;" title="Susun semua soalan MCQ mengikut taksonomi tangga & nilai angka">📐 Susun Semua MCQ</button>
                 </div>
             </div>
@@ -570,7 +578,7 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/paper-templates.js?v=26"></script>
+    <script src="js/paper-templates.js?v=27"></script>
     <script>
         const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
         const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
@@ -977,7 +985,10 @@
                 const TPL = window.SAS_PAPER_TEMPLATES;
                 const jpkMode = TPL.getJpkPaperType(exam); // 'TUGASAN', 'KERJA', atau null
                 const pm = TPL.extractJpkMeta(exam);
-                loadedPaperMeta = { ...pm, anti_cheat: Boolean(TPL.isAntiCheatEnabled(exam)) };
+                const autoAiOn = TPL.isAutoAiMarkingEnabled ? TPL.isAutoAiMarkingEnabled(exam) : true;
+                loadedPaperMeta = { ...pm, anti_cheat: Boolean(TPL.isAntiCheatEnabled(exam)), auto_ai_marking: autoAiOn };
+                const autoAiCb = document.getElementById('cb-eb-auto-ai');
+                if (autoAiCb) autoAiCb.checked = autoAiOn;
                 const savedTargetIds = TPL.extractTargetGroupIds ? TPL.extractTargetGroupIds(exam) : [exam.group_id].filter(Boolean);
                 selectedEbGroupIds = new Set(savedTargetIds.map(String));
                 if (savedTargetIds.length > 1) {
@@ -1089,6 +1100,31 @@
             renderDraftQuestions();
         }
 
+        function getDefaultRubric20Items() {
+            return [
+                'Report can be completed within a given period.',
+                'Written with suitable pen / clear formatting.',
+                'Written on white A4 paper / proper layout.',
+                'Neatness, organization, and clarity.',
+                'Assignments can be completed within the specified written format.',
+                'Identification of Components.',
+                'Accuracy of Bore Measurement.',
+                'Accuracy of Stroke Measurement.',
+                'Fluid Displacement Technique.',
+                'Unit Conversion Proficiency.',
+                'Surface Area Derivation.',
+                'Theoretical Volume Accuracy.',
+                'Pressure Simulation Calculation.',
+                'Unit Consistency (Pascal & Bar).',
+                'Analysis of Volumetric Efficiency.',
+                'Understanding of Fluid Compressibility.',
+                'Application of Pascal\'s Principle.',
+                'Summary.',
+                'Correct use of scientific terms and symbols.',
+                'Diagrams support explanation clearly.'
+            ].map((txt) => ({ left: txt, right: '5' }));
+        }
+
         function addBlankQuestion(qType, shouldScroll = true) {
             const defaultPairs = qType === 'MATCHING'
                 ? [
@@ -1098,17 +1134,19 @@
                     { left: '', right: '' },
                     { left: '', right: '' }
                   ]
-                : [];
+                : (qType === 'RUBRIK_SKALA' ? getDefaultRubric20Items() : []);
 
             draftQuestions.push({
                 section_label: qType === 'MCQ' ? 'A' : (qType === 'ARAHAN' ? 'C' : 'B'),
                 question_type: qType,
                 question_text: qType === 'MATCHING'
                     ? 'Match the following statement with the correct term provided by a straight line.'
-                    : (qType === 'ARAHAN' ? 'FILL IN THE BLANK\nThis Section contains 5 questions. Fill in the blank with the correct answer chosen from the alternative answers given. Each correct answer carries five (5) marks.' : ''),
+                    : (qType === 'RUBRIK_SKALA'
+                        ? 'Sila lengkapkan tugasan/amali yang ditetapkan dan muat naik fail jawapan anda (Gambar / Word .docx / Excel .xlsx / PDF). Penilaian akan dibuat berdasarkan Jadual Rubrik Pemarkahan (Skala 0 – 5) di bawah.'
+                        : (qType === 'ARAHAN' ? 'FILL IN THE BLANK\nThis Section contains 5 questions. Fill in the blank with the correct answer chosen from the alternative answers given. Each correct answer carries five (5) marks.' : '')),
                 option_a: '', option_b: '', option_c: '', option_d: '',
                 correct_answer: 'A',
-                marks: qType === 'ARAHAN' ? 0 : (qType === 'MCQ' ? 1 : (qType === 'MATCHING' ? 25 : 5)),
+                marks: qType === 'ARAHAN' ? 0 : (qType === 'MCQ' ? 1 : (qType === 'RUBRIK_SKALA' ? 100 : (qType === 'MATCHING' ? 25 : 5))),
                 rubric: '',
                 image_url: '',
                 matching_pairs: defaultPairs,
@@ -1127,6 +1165,7 @@
         document.getElementById('btn-add-q-text').addEventListener('click', () => addBlankQuestion('STRUKTUR_TEKS'));
         document.getElementById('btn-add-q-canvas').addEventListener('click', () => addBlankQuestion('LUKISAN_KANVAS'));
         document.getElementById('btn-add-q-photo').addEventListener('click', () => addBlankQuestion('TULISAN_GAMBAR'));
+        document.getElementById('btn-add-q-rubric').addEventListener('click', () => addBlankQuestion('RUBRIK_SKALA'));
         document.getElementById('btn-rand-pin').addEventListener('click', () => { document.getElementById('exam-pin').value = randomPin(); });
 function sortMcqOptionsByTaxonomy(q) {
             if (!q || q.question_type !== 'MCQ') return false;
@@ -1250,7 +1289,8 @@ function sortMcqOptionsByTaxonomy(q) {
                                 <option value="MATCHING" ${q.question_type === 'MATCHING' ? 'selected' : ''}>🔗 Padanan Garis (Matching)</option>
                                 <option value="STRUKTUR_TEKS" ${q.question_type === 'STRUKTUR_TEKS' ? 'selected' : ''}>⌨️ Struktur / Isian Pendek</option>
                                 <option value="LUKISAN_KANVAS" ${q.question_type === 'LUKISAN_KANVAS' ? 'selected' : ''}>🎨 Lukisan Kanvas di Skrin</option>
-                                <option value="TULISAN_GAMBAR" ${q.question_type === 'TULISAN_GAMBAR' ? 'selected' : ''}>📷 Kamera Tulisan Tangan / Fail PDF</option>
+                                <option value="TULISAN_GAMBAR" ${q.question_type === 'TULISAN_GAMBAR' ? 'selected' : ''}>📎 Muat Naik Fail (Gambar / Word / Excel / PDF)</option>
+                                <option value="RUBRIK_SKALA" ${q.question_type === 'RUBRIK_SKALA' ? 'selected' : ''}>📋 Jadual Rubrik Skala 0–5 (OA / Tugasan ILKBS)</option>
                             </select>
                         </div>
                         <div style="display:flex;align-items:center;gap:8px;">
@@ -1335,6 +1375,32 @@ function sortMcqOptionsByTaxonomy(q) {
                                 `).join('')}
                             </div>
                         </div>
+                    ` : (q.question_type === 'RUBRIK_SKALA' ? `
+                        <div style="background:#faf5ff;border:1.5px solid #d8b9ff;border-radius:8px;padding:12px;">
+                            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                <div>
+                                    <strong style="font-size:12.5px;color:#6e40c9;">📋 Senarai Kriteria / Item Assessed (Skala Marks Given: 0 | 1 | 2 | 3 | 4 | 5)</strong>
+                                    <div style="font-size:11.5px;color:#475569;">Setiap item bernilai maksimum <strong>5 markah</strong> (${(q.matching_pairs || []).length} item &times; 5 = <strong>${(q.matching_pairs || []).length * 5} markah</strong>). Pelajar boleh muat naik Gambar, Word (.doc/.docx), Excel (.xls/.xlsx), atau PDF.</div>
+                                </div>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button type="button" class="btn btn-sm btn-outline q-bulk-rubric-btn" style="background:#fff;">📋 Tampal Senarai Pukal</button>
+                                    <button type="button" class="btn btn-sm btn-primary q-add-rubric-item-btn">+ Tambah Item</button>
+                                </div>
+                            </div>
+                            <div class="q-rubric-items-list" style="display:flex;flex-direction:column;gap:5px;max-height:360px;overflow-y:auto;padding-right:4px;">
+                                ${(q.matching_pairs || []).map((p, rIdx) => `
+                                    <div style="display:grid;grid-template-columns:34px 1fr 64px 32px;gap:6px;align-items:center;background:#fff;padding:4px 6px;border:1px solid #e2e8f0;border-radius:6px;">
+                                        <span style="text-align:center;font-weight:700;font-size:12px;color:#6e40c9;">${rIdx + 1}.</span>
+                                        <input type="text" class="r-item-inp" data-ridx="${rIdx}" placeholder="Kriteria penilaian #${rIdx + 1} (cth: Identification of Components)" value="${escapeHtml(p.left || p.item || '')}" style="padding:5px 8px;border:1px solid var(--gh-border);border-radius:5px;font-size:12.5px;">
+                                        <span style="text-align:center;font-size:11.5px;font-weight:700;color:#475569;background:#f1f5f9;padding:3px 4px;border-radius:4px;">0–5m</span>
+                                        <button type="button" class="btn btn-sm btn-danger-outline r-del-btn" data-ridx="${rIdx}" style="padding:2px 6px;">&times;</button>
+                                    </div>
+                                `).join('')}
+                            </div>
+                            <div style="margin-top:8px;">
+                                <input type="text" class="q-rubric-inp" placeholder="Arahan khas / skema rujukan tambahan kepada AI Pemeriksa (Pilihan — cth: Semak formula P=F/A, unit Pascal & Bar, serta kesimpulan)" value="${escapeHtml(q.rubric)}" style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #d8b9ff;background:#fff;border-radius:6px;font-size:12.5px;">
+                            </div>
+                        </div>
                     ` : (!isArahan ? `
                         ${window.SAS_PAPER_TEMPLATES?.hasInlineBlanks?.(q) ? `
                             <div style="font-size:11.5px;font-weight:700;color:#1a7f37;background:#dafbe1;border:1px solid rgba(26,127,55,0.25);border-radius:6px;padding:5px 10px;margin-bottom:8px;">
@@ -1344,7 +1410,7 @@ function sortMcqOptionsByTaxonomy(q) {
                         <div>
                             <input type="text" class="q-rubric-inp" placeholder="${window.SAS_PAPER_TEMPLATES?.hasInlineBlanks?.(q) ? 'Skema jawapan mengikut urutan garisan kosong, pisahkan dengan koma (cth: formal, makian, lucah)' : 'Skema Jawapan / Kriteria Rubrik (Rujukan Pemeriksa PS & AI Vision)'}" value="${escapeHtml(q.rubric)}" style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #d8b9ff;background:#fff;border-radius:6px;font-size:13px;">
                         </div>
-                   ` : ''))}
+                   ` : '')))}
 
                 `;
 
@@ -1765,7 +1831,17 @@ function sortMcqOptionsByTaxonomy(q) {
                 card.querySelector('.q-sec-inp').addEventListener('input', (ev) => { q.section_label = ev.target.value.trim().toUpperCase() || 'A'; });
                 card.querySelector('.q-type-sel').addEventListener('change', (ev) => {
                     q.question_type = ev.target.value;
-                    q.marks = q.question_type === 'ARAHAN' ? 0 : (q.question_type === 'MCQ' ? 1 : (q.question_type === 'MATCHING' ? 25 : 5));
+                    if (q.question_type === 'RUBRIK_SKALA') {
+                        if (!Array.isArray(q.matching_pairs) || !q.matching_pairs.length || !q.matching_pairs.some((p) => p.left)) {
+                            q.matching_pairs = getDefaultRubric20Items();
+                        }
+                        q.marks = Math.max(5, q.matching_pairs.length * 5);
+                        if (!q.question_text.trim()) {
+                            q.question_text = 'Sila lengkapkan tugasan/amali yang ditetapkan dan muat naik fail jawapan anda (Gambar / Word .docx / Excel .xlsx / PDF). Penilaian dibuat berdasarkan Jadual Rubrik Pemarkahan (Skala 0 – 5) di bawah.';
+                        }
+                    } else {
+                        q.marks = q.question_type === 'ARAHAN' ? 0 : (q.question_type === 'MCQ' ? 1 : (q.question_type === 'MATCHING' ? 25 : 5));
+                    }
                     renderDraftQuestions();
                 });
 
@@ -1810,6 +1886,45 @@ function sortMcqOptionsByTaxonomy(q) {
                             renderDraftQuestions();
                         });
                     });
+                } else if (q.question_type === 'RUBRIK_SKALA') {
+                    const syncRubricTotal = () => {
+                        const validCnt = (q.matching_pairs || []).length;
+                        q.marks = Math.max(5, validCnt * 5);
+                        if (marksInp) marksInp.value = q.marks;
+                        updateQuestionsSummary();
+                    };
+                    card.querySelector('.q-add-rubric-item-btn')?.addEventListener('click', () => {
+                        q.matching_pairs = q.matching_pairs || [];
+                        q.matching_pairs.push({ left: '', right: '5' });
+                        syncRubricTotal();
+                        renderDraftQuestions();
+                    });
+                    card.querySelector('.q-bulk-rubric-btn')?.addEventListener('click', () => {
+                        const curTxt = (q.matching_pairs || []).map((p) => p.left || '').filter(Boolean).join('\n');
+                        const pasted = window.prompt('Tampal senarai kriteria penilaian (satu baris bagi setiap item — setiap item automatik 5 markah):', curTxt);
+                        if (pasted !== null) {
+                            const lines = pasted.split(/\r?\n/).map((l) => l.replace(/^\s*\d+[\.)]\s*/, '').trim()).filter(Boolean);
+                            if (lines.length) {
+                                q.matching_pairs = lines.map((l) => ({ left: l, right: '5' }));
+                                syncRubricTotal();
+                                renderDraftQuestions();
+                            }
+                        }
+                    });
+                    card.querySelectorAll('.r-item-inp').forEach((inp) => {
+                        inp.addEventListener('input', (ev) => {
+                            q.matching_pairs[Number(inp.dataset.ridx)].left = ev.target.value;
+                            q.matching_pairs[Number(inp.dataset.ridx)].right = '5';
+                        });
+                    });
+                    card.querySelectorAll('.r-del-btn').forEach((btn) => {
+                        btn.addEventListener('click', () => {
+                            q.matching_pairs.splice(Number(btn.dataset.ridx), 1);
+                            syncRubricTotal();
+                            renderDraftQuestions();
+                        });
+                    });
+                    card.querySelector('.q-rubric-inp')?.addEventListener('input', (ev) => { q.rubric = ev.target.value; });
                 } else {
                     card.querySelector('.q-rubric-inp')?.addEventListener('input', (ev) => { q.rubric = ev.target.value; });
                 }
@@ -2200,7 +2315,7 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                 : (singleGrpVal ? [singleGrpVal] : []);
 
             if (!chosenGroupIds.length) {
-                showBuilderAlert(isMultiGrp
+                showAlert(isMultiGrp
                     ? 'Sila tandakan sekurang-kurangnya 1 kumpulan program sasaran di Seksyen 1.'
                     : 'Sila pilih Kumpulan Pelajar Sasaran di Seksyen 1 terlebih dahulu.');
                 document.querySelector('.eb-group-target-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2212,6 +2327,7 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
             const chosenGroupLabels = chosenGroupObjs.map((g) => `${g.code} (${g.session})`);
 
             const preservedAntiCheat = Boolean(loadedPaperMeta?.anti_cheat);
+            const autoAiChecked = document.getElementById('cb-eb-auto-ai') ? Boolean(document.getElementById('cb-eb-auto-ai').checked) : true;
             const paperMetaObj = isJpk ? {
                 ...loadedPaperMeta,
                 jpk_type: jpkMode,
@@ -2225,11 +2341,13 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                 instruction: document.getElementById('jpk-instruction').value.trim(),
                 target_group_ids: chosenGroupIds,
                 target_group_labels: chosenGroupLabels,
+                auto_ai_marking: autoAiChecked,
                 anti_cheat: preservedAntiCheat,
                 force_ilkbs: false
             } : {
                 ...loadedPaperMeta,
                 force_ilkbs: true,
+                auto_ai_marking: autoAiChecked,
                 anti_cheat: preservedAntiCheat,
                 target_group_ids: chosenGroupIds,
                 target_group_labels: chosenGroupLabels
@@ -2326,8 +2444,12 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                     correct_answer: q.question_type === 'MCQ' ? q.correct_answer : null,
                     marks: q.question_type === 'ARAHAN' ? 0 : (parseFloat(q.marks) || 1),
                     rubric: q.question_type !== 'MCQ' ? (q.rubric.trim() || null) : null,
-                    matching_pairs: q.question_type === 'MATCHING' ? (q.matching_pairs || []).filter((p) => p.left.trim() && p.right.trim()) : [],
-                    shuffle_matching: q.question_type === 'MATCHING' ? (q.shuffle_matching !== false) : true
+                    matching_pairs: q.question_type === 'MATCHING'
+                        ? (q.matching_pairs || []).filter((p) => p.left.trim() && p.right.trim())
+                        : (q.question_type === 'RUBRIK_SKALA'
+                            ? (q.matching_pairs || []).filter((p) => String(p.left || p.item || '').trim()).map((p) => ({ left: String(p.left || p.item || '').trim(), right: '5' }))
+                            : []),
+                    shuffle_matching: q.question_type === 'MATCHING' ? (q.shuffle_matching !== false) : false
                 }));
 
                 const { error: qErr } = await supabaseClient.from('exam_questions').insert(qInserts);
@@ -2384,9 +2506,9 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
 
                 const extraLines = Math.max(0, String(q.question_text || '').split(/\r?\n/).length - 2) * 0.14;
                 const w = (qType === 'ARAHAN' ? 0.9
-                    : (qType === 'MATCHING' ? 4.0
+                    : (qType === 'RUBRIK_SKALA' ? 5.2 : (qType === 'MATCHING' ? 4.0
                     : (qType === 'MCQ' ? (q.image_url ? 1.8 : 1.05)
-                    : (qType === 'STRUKTUR_TEKS' ? (q.image_url ? 1.65 : 1.0) : 2.8)))) + extraLines;
+                    : (qType === 'STRUKTUR_TEKS' ? (q.image_url ? 1.65 : 1.0) : 2.8))))) + extraLines;
 
                 const maxW = isJpk ? 5.45 : 5.2;
                 if (weight + w > maxW && hasRealInCurrent) {
@@ -2684,6 +2806,14 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                             rightBoxes.forEach((rb) => rb.addEventListener('click', () => { if (selLeft) connect(selLeft, rb); }));
                             bodyWrap.querySelector('.pm-reset-btn').addEventListener('click', () => { pairMap = {}; selLeft = null; drawLines(); });
                         }, 60);
+                    } else if (qType === 'RUBRIK_SKALA') {
+                        bodyWrap.style.paddingLeft = '0';
+                        bodyWrap.innerHTML = `
+                            <div style="margin:8px 0 12px;padding:10px 14px;background:#f0f8ff;border:1.5px dashed #0969da;border-radius:8px;text-align:center;font-size:12.5px;color:#0a3069;font-weight:600;">
+                                📎 Ruangan Muat Naik Jawapan Pelajar: Menyokong <strong>Gambar (Kamera/Galeri), MS Word (.doc/.docx), MS Excel (.xls/.xlsx), atau PDF</strong>
+                            </div>
+                            ${TPL.renderOaRubricMatrixHtml({ question: q, showMarks: false, interactivePs: false })}
+                        `;
                     } else if (isInlineBlank) {
                         // Auto-resize input garisan kosong semasa dicuba dalam Pratonton
                         const prevBlanks = Array.from(qBlock.querySelectorAll('.sas-inline-blank-inp'));
