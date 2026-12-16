@@ -1,6 +1,6 @@
-// js/paper-templates.js (v25 - Imej Sebaris + Kotak Pernyataan +  Format Standard Rasmi JPK Core Abilities + Input Terus Atas Ruang Kosong)
+// js/paper-templates.js (v26 - Gabungan Kumpulan Program Subjek Umum + Imej Sebaris + Format Rasmi JPK & ILKBS)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 25;
+    const VERSION = 26;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -237,10 +237,41 @@ window.SAS_PAPER_TEMPLATES = (function () {
             work_question: metaObj.work_question || '',
             gdrive_mode: metaObj.gdrive_mode || 'OPTIONAL',
             checklist_group: metaObj.checklist_group || '',
+            target_group_ids: Array.isArray(metaObj.target_group_ids) ? metaObj.target_group_ids.filter(Boolean) : [],
+            target_group_labels: Array.isArray(metaObj.target_group_labels) ? metaObj.target_group_labels.filter(Boolean) : [],
             anti_cheat: Boolean(metaObj.anti_cheat),
             force_ilkbs: Boolean(metaObj.force_ilkbs)
         };
         return `${cleanAbility}\n${JPK_META_DELIM}\n${JSON.stringify(safeMeta)}`;
+    }
+
+    function extractTargetGroupIds(exam = {}) {
+        if (!exam) return [];
+        const pm = extractJpkMeta(exam);
+        const set = new Set();
+        if (exam.group_id) set.add(String(exam.group_id));
+        if (Array.isArray(exam.target_group_ids)) {
+            exam.target_group_ids.forEach((id) => { if (id) set.add(String(id)); });
+        }
+        if (Array.isArray(pm.target_group_ids)) {
+            pm.target_group_ids.forEach((id) => { if (id) set.add(String(id)); });
+        }
+        return Array.from(set);
+    }
+
+    function extractTargetGroupLabels(exam = {}) {
+        if (!exam) return [];
+        const pm = extractJpkMeta(exam);
+        if (Array.isArray(pm.target_group_labels) && pm.target_group_labels.length) {
+            return pm.target_group_labels.filter(Boolean);
+        }
+        return [];
+    }
+
+    function isExamTargetedAtGroup(exam = {}, groupId) {
+        if (!exam || !groupId) return false;
+        const gStr = String(groupId);
+        return extractTargetGroupIds(exam).includes(gStr);
     }
 
     // Semak status fungsi Anti-Curang (Default: FALSE / Untick supaya pelajar dibenarkan buat rujukan melainkan ditanda PP/PS)
@@ -1874,6 +1905,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
         hasRichMedia,
         renderInlineBlanksHtml,
         encodeJpkSubModules,
+        extractTargetGroupIds,
+        extractTargetGroupLabels,
+        isExamTargetedAtGroup,
         isAntiCheatEnabled,
         buildUpdatedAntiCheatPayload,
         extractJpkMeta,
