@@ -1,4 +1,4 @@
-// js/lecturer.js (v21 - Cipta Kertas Tanpa Pilih Kumpulan + Sokongan Penuh Gabungan Program Subjek Umum)
+// js/lecturer.js (v22 - Suis ON/OFF Auto-AI + Jadual Rubrik Skala 0-5 Interaktif + Pembetulan Markah PS)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -1488,7 +1488,44 @@ async function loadExams() {
                 ex.paper_meta = updPayload.paper_meta;
             });
 
-            rowTop.append(btnEdit, acLabel);
+            const autoAiOn = TPL_REF?.isAutoAiMarkingEnabled ? TPL_REF.isAutoAiMarkingEnabled(ex) : true;
+            const aiLabel = document.createElement('label');
+            aiLabel.className = `anticheat-cb-pill ${autoAiOn ? 'is-active' : ''}`;
+            aiLabel.style.cssText = autoAiOn
+                ? 'background:#faf5ff;border-color:rgba(130,80,223,0.45);color:#6e40c9;font-weight:700;'
+                : '';
+            aiLabel.title = 'Lalai: AKTIF (Tick). AI akan auto-marking jawapan/fail pelajar sebaik sahaja dihantar. Nyah-tanda (Untick) untuk OFF.';
+            aiLabel.innerHTML = `<input type="checkbox" ${autoAiOn ? 'checked' : ''}> <span>🤖 Auto-AI</span>`;
+            const aiCb = aiLabel.querySelector('input[type="checkbox"]');
+
+            aiCb.addEventListener('change', async () => {
+                const nextAi = aiCb.checked;
+                aiCb.disabled = true;
+                aiLabel.style.cssText = nextAi
+                    ? 'background:#faf5ff;border-color:rgba(130,80,223,0.45);color:#6e40c9;font-weight:700;'
+                    : '';
+
+                const updAiPayload = TPL_REF?.buildUpdatedAutoAiMarkingPayload
+                    ? TPL_REF.buildUpdatedAutoAiMarkingPayload(ex, nextAi)
+                    : { sub_modules: ex.sub_modules };
+
+                let { error: aiErr } = await supabaseClient.from('exams').update(updAiPayload).eq('id', ex.id);
+                if (aiErr && String(aiErr.message || '').includes('paper_meta')) {
+                    const retryAi = await supabaseClient.from('exams').update({ sub_modules: updAiPayload.sub_modules }).eq('id', ex.id);
+                    aiErr = retryAi.error;
+                }
+                aiCb.disabled = false;
+
+                if (aiErr) {
+                    aiCb.checked = !nextAi;
+                    showAlert('Gagal mengemas kini tetapan Auto-AI: ' + aiErr.message);
+                    return;
+                }
+                ex.sub_modules = updAiPayload.sub_modules;
+                ex.paper_meta = updAiPayload.paper_meta;
+            });
+
+            rowTop.append(btnEdit, acLabel, aiLabel);
 
             const rowBottom = document.createElement('div');
             rowBottom.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;';
@@ -1981,13 +2018,124 @@ function buildUnifiedPhysicalPaperDom({ container, exam, sub, allQuestions, ansR
                 const stageEl = bodyWrap.querySelector('.static-match-stage');
                 matchDrawCallbacks.push(() => drawStaticMatchingLines(stageEl, sPairs, markerOkId, markerWrongId));
 
+            } else if (qType === 'RUBRIK_SKALA') {
+                bodyWrap.style.paddingLeft = '0';
+                const rItems = TPL.extractRubricScaleItems ? TPL.extractRubricScaleItems(q) : [];
+                const rParsed = TPL.parseRubricScaleScores ? TPL.parseRubricScaleScores(ans, rItems.length) : { scores: [], note: '', aiSummary: '', studentPlainNote: '', fileList: [] };
+
+                if (!Array.isArray(ans._rubric_scores)) {
+                    ans._rubric_scores = [...rParsed.scores];
+                }
+
+                const attachLinkHtml = ans.answer_file_url
+                    ? `<a href="${escapeHtml(ans.answer_file_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-accent no-print" style="text-decoration:none;">📎 Buka Fail Jawapan Pelajar ↗</a>`
+                    : '';
+                const stNoteHtml = rParsed.studentPlainNote
+                    ? `<div style="font-size:12px;color:#1e3a8a;background:#f0f8ff;border:1px solid #bfdbfe;border-radius:6px;padding:6px 10px;margin-bottom:8px;"><strong>📝 Catatan Pelajar:</strong> ${escapeHtml(rParsed.studentPlainNote)}</div>`
+                    : '';
+
+                const matrixHtml = TPL.renderOaRubricMatrixHtml
+                    ? TPL.renderOaRubricMatrixHtml({
+                        question: q,
+                        answer: { ...ans, _rubric_scores: ans._rubric_scores },
+                        interactivePs: interactivePsEdit === true,
+                        showMarks: true
+                    })
+                    : '';
+
+                bodyWrap.innerHTML = `
+                    ${attachLinkHtml ? `<div style="margin-bottom:8px;">${attachLinkHtml}</div>` : ''}
+                    ${stNoteHtml}
+                    ${matrixHtml}
+                    ${(interactivePsEdit === null && rParsed.note)
+                        ? `<div style="margin-top:6px;font-size:11.5px;color:#dc2626;font-style:italic;font-weight:600;">Catatan PS: ${escapeHtml(rParsed.note)}</div>`
+                        : ''}
+                `;
+
+                if (interactivePsEdit !== null && ans.id) {
+                    const canEdit = interactivePsEdit === true;
+                    const penBox = document.createElement('div');
+                    penBox.className = 'red-pen-box no-print';
+                    penBox.innerHTML = `
+                        ${rParsed.aiSummary ? `<div style="font-size:11.5px;color:#6b21a8;margin-bottom:5px;"><strong>🤖 Ulasan / Cadangan AI:</strong> ${escapeHtml(rParsed.aiSummary)} (Markah AI: ${ans.ai_suggested_marks ?? ans.marks_awarded ?? 0}/${maxM}m)</div>` : ''}
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <label style="font-size:11.5px;font-weight:800;color:#dc2626;">✏️ Jumlah Markah Diperoleh:</label>
+                                <input type="number" class="inp-grade-mark" data-id="${ans.id}" min="0" max="${maxM}" step="0.5" value="${ans.marks_awarded ?? 0}" ${canEdit ? '' : 'disabled'}
+                                    style="width:76px;padding:4px 6px;border:2px solid #dc2626;border-radius:6px;font-weight:900;color:#dc2626;text-align:center;background:#fff;">
+                            </div>
+                            <input type="text" class="inp-grade-rem" data-id="${ans.id}" value="${escapeHtml(rParsed.note || '')}" ${canEdit ? '' : 'disabled'}
+                                placeholder="Catatan / pembetulan ulasan pemeriksa PS (Pilihan)..."
+                                style="flex:1;min-width:180px;padding:4px 8px;border:1px solid #fca5a5;border-radius:6px;font-size:12px;color:#991b1b;background:#fff;">
+                        </div>
+                    `;
+                    bodyWrap.appendChild(penBox);
+
+                    // Bind clickable 0..5 cells inside this RUBRIK_SKALA matrix
+                    const syncMatrixDom = () => {
+                        let sum = 0;
+                        bodyWrap.querySelectorAll('.oa-rubric-item-row').forEach((rowEl) => {
+                            const rIdx = Number(rowEl.dataset.itemIdx);
+                            const val = ans._rubric_scores[rIdx];
+                            const hasVal = val !== null && val !== undefined;
+                            if (hasVal) sum += Number(val);
+
+                            rowEl.querySelectorAll('.oa-rubric-score-cell').forEach((cell) => {
+                                const cVal = Number(cell.dataset.scoreVal);
+                                const picked = hasVal && Number(val) === cVal;
+                                cell.classList.toggle('is-picked', picked);
+                                cell.innerHTML = picked ? '<span class="oa-rubric-tick">✓</span>' : '';
+                            });
+                            const obtCell = rowEl.querySelector('.oa-rubric-obt-cell');
+                            if (obtCell) obtCell.textContent = hasVal ? String(val) : '';
+                        });
+
+                        const totSpan = bodyWrap.querySelector('.oa-rubric-total-val');
+                        if (totSpan) totSpan.textContent = String(sum);
+
+                        const markInp = penBox.querySelector('.inp-grade-mark');
+                        if (markInp) markInp.value = String(sum);
+
+                        const badgeSpan = container.querySelector(`.live-q-awarded[data-ansid="${ans.id}"]`);
+                        const symSpan = container.querySelector(`.live-q-sym[data-ansid="${ans.id}"]`);
+                        if (badgeSpan) badgeSpan.textContent = String(sum);
+                        if (symSpan) symSpan.textContent = sum <= 0 ? '✗' : '✓';
+
+                        if (onMarkInput) onMarkInput();
+                    };
+
+                    if (canEdit) {
+                        bodyWrap.querySelectorAll('.oa-rubric-score-cell.is-clickable').forEach((cell) => {
+                            cell.addEventListener('click', () => {
+                                const rIdx = Number(cell.dataset.itemIdx);
+                                const cVal = Number(cell.dataset.scoreVal);
+                                ans._rubric_scores[rIdx] = cVal;
+                                ans.graded_by_ps = true;
+                                syncMatrixDom();
+                            });
+                        });
+
+                        bodyWrap.querySelector('.btn-oa-fill-max')?.addEventListener('click', () => {
+                            ans._rubric_scores = rItems.map(() => 5);
+                            ans.graded_by_ps = true;
+                            syncMatrixDom();
+                        });
+
+                        bodyWrap.querySelector('.btn-oa-clear-scores')?.addEventListener('click', () => {
+                            ans._rubric_scores = rItems.map(() => null);
+                            syncMatrixDom();
+                        });
+                    }
+                }
             } else {
                 const fileHtml = ans.answer_file_url
                     ? (/^https?:\/\/(drive|docs)\.google\.com/i.test(ans.answer_file_url)
                         ? `<a href="${escapeHtml(ans.answer_file_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-accent no-print" style="margin:4px 0;text-decoration:none;">📄 Buka Laporan Google Drive Pelajar ↗</a>`
                         : (ans.answer_file_url.toLowerCase().endsWith('.pdf')
                             ? `<a href="${escapeHtml(ans.answer_file_url)}" target="_blank" class="btn btn-sm btn-outline no-print" style="margin:4px 0;">📄 Buka Fail PDF Tugasan Pelajar ↗</a>`
-                            : `<img src="${escapeHtml(ans.answer_file_url)}" style="max-height:210px;max-width:100%;border:1px solid #64748b;border-radius:4px;padding:4px;background:#fff;margin:4px 0;display:block;">`))
+                            : (/\.(docx?|xlsx?|csv)$/i.test(ans.answer_file_url)
+                                ? `<a href="${escapeHtml(ans.answer_file_url)}" target="_blank" rel="noopener" class="btn btn-sm btn-outline no-print" style="margin:4px 0;">📎 Muat Turun / Buka Dokumen Pelajar ↗</a>`
+                                : `<img src="${escapeHtml(ans.answer_file_url)}" style="max-height:210px;max-width:100%;border:1px solid #64748b;border-radius:4px;padding:4px;background:#fff;margin:4px 0;display:block;">`)))
                     : '';
 
                 const ansTextHtml = isInlineBlank
@@ -2497,26 +2645,72 @@ document.getElementById('btn-ai-grade-all').addEventListener('click', async () =
 
     const btn = document.getElementById('btn-ai-grade-all');
     btn.disabled = true; btn.textContent = '⏳ AI Menyemak...';
+    const TPL_REF = window.SAS_PAPER_TEMPLATES;
     try {
-        const payload = manualItems.map((a) => ({
-            id: a.id,
-            soalan: a.exam_questions?.question_text || '',
-            markah_penuh: Number(a.exam_questions?.marks) || 5,
-            skema: a.exam_questions?.rubric || 'Nilai mengikut ketepatan fakta',
-            jawapan_pelajar: a.answer_text || '(Jawapan bergambar/lukisan)'
-        }));
-        const res = await callGeminiJson(apiKey, [{
-            text: `Semak jawapan pelajar berikut berpandukan skema. Pulangkan JSON Array sahaja: [{"id":"...","markah":nombor,"ulasan":"ulasan ringkas BM"}]\nData: ${JSON.stringify(payload)}`
-        }]);
+        const parts = [];
+        const payload = [];
+        for (const a of manualItems) {
+            const q = a.exam_questions || {};
+            const qType = q.question_type || 'STRUKTUR_TEKS';
+            const rItems = qType === 'RUBRIK_SKALA' && TPL_REF?.extractRubricScaleItems ? TPL_REF.extractRubricScaleItems(q) : [];
+
+            if (a.answer_file_url && /\.(jpe?g|png|webp)$/i.test(a.answer_file_url)) {
+                try {
+                    const imgResp = await fetch(a.answer_file_url);
+                    const imgBlob = await imgResp.blob();
+                    const b64 = await new Promise((res) => {
+                        const rdr = new FileReader();
+                        rdr.onload = () => res(String(rdr.result || '').split(',')[1] || '');
+                        rdr.readAsDataURL(imgBlob);
+                    });
+                    if (b64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: b64 } });
+                } catch (_) {}
+            }
+
+            payload.push({
+                id: a.id,
+                qType,
+                soalan: q.question_text || '',
+                markah_penuh: Number(q.marks) || (rItems.length ? rItems.length * 5 : 5),
+                rubric_items: rItems.map((it, i) => ({ no: i + 1, item: it.item, max: it.max || 5 })),
+                skema: q.rubric || 'Nilai mengikut ketepatan fakta dan kriteria',
+                jawapan_pelajar: a.answer_text || '(Lampiran fail pelajar)',
+                file_url: a.answer_file_url || ''
+            });
+        }
+
+        parts.push({
+            text: `Semak jawapan pelajar berikut berpandukan skema / kriteria. Jika qType === "RUBRIK_SKALA", pulangkan juga array "scores" (nombor integer 0..5 bagi setiap item dalam rubric_items) dan jumlahkan ke "markah". Pulangkan JSON Array sahaja: [{"id":"...","scores":[4,5,...],"markah":nombor,"ulasan":"ulasan ringkas"}]\nData: ${JSON.stringify(payload)}`
+        });
+
+        const res = await callGeminiJson(apiKey, parts);
         const arr = Array.isArray(res) ? res : [];
         arr.forEach((r) => {
             const target = activeGradingAnswers.find((x) => String(x.id) === String(r.id));
             if (!target) return;
-            const qMax = Number(target.exam_questions?.marks) || 5;
-            target.marks_awarded = Math.min(qMax, Math.max(0, parseFloat(r.markah) || 0));
-            target.ai_suggested_marks = target.marks_awarded;
-            target.ai_feedback = r.ulasan || '';
-            target.ps_remark = target.ps_remark || target.ai_feedback;
+            const q = target.exam_questions || {};
+            const qType = q.question_type || 'STRUKTUR_TEKS';
+            const qMax = Number(q.marks) || 5;
+
+            if (qType === 'RUBRIK_SKALA' && TPL_REF?.extractRubricScaleItems && TPL_REF?.encodeRubricScaleRemark) {
+                const rItems = TPL_REF.extractRubricScaleItems(q);
+                const rawSc = Array.isArray(r.scores) ? r.scores : [];
+                const normSc = rItems.map((_, i) => {
+                    const n = Number(rawSc[i]);
+                    return Number.isNaN(n) ? 3 : Math.min(5, Math.max(0, Math.round(n)));
+                });
+                const sumM = normSc.reduce((s, v) => s + v, 0);
+                target._rubric_scores = normSc;
+                target.marks_awarded = sumM;
+                target.ai_suggested_marks = sumM;
+                target.ai_feedback = r.ulasan || '';
+                target.ps_remark = TPL_REF.encodeRubricScaleRemark(r.ulasan || '', normSc);
+            } else {
+                target.marks_awarded = Math.min(qMax, Math.max(0, parseFloat(r.markah) || 0));
+                target.ai_suggested_marks = target.marks_awarded;
+                target.ai_feedback = r.ulasan || '';
+                target.ps_remark = target.ps_remark || target.ai_feedback;
+            }
         });
         renderGradingPaperStage();
     } catch (err) {
@@ -2581,7 +2775,15 @@ document.getElementById('btn-confirm-ps').addEventListener('click', async () => 
                 const inpM = document.querySelector(`#grade-answers-list .inp-grade-mark[data-id="${a.id}"]`);
                 const inpR = document.querySelector(`#grade-answers-list .inp-grade-rem[data-id="${a.id}"]`);
                 const mVal = inpM ? Math.min(qMax, Math.max(0, parseFloat(inpM.value) || 0)) : Number(a.marks_awarded || 0);
-                const rVal = inpR ? inpR.value.trim() : '';
+                let rVal = inpR ? inpR.value.trim() : '';
+
+                if (qType === 'RUBRIK_SKALA' && window.SAS_PAPER_TEMPLATES?.encodeRubricScaleRemark) {
+                    const rItems = window.SAS_PAPER_TEMPLATES.extractRubricScaleItems(q);
+                    const scArr = Array.isArray(a._rubric_scores)
+                        ? rItems.map((_, idx) => (a._rubric_scores[idx] !== null && a._rubric_scores[idx] !== undefined ? Number(a._rubric_scores[idx]) : 0))
+                        : [];
+                    rVal = window.SAS_PAPER_TEMPLATES.encodeRubricScaleRemark(rVal, scArr);
+                }
 
                 const { error: ansErr } = await supabaseClient.from('submission_answers').update({
                     marks_awarded: mVal,
