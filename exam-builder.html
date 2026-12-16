@@ -87,6 +87,17 @@
         .import-box {
             border: 1.5px dashed #80ccff; background: #f0f8ff; border-radius: 8px; padding: 14px 16px;
         }
+        .eb-ai-tabs {
+            display: inline-flex; flex-wrap: wrap; gap: 6px;
+            background: #e2e8f0; padding: 4px; border-radius: 8px;
+        }
+        .eb-ai-tab {
+            border: none; background: transparent; padding: 5px 12px; border-radius: 6px;
+            font-size: 12px; font-weight: 700; color: #334155; cursor: pointer; font-family: inherit;
+        }
+        .eb-ai-tab.active {
+            background: #ffffff; color: #6e40c9; box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
 
         .q-draft-card {
             border: 1px solid var(--gh-border); border-radius: 8px; padding: 16px; margin-bottom: 12px;
@@ -373,24 +384,67 @@
                 </div>
             </section>
 
-            <!-- SEKSYEN 2: IMPORT PANTAS SOALAN -->
+            <!-- SEKSYEN 2: STUDIO AI — JANA SOALAN DARI NOTA/ARTIKEL ATAU EKSTRAK KERTAS LAMA -->
             <section class="panel">
                 <div class="panel-body">
-                    <div class="import-box">
-                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px;">
-                            <strong style="font-size: 13.5px; color: #0969da;">⚡ Import Pantas Soalan (MS Word .docx / PDF / Gambar AI / Tampal Teks)</strong>
-                            <span id="import-status-msg" style="font-size: 12.5px; font-weight: 700; color: var(--gh-accent);"></span>
+                    <div class="import-box" id="eb-import-box">
+                        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px;">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+                                <strong id="eb-ai-box-title" style="font-size: 13.5px; color: #6e40c9;">✨ Studio AI: Jana atau Ekstrak Soalan Kertas Ini</strong>
+                                <div class="eb-ai-tabs">
+                                    <button type="button" class="eb-ai-tab active" data-eb-mode="GENERATE">✨ Jana Dari Nota / WIM / Artikel</button>
+                                    <button type="button" class="eb-ai-tab" data-eb-mode="EXTRACT">📄 Ekstrak Kertas Soalan Lama</button>
+                                </div>
+                            </div>
+                            <span id="import-status-msg" style="font-size: 12.5px; font-weight: 700; color: var(--gh-purple);"></span>
                         </div>
+
+                        <!-- TETAPAN KOMPOSISI JSU (MUNCUL DALAM MOD JANA SOALAN DARI NOTA/ARTIKEL) -->
+                        <div id="eb-gen-controls" style="background:#ffffff;border:1px solid #d8b9ff;border-radius:8px;padding:10px 12px;margin-bottom:12px;">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(135px, 1fr));gap:10px;">
+                                <div>
+                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">🔘 Bil. MCQ (1m)</label>
+                                    <input type="number" id="eb-gen-mcq" value="5" min="0" max="40" style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                                </div>
+                                <div>
+                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">✍️ Isi Tempat Kosong</label>
+                                    <input type="number" id="eb-gen-blank" value="2" min="0" max="25" style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                                </div>
+                                <div>
+                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">📝 Bil. Struktur (5m)</label>
+                                    <input type="number" id="eb-gen-subj" value="2" min="0" max="20" style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                                </div>
+                                <div>
+                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">📊 Aras JSU / Bloom</label>
+                                    <select id="eb-gen-bloom" style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                                        <option value="JSU_SEIMBANG" selected>⚖️ Seimbang JSU (C1–C6)</option>
+                                        <option value="RENDAH">🟢 Rendah (C1–C2)</option>
+                                        <option value="SEDERHANA">🔵 Sederhana (C3–C4)</option>
+                                        <option value="TINGGI">🔴 Tinggi / KBAT (C5–C6)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label style="font-size:11.5px;font-weight:700;display:block;margin-bottom:3px;">🌐 Bahasa</label>
+                                    <select id="eb-gen-lang" style="width:100%;padding:5px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                                        <option value="AUTO" selected>Ikut Bahasa Sumber</option>
+                                        <option value="BM">Bahasa Melayu</option>
+                                        <option value="BI">English</option>
+                                        <option value="DWIBAHASA">Dwibahasa</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="grid-2">
                             <div>
-                                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah A: Pilih Fail Word (.doc / .docx) atau PDF/Gambar (AI)</label>
-                                <input type="file" id="word-ai-file" accept=".doc,.docx,.pdf,image/*" style="font-size: 13px;">
+                                <label id="lbl-eb-file" style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah A: Pilih Fail Nota / WIM / Buku (.docx, .doc, .pdf, .txt, atau Gambar)</label>
+                                <input type="file" id="word-ai-file" accept=".doc,.docx,.pdf,.txt,.md,image/*" style="font-size: 13px;">
                             </div>
                             <div>
-                                <label style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah B: Tampal Teks Soalan dari MS Word</label>
-                                <div style="display: flex; gap: 8px;">
-                                    <textarea id="raw-word-text" rows="2" placeholder="Tampal teks soalan (1. Soalan... A. ... B. ...) di sini" style="flex:1;padding:6px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;"></textarea>
-                                    <button id="btn-parse-raw-text" class="btn btn-purple" type="button">Asingkan</button>
+                                <label id="lbl-eb-text" style="font-size: 12px; font-weight: 600; display: block; margin-bottom: 5px;">Kaedah B: Atau Tampal Artikel / Petikan Nota Kuliah Di Sini</label>
+                                <div style="display: flex; gap: 8px; align-items: stretch;">
+                                    <textarea id="raw-word-text" rows="3" placeholder="Tampal petikan artikel, kandungan WIM, atau nota kuliah di sini dan klik Jana Soalan..." style="flex:1;padding:6px 8px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;font-family:inherit;"></textarea>
+                                    <button id="btn-parse-raw-text" class="btn btn-purple" type="button">✨ Jana Soalan</button>
                                 </div>
                             </div>
                         </div>
@@ -1669,18 +1723,93 @@ function sortMcqOptionsByTaxonomy(q) {
             return out;
         }
 
+        let ebAiMode = 'GENERATE'; // 'GENERATE' | 'EXTRACT'
+
+        document.querySelectorAll('.eb-ai-tab').forEach((tab) => {
+            tab.addEventListener('click', () => {
+                ebAiMode = tab.dataset.ebMode === 'EXTRACT' ? 'EXTRACT' : 'GENERATE';
+                const isGen = ebAiMode === 'GENERATE';
+                document.querySelectorAll('.eb-ai-tab').forEach((t) => t.classList.toggle('active', t.dataset.ebMode === ebAiMode));
+                document.getElementById('eb-gen-controls')?.classList.toggle('hidden', !isGen);
+                document.getElementById('lbl-eb-file').textContent = isGen
+                    ? 'Kaedah A: Pilih Fail Nota / WIM / Buku (.docx, .doc, .pdf, .txt, atau Gambar)'
+                    : 'Kaedah A: Pilih Fail Kertas Soalan Lama (.docx, .doc, .pdf, atau Gambar)';
+                document.getElementById('lbl-eb-text').textContent = isGen
+                    ? 'Kaedah B: Atau Tampal Artikel / Petikan Nota Kuliah Di Sini'
+                    : 'Kaedah B: Tampal Teks Soalan Sedia Ada dari MS Word';
+                document.getElementById('raw-word-text').placeholder = isGen
+                    ? 'Tampal petikan artikel, kandungan WIM, atau nota kuliah di sini dan klik Jana Soalan...'
+                    : 'Tampal teks soalan (1. Soalan... A. ... B. ...) di sini';
+                document.getElementById('btn-parse-raw-text').textContent = isGen ? '✨ Jana Soalan' : 'Asingkan';
+                document.getElementById('import-status-msg').textContent = '';
+            });
+        });
+
         async function parseQuestionsWithAiOrFallback(textToParse, imageParts = []) {
             const statusEl = document.getElementById('import-status-msg');
-            statusEl.textContent = '⏳ Mengasingkan soalan...';
+            const isGen = ebAiMode === 'GENERATE';
+
+            const cntMcq = Math.max(0, parseInt(document.getElementById('eb-gen-mcq')?.value || '0', 10) || 0);
+            const cntBlank = Math.max(0, parseInt(document.getElementById('eb-gen-blank')?.value || '0', 10) || 0);
+            const cntSubj = Math.max(0, parseInt(document.getElementById('eb-gen-subj')?.value || '0', 10) || 0);
+            if (isGen && (cntMcq + cntBlank + cntSubj) <= 0) {
+                window.alert('Sila tetapkan sekurang-kurangnya 1 soalan untuk dijana (MCQ, Isi Tempat Kosong, atau Struktur).');
+                statusEl.textContent = '';
+                return;
+            }
+
+            statusEl.textContent = isGen
+                ? `⏳ AI sedang membaca nota/artikel & menjana ${cntMcq + cntBlank + cntSubj} soalan baharu...`
+                : '⏳ Mengasingkan soalan...';
 
             if (draftQuestions.length === 1 && !draftQuestions[0].question_text.trim()) {
                 draftQuestions = [];
             }
 
             const apiKey = await getGeminiApiKey();
+            if (isGen && !apiKey) {
+                statusEl.textContent = '⚠️ Sila simpan Kunci Gemini AI di Dashboard Admin untuk menjana soalan daripada nota/artikel.';
+                window.alert('Kunci Gemini AI diperlukan untuk menjana soalan baharu daripada nota/artikel.');
+                return;
+            }
+
             if (apiKey) {
                 try {
-                    const prompt = `Ekstrak SEMUA soalan penilaian daripada dokumen ini kepada JSON Array sahaja. Abaikan muka depan & arahan umum.
+                    const subjCode = document.getElementById('exam-subject-code')?.value.trim() || '';
+                    const subjName = document.getElementById('exam-subject-name')?.value.trim() || '';
+                    let prompt = '';
+
+                    if (isGen) {
+                        const bloomMode = document.getElementById('eb-gen-bloom')?.value || 'JSU_SEIMBANG';
+                        const langMode = document.getElementById('eb-gen-lang')?.value || 'AUTO';
+                        const bloomMap = {
+                            JSU_SEIMBANG: 'Agihkan mengikut JSU TVET: ~40% Rendah (C1-C2), ~40% Sederhana (C3-C4), ~20% Tinggi (C5-C6).',
+                            RENDAH: 'Fokus aras RENDAH (C1-C2: Mengingat & Memahami fakta/definisi).',
+                            SEDERHANA: 'Fokus aras SEDERHANA (C3-C4: Aplikasi prosedur & Analisis situasi).',
+                            TINGGI: 'Fokus aras TINGGI / KBAT (C5-C6: Troubleshooting, Menilai & Penyelesaian masalah).'
+                        };
+                        const langMap = {
+                            AUTO: 'Gunakan bahasa yang sama dengan dokumen/artikel sumber.',
+                            BM: 'Gunakan Bahasa Melayu rasmi.',
+                            BI: 'Use clear, professional English.',
+                            DWIBAHASA: 'Gunakan format Dwibahasa (Bahasa Melayu diikuti terjemahan Bahasa Inggeris).'
+                        };
+                        const reqs = [];
+                        if (cntMcq > 0) reqs.push(`- ${cntMcq} soalan Objektif ("section_label": "A", "question_type": "MCQ", "marks": 1) dengan 4 pilihan (option_a..option_d) dan 1 jawapan tepat ("correct_answer": "A"|"B"|"C"|"D").`);
+                        if (cntBlank > 0) reqs.push(`- ${cntBlank} soalan Isi Tempat Kosong ("section_label": "B", "question_type": "STRUKTUR_TEKS") di mana kata kunci diganti dengan garisan "______" (6 underscore), "marks" ikut bilangan tempat kosong (1 atau 2), dan jawapan tepat dipisahkan koma di dalam "rubric".`);
+                        if (cntSubj > 0) reqs.push(`- ${cntSubj} soalan Struktur ("section_label": "B", "question_type": "STRUKTUR_TEKS", "marks": 5) tanpa underscore, lengkap dengan skema jawapan penuh di dalam "rubric".`);
+
+                        prompt = `Anda ialah Pakar Penilaian TVET ILKBS / JPK${subjCode || subjName ? ` bagi subjek "${subjCode} ${subjName}"` : ''}.
+Berdasarkan fakta dan kandungan dalam bahan rujukan/artikel ini sahaja, CIPTA SOALAN PENILAIAN BAHARU:
+${reqs.join('\n')}
+- ${bloomMap[bloomMode] || bloomMap.JSU_SEIMBANG}
+- ${langMap[langMode] || langMap.AUTO}
+- Jangan letak nombor di awal "question_text" atau huruf A./B. di awal "option_a".."option_d".
+Pulangkan JSON Array sahaja:
+[{"section_label":"A"|"B","question_type":"MCQ"|"STRUKTUR_TEKS","question_text":"...","option_a":"...","option_b":"...","option_c":"...","option_d":"...","correct_answer":"A","marks":1,"rubric":"..."}]
+${textToParse ? '\nBAHAN NOTA / ARTIKEL:\n' + textToParse.slice(0, 65000) : ''}`;
+                    } else {
+                        prompt = `Ekstrak SEMUA soalan penilaian daripada dokumen ini kepada JSON Array sahaja. Abaikan muka depan & arahan umum.
 Setiap objek MESTI ada:
 - "section_label": "A" atau "B" atau "C"
 - "question_type": "MCQ" (jika pilihan A,B,C,D) atau "STRUKTUR_TEKS" (jika soalan pendek/isian/padanan) atau "LUKISAN_KANVAS" (jika melukis)
@@ -1689,33 +1818,46 @@ Setiap objek MESTI ada:
 - "correct_answer": "A"|"B"|"C"|"D" bagi jawapan paling tepat untuk MCQ
 - "marks": nombor markah (1 untuk MCQ atau ikut kertas)
 - "rubric": jawapan betul / skema ringkas jika bukan MCQ
-${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
+${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
+                    }
 
                     const res = await callGeminiJson(apiKey, [...imageParts, { text: prompt }]);
-                    const arr = Array.isArray(res) ? res : (res.questions || res.soalan || []);
+                    const arr = Array.isArray(res) ? res : (res.questions || res.soalan || res.items || []);
                     if (arr.length > 0) {
+                        const isJpkMode = Boolean(getSelectedJpkMode());
                         arr.forEach((q) => {
-                            draftQuestions.push({
-                                section_label: (q.section_label || (q.question_type === 'MCQ' ? 'A' : 'B')).toUpperCase(),
-                                question_type: ['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(q.question_type) ? q.question_type : 'MCQ',
-                                question_text: (q.question_text || '').trim(),
-                                option_a: q.option_a || '', option_b: q.option_b || '', option_c: q.option_c || '', option_d: q.option_d || '',
+                            const qTypeNorm = ['MCQ', 'STRUKTUR_TEKS', 'LUKISAN_KANVAS', 'TULISAN_GAMBAR'].includes(q.question_type) ? q.question_type : 'MCQ';
+                            const stripOpt = (s) => String(s || '').replace(/^\s*[A-Da-d][\.)]\s+/, '').trim();
+                            const item = {
+                                section_label: (q.section_label || (qTypeNorm === 'MCQ' ? 'A' : 'B')).toUpperCase(),
+                                question_type: qTypeNorm,
+                                question_text: String(q.question_text || '').replace(/^\s*\d+[\.)]\s+/, '').trim(),
+                                option_a: qTypeNorm === 'MCQ' ? stripOpt(q.option_a) : '',
+                                option_b: qTypeNorm === 'MCQ' ? stripOpt(q.option_b) : '',
+                                option_c: qTypeNorm === 'MCQ' ? stripOpt(q.option_c) : '',
+                                option_d: qTypeNorm === 'MCQ' ? stripOpt(q.option_d) : '',
                                 correct_answer: ['A', 'B', 'C', 'D'].includes(String(q.correct_answer || '').toUpperCase()) ? String(q.correct_answer).toUpperCase() : 'A',
-                                marks: parseFloat(q.marks) || (q.question_type === 'MCQ' ? 1 : 5),
+                                marks: parseFloat(q.marks) || (qTypeNorm === 'MCQ' ? 1 : 5),
                                 rubric: q.rubric || '',
                                 image_url: ''
-                            });
+                            };
+                            if (isGen && qTypeNorm === 'MCQ' && !isJpkMode) {
+                                sortMcqOptionsByTaxonomy(item);
+                            }
+                            draftQuestions.push(item);
                         });
                         renderDraftQuestions();
-                        statusEl.textContent = `✓ ${arr.length} soalan berjaya diekstrak oleh AI!`;
+                        statusEl.textContent = isGen
+                            ? `✓ ${arr.length} soalan baharu berjaya dijana daripada bahan rujukan!`
+                            : `✓ ${arr.length} soalan berjaya diekstrak oleh AI!`;
                         return;
                     }
                 } catch (err) {
-                    if (!textToParse) { statusEl.textContent = 'Ralat AI: ' + err.message; return; }
+                    if (isGen || !textToParse) { statusEl.textContent = '❌ Ralat AI: ' + err.message; return; }
                 }
             }
 
-            if (textToParse) {
+            if (textToParse && !isGen) {
                 const local = localFallbackParseQuestions(textToParse);
                 if (local.length) {
                     draftQuestions.push(...local);
@@ -1786,6 +1928,10 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse : ''}`;
                     const buf = await file.arrayBuffer();
                     const res = await mammoth.convertToHtml({ arrayBuffer: buf });
                     const txt = mammothHtmlToText(res.value);
+                    document.getElementById('raw-word-text').value = txt;
+                    await parseQuestionsWithAiOrFallback(txt, []);
+                    } else if (/\.(txt|md|csv)$/i.test(file.name)) {
+                    const txt = await file.text();
                     document.getElementById('raw-word-text').value = txt;
                     await parseQuestionsWithAiOrFallback(txt, []);
                     } else if (file.name.toLowerCase().endsWith('.doc')) {
