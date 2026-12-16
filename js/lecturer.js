@@ -1,4 +1,4 @@
-// js/lecturer.js (v19 - Header Bersih Tanpa Auto-Save + Dropdown Penapis Sesi/Kod/Sem "- Sila Pilih -")
+// js/lecturer.js (v20 - Mod "- Sila Pilih Kumpulan -" Tanpa Auto-Papar Pelajar Semasa Log Masuk)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -654,7 +654,7 @@ document.getElementById('btn-toggle-sidebar-open')?.addEventListener('click', ()
     if (openBtn) openBtn.style.display = 'none';
 });
 document.getElementById('group-select-dropdown')?.addEventListener('change', (e) => {
-    if (e.target.value) selectGroup(e.target.value);
+    selectGroup(e.target.value || null);
 });
 document.getElementById('btn-logout').addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
@@ -864,15 +864,25 @@ document.getElementById('create-group-form').addEventListener('submit', async (e
     }
 });
 
-document.getElementById('cb-show-archived').addEventListener('change', () => renderGroupList());
+document.getElementById('cb-show-archived').addEventListener('change', async () => {
+    const visible = getVisibleGroups();
+    if (activeGroupId && !visible.some((g) => g.id === activeGroupId)) {
+        await selectGroup(null);
+    } else {
+        renderGroupList();
+    }
+});
 
 async function loadGroups() {
     const { data } = await supabaseClient.from('groups').select('*').order('session', { ascending: false });
     groups = data || [];
-    renderGroupList();
     const visible = getVisibleGroups();
-    if (activeGroupId && groups.some((g) => g.id === activeGroupId)) await selectGroup(activeGroupId);
-    else if (visible.length > 0) await selectGroup(visible[0].id);
+    // Jangan auto-pilih kumpulan semasa baru log masuk — kekalkan "- Sila Pilih Kumpulan -" sehingga pengajar memilih sendiri
+    if (activeGroupId && visible.some((g) => g.id === activeGroupId)) {
+        await selectGroup(activeGroupId);
+    } else {
+        await selectGroup(null);
+    }
 }
 
 function getVisibleGroups() {
@@ -887,6 +897,12 @@ function renderGroupList() {
         if (!list.length) {
             sel.innerHTML = '<option value="">-- Tiada Kumpulan Aktif (Klik + Kumpulan Baru) --</option>';
         } else {
+            const defOpt = document.createElement('option');
+            defOpt.value = '';
+            defOpt.textContent = `- Sila Pilih Kumpulan (${list.length} kumpulan) -`;
+            if (!activeGroupId) defOpt.selected = true;
+            sel.appendChild(defOpt);
+
             list.forEach((g) => {
                 const isArch = g.status === 'archived';
                 const semTxt = isArch ? `${g.current_semester || 'Sem 1'} • Arkib` : (g.current_semester || 'Sem 1');
@@ -919,12 +935,12 @@ function renderGroupList() {
 }
 
 async function selectGroup(groupId) {
-    activeGroupId = groupId;
+    activeGroupId = groupId || null;
     renderGroupList();
     const sel = document.getElementById('group-select-dropdown');
-    if (sel && groupId) sel.value = groupId;
+    if (sel) sel.value = activeGroupId || '';
 
-    const g = groups.find((x) => x.id === groupId);
+    const g = activeGroupId ? groups.find((x) => x.id === activeGroupId) : null;
     if (g) {
         const isArch = g.status === 'archived';
         const sem = g.current_semester || 'Sem 1';
@@ -951,6 +967,8 @@ async function selectGroup(groupId) {
         }
         const archBtn = document.getElementById('btn-archive-group');
         if (archBtn) archBtn.textContent = isArch ? 'Aktifkan Semula' : 'Arkib / Tamat';
+    } else {
+        document.getElementById('group-actions-bar')?.classList.add('hidden');
     }
     await loadStudents();
     await loadExams();
@@ -1001,7 +1019,10 @@ hiddenExcel.addEventListener('change', async () => {
     await loadStudents();
 });
 
-document.getElementById('btn-add-student').addEventListener('click', () => document.getElementById('student-modal').classList.remove('hidden'));
+document.getElementById('btn-add-student').addEventListener('click', () => {
+    if (!activeGroupId) { showAlert('Sila pilih kumpulan pelajar di atas terlebih dahulu.'); return; }
+    document.getElementById('student-modal').classList.remove('hidden');
+});
 document.getElementById('btn-close-student-modal').addEventListener('click', () => document.getElementById('student-modal').classList.add('hidden'));
 document.getElementById('add-student-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1037,7 +1058,25 @@ document.getElementById('btn-toggle-pii').addEventListener('click', () => {
 
 async function loadStudents() {
     const tbody = document.getElementById('students-tbody');
-    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="11">Pilih kumpulan dahulu.</td></tr>'; return; }
+    if (!activeGroupId) {
+        allStudents = [];
+        filteredStudents = [];
+        selectedIcs.clear();
+        currentPage = 1;
+        document.getElementById('total-records').textContent = '0';
+        document.getElementById('total-pages').textContent = '1';
+        document.getElementById('input-page-num').value = '1';
+        document.getElementById('btn-first-page').disabled = true;
+        document.getElementById('btn-prev-page').disabled = true;
+        document.getElementById('btn-next-page').disabled = true;
+        document.getElementById('btn-last-page').disabled = true;
+        document.getElementById('btn-delete-selected')?.classList.add('hidden');
+        const cbAll = document.getElementById('cb-select-all');
+        if (cbAll) cbAll.checked = false;
+        populateFilterDropdowns();
+        tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--gh-muted);">🔍 Sila pilih kumpulan pelajar pada kotak <strong>Pilih Kumpulan Pelajar</strong> di atas untuk memaparkan senarai nama pelajar.</td></tr>';
+        return;
+    }
     const { data } = await supabaseClient.from('students_master').select('*').eq('group_id', activeGroupId).order('full_name');
     allStudents = data || [];
     selectedIcs.clear();
@@ -1253,7 +1292,15 @@ async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
     const prevVal = selectRes.value;
-    if (!activeGroupId) { tbody.innerHTML = '<tr><td colspan="7">Pilih kumpulan dahulu.</td></tr>'; return; }
+    if (!activeGroupId) {
+        currentExams = [];
+        currentSubmissions = [];
+        selectRes.innerHTML = '<option value="">-- Pilih Kumpulan Pelajar Dahulu --</option>';
+        const resTbody = document.getElementById('results-tbody');
+        if (resTbody) resTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--gh-muted);">Sila pilih kumpulan pelajar di atas terlebih dahulu.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--gh-muted);">🔍 Sila pilih kumpulan pelajar pada kotak <strong>Pilih Kumpulan Pelajar</strong> di atas untuk melihat senarai kertas soalan &amp; PIN sesi.</td></tr>';
+        return;
+    }
 
     const { data } = await supabaseClient.from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
     let rows = data || [];
