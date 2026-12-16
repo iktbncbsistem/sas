@@ -1,4 +1,4 @@
-// js/lecturer.js (v17 - Pusat Tunggal Profil Pegawai + Pemilih Katalog Subjek + Tandatangan + Anti-Curang)
+// js/lecturer.js (v18 - Header Tunggal Minimalis Bersepadu + Dropdown Kumpulan Penuh Lebar + Profil Katalog)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -203,22 +203,27 @@ async function initLecturer() {
         signature_url: profile.signature_url || ''
     };
 
-    updateHeaderBar();
-
     const roleBadge = document.getElementById('role-badge');
-    if (userRole === 'admin') {
-        roleBadge.textContent = 'Admin / CPKK';
-        roleBadge.classList.add('admin-pill');
-        document.getElementById('tab-btn-admin').classList.remove('hidden');
-    } else if (userRole === 'pvs') {
-        roleBadge.textContent = 'PVS (Verifikasi)';
-        roleBadge.classList.add('pvs-pill');
-    } else {
-        roleBadge.textContent = 'PS (Pengajar Subjek)';
+    if (roleBadge) {
+        if (userRole === 'admin') {
+            roleBadge.textContent = 'Admin';
+            document.getElementById('tab-btn-admin')?.classList.remove('hidden');
+        } else if (userRole === 'pvs') {
+            roleBadge.textContent = 'PVS';
+        } else {
+            roleBadge.textContent = 'PS';
+        }
     }
+    updateHeaderBar();
 
     authGuard.classList.add('hidden');
     lecturerApp.classList.remove('hidden');
+
+    // Paparkan kiraan sebenar Katalog Subjek pada bar navigasi atas secara serentak
+    supabaseClient.from('program_subjects').select('id', { count: 'exact', head: true }).then(({ count }) => {
+        const cntEl = document.getElementById('nav-count-catalog');
+        if (cntEl && typeof count === 'number') cntEl.textContent = count;
+    }).catch(() => {});
 
     await loadMasterData();
     await loadGroups();
@@ -230,9 +235,22 @@ async function initLecturer() {
         document.getElementById('btn-open-sig-modal')?.click();
     }
 }
+
+function formatCompactDisplayName(rawName) {
+    const clean = String(rawName || '').trim();
+    if (!clean) return 'Pegawai';
+    return clean.toLowerCase().replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
+}
+
 function updateHeaderBar() {
-    document.getElementById('lecturer-display-name').textContent = staffProfile.full_name || '';
-    document.getElementById('lecturer-email').textContent = `(${staffProfile.email})`;
+    const nameEl = document.getElementById('lecturer-display-name');
+    if (nameEl) nameEl.textContent = formatCompactDisplayName(staffProfile.full_name);
+    const emailEl = document.getElementById('lecturer-email');
+    if (emailEl) emailEl.textContent = staffProfile.email || '-';
+    const avBox = document.getElementById('header-avatar-box');
+    if (avBox && staffProfile.avatar_url) {
+        avBox.innerHTML = `<img src="${escapeHtml(staffProfile.avatar_url)}" alt="Profil">`;
+    }
 }
 // ============================================================================
 // PUSAT TUNGGAL PROFIL PEGAWAI, PEMILIH KATALOG SUBJEK & TANDATANGAN DIGITAL (v17)
@@ -505,10 +523,15 @@ document.getElementById('btn-open-sig-modal').addEventListener('click', async ()
 const closeProfileModalHandler = () => {
     document.getElementById('sig-modal').classList.add('hidden');
     const u = new URL(window.location.href);
+    const returnToQb = u.searchParams.get('return_to') === 'qb';
     if (u.searchParams.has('open_profile')) {
         u.searchParams.delete('open_profile');
         u.searchParams.delete('from_qb');
+        u.searchParams.delete('return_to');
         window.history.replaceState({}, '', u.toString());
+    }
+    if (returnToQb && !window.opener) {
+        window.location.href = 'question-bank.html';
     }
 };
 
@@ -620,13 +643,18 @@ document.getElementById('btn-save-sig-profile').addEventListener('click', async 
     }
 });
 
-document.getElementById('btn-toggle-sidebar-close').addEventListener('click', () => {
-    document.getElementById('sidebar-groups').classList.add('collapsed');
-    document.getElementById('btn-toggle-sidebar-open').style.display = 'block';
+document.getElementById('btn-toggle-sidebar-close')?.addEventListener('click', () => {
+    document.getElementById('sidebar-groups')?.classList.add('collapsed');
+    const openBtn = document.getElementById('btn-toggle-sidebar-open');
+    if (openBtn) openBtn.style.display = 'block';
 });
-document.getElementById('btn-toggle-sidebar-open').addEventListener('click', () => {
-    document.getElementById('sidebar-groups').classList.remove('collapsed');
-    document.getElementById('btn-toggle-sidebar-open').style.display = 'none';
+document.getElementById('btn-toggle-sidebar-open')?.addEventListener('click', () => {
+    document.getElementById('sidebar-groups')?.classList.remove('collapsed');
+    const openBtn = document.getElementById('btn-toggle-sidebar-open');
+    if (openBtn) openBtn.style.display = 'none';
+});
+document.getElementById('group-select-dropdown')?.addEventListener('change', (e) => {
+    if (e.target.value) selectGroup(e.target.value);
 });
 document.getElementById('btn-logout').addEventListener('click', async () => {
     await supabaseClient.auth.signOut();
@@ -852,13 +880,28 @@ function getVisibleGroups() {
 }
 
 function renderGroupList() {
-    const box = document.getElementById('group-list');
-    box.innerHTML = '';
     const list = getVisibleGroups();
-    if (!list.length) {
-        box.innerHTML = '<div style="color:var(--gh-muted);font-size:12px;padding:8px;">Tiada kumpulan aktif.</div>';
-        return;
+    const sel = document.getElementById('group-select-dropdown');
+    if (sel) {
+        sel.innerHTML = '';
+        if (!list.length) {
+            sel.innerHTML = '<option value="">-- Tiada Kumpulan Aktif (Klik + Kumpulan Baru) --</option>';
+        } else {
+            list.forEach((g) => {
+                const isArch = g.status === 'archived';
+                const semTxt = isArch ? `${g.current_semester || 'Sem 1'} • Arkib` : (g.current_semester || 'Sem 1');
+                const opt = document.createElement('option');
+                opt.value = g.id;
+                opt.textContent = `${g.code} • ${g.session} (${semTxt})${g.course_name ? ' — ' + g.course_name : ''}`;
+                if (g.id === activeGroupId) opt.selected = true;
+                sel.appendChild(opt);
+            });
+        }
     }
+
+    const box = document.getElementById('group-list');
+    if (!box) return;
+    box.innerHTML = '';
     list.forEach((g) => {
         const isArch = g.status === 'archived';
         const btn = document.createElement('button');
@@ -878,24 +921,36 @@ function renderGroupList() {
 async function selectGroup(groupId) {
     activeGroupId = groupId;
     renderGroupList();
+    const sel = document.getElementById('group-select-dropdown');
+    if (sel && groupId) sel.value = groupId;
+
     const g = groups.find((x) => x.id === groupId);
     if (g) {
         const isArch = g.status === 'archived';
         const sem = g.current_semester || 'Sem 1';
-        document.getElementById('active-group-crumb').textContent = `${g.code} • ${g.session}`;
+        const crumbEl = document.getElementById('active-group-crumb');
+        if (crumbEl) crumbEl.textContent = `${g.code} • ${g.session}`;
         const semEl = document.getElementById('active-group-sem');
-        semEl.textContent = isArch ? `${sem} (Arkib)` : sem;
-        semEl.className = `sem-pill ${isArch ? 'archived' : ''}`;
-        document.getElementById('active-group-desc').textContent = `(${g.course_name})`;
-        document.getElementById('group-actions-bar').classList.remove('hidden');
+        if (semEl) {
+            semEl.textContent = isArch ? `${sem} (Arkib)` : sem;
+            semEl.className = `sem-pill ${isArch ? 'archived' : ''} hidden`;
+        }
+        const descEl = document.getElementById('active-group-desc');
+        if (descEl) descEl.textContent = `(${g.course_name})`;
+        document.getElementById('group-actions-bar')?.classList.remove('hidden');
 
         const nextIdx = SEMESTERS.indexOf(sem) + 1;
         const btnProm = document.getElementById('btn-promote-sem');
-        if (nextIdx > 0 && nextIdx < SEMESTERS.length && !isArch) {
-            btnProm.textContent = `Naik ke ${SEMESTERS[nextIdx]} ↑`;
-            btnProm.classList.remove('hidden');
-        } else btnProm.classList.add('hidden');
-        document.getElementById('btn-archive-group').textContent = isArch ? 'Aktifkan Semula' : 'Arkib / Tamat';
+        if (btnProm) {
+            if (nextIdx > 0 && nextIdx < SEMESTERS.length && !isArch) {
+                btnProm.textContent = `Naik ke ${SEMESTERS[nextIdx]} ↑`;
+                btnProm.classList.remove('hidden');
+            } else {
+                btnProm.classList.add('hidden');
+            }
+        }
+        const archBtn = document.getElementById('btn-archive-group');
+        if (archBtn) archBtn.textContent = isArch ? 'Aktifkan Semula' : 'Arkib / Tamat';
     }
     await loadStudents();
     await loadExams();
@@ -1138,7 +1193,7 @@ async function callGeminiJson(apiKey, parts) {
 
 document.getElementById('btn-open-new-exam').addEventListener('click', () => {
     if (!activeGroupId) {
-        showAlert('Pilih kumpulan pelajar di sidebar kiri dahulu.');
+        showAlert('Sila pilih kumpulan pelajar pada senarai Pilihan Kumpulan di atas dahulu.');
         return;
     }
     if (userRole === 'lecturer' && !(staffProfile.assigned_subjects || []).length) {
