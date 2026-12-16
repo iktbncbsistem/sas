@@ -1,4 +1,4 @@
-// js/student.js (v18 - Imej Sebaris + Kotak Pernyataan + Pilihan MCQ/Matching Bergambar + Auto-Save 2 Lapisan)
+// js/student.js (v19 - Sokongan Penilaian Gabungan Program Subjek Umum + Imej Sebaris + Auto-Save 2 Lapisan)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -677,12 +677,15 @@ async function tryAutoResumeActiveSessionIfAny() {
     // Jika dalam talian, semak dahulu sama ada kertas ini sebenarnya sudah berjaya dihantar
     if (navigator.onLine) {
         try {
-            const { data: exRow } = await supabaseClient
-                .from('student_exams_view')
-                .select('id, already_submitted, next_attempt')
-                .eq('id', ptr.examId)
+            const { data: subCheck } = await supabaseClient
+                .from('submissions')
+                .select('id, attempt_number, allow_repeat')
+                .eq('exam_id', ptr.examId)
+                .eq('student_ic', studentProfile.ic_number)
+                .order('attempt_number', { ascending: false })
+                .limit(1)
                 .maybeSingle();
-            if (exRow?.already_submitted && Number(exRow.next_attempt || 1) === Number(ptr.attempt || 1)) {
+            if (subCheck && !subCheck.allow_repeat && Number(subCheck.attempt_number || 1) >= Number(ptr.attempt || 1)) {
                 await clearLocalDraft({ id: ptr.examId, next_attempt: ptr.attempt });
                 return false;
             }
@@ -958,7 +961,7 @@ function checkKerjaReadyToSubmit() {
 
 async function loadAvailableExams() {
     const container = document.getElementById('exam-list-container');
-    const { data: exams, error } = await supabaseClient
+    const { data: viewExams, error } = await supabaseClient
         .from('student_exams_view')
         .select('*')
         .order('created_at', { ascending: false });
@@ -966,6 +969,49 @@ async function loadAvailableExams() {
     if (error) {
         container.innerHTML = '<div class="exam-row">Gagal memuatkan senarai penilaian.</div>';
         return;
+    }
+
+    const exams = Array.isArray(viewExams) ? [...viewExams] : [];
+
+    // Pelengkap Automatik Kertas Gabungan Program (Subjek Umum / Core Abilities):
+    // Memastikan pelajar dari semua program yang ditandakan dalam target_group_ids dapat melihat kertas gabungan yang dibuka
+    if (studentProfile?.group_id) {
+        try {
+            const TPL = window.SAS_PAPER_TEMPLATES;
+            const seenIds = new Set(exams.map((x) => x.id));
+            const { data: activeCombined } = await supabaseClient
+                .from('exams')
+                .select('*')
+                .eq('is_active', true)
+                .ilike('sub_modules', `%${studentProfile.group_id}%`)
+                .order('created_at', { ascending: false });
+
+            const extraExams = (activeCombined || []).filter((ex) =>
+                !seenIds.has(ex.id) &&
+                (TPL?.isExamTargetedAtGroup ? TPL.isExamTargetedAtGroup(ex, studentProfile.group_id) : true)
+            );
+
+            if (extraExams.length > 0) {
+                const { data: mySubs } = await supabaseClient
+                    .from('submissions')
+                    .select('exam_id, attempt_number, allow_repeat')
+                    .eq('student_ic', studentProfile.ic_number)
+                    .in('exam_id', extraExams.map((e) => e.id))
+                    .order('attempt_number', { ascending: false });
+
+                extraExams.forEach((ex) => {
+                    const latestSub = (mySubs || []).find((s) => s.exam_id === ex.id);
+                    const alreadySubmitted = latestSub ? !latestSub.allow_repeat : false;
+                    const nextAttempt = latestSub ? (latestSub.allow_repeat ? (Number(latestSub.attempt_number) || 1) + 1 : (Number(latestSub.attempt_number) || 1)) : 1;
+                    exams.push({
+                        ...ex,
+                        requires_pin: Boolean(ex.session_pin && String(ex.session_pin).trim().length > 0),
+                        already_submitted: alreadySubmitted,
+                        next_attempt: nextAttempt
+                    });
+                });
+            }
+        } catch (_) {}
     }
 
     container.innerHTML = '';
