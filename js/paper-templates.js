@@ -1,6 +1,6 @@
-// js/paper-templates.js (v26 - Gabungan Kumpulan Program Subjek Umum + Imej Sebaris + Format Rasmi JPK & ILKBS)
+// js/paper-templates.js (v27 - Jadual Rubrik Skala 0-5 OA ILKBS + Suis Auto-Marking AI + Sokongan Word/Excel)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 26;
+    const VERSION = 27;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -239,6 +239,8 @@ window.SAS_PAPER_TEMPLATES = (function () {
             checklist_group: metaObj.checklist_group || '',
             target_group_ids: Array.isArray(metaObj.target_group_ids) ? metaObj.target_group_ids.filter(Boolean) : [],
             target_group_labels: Array.isArray(metaObj.target_group_labels) ? metaObj.target_group_labels.filter(Boolean) : [],
+            auto_ai_marking: metaObj.auto_ai_marking !== false,
+            rubric_items: Array.isArray(metaObj.rubric_items) ? metaObj.rubric_items : [],
             anti_cheat: Boolean(metaObj.anti_cheat),
             force_ilkbs: Boolean(metaObj.force_ilkbs)
         };
@@ -304,6 +306,223 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 anti_cheat: flag
             }
         };
+    }
+
+    // Semak status Auto-Marking AI semasa pelajar Hantar (Default: TRUE / Aktif melainkan dinyah-tanda oleh PS)
+    function isAutoAiMarkingEnabled(exam = {}) {
+        if (!exam) return true;
+        if (typeof exam.auto_ai_marking === 'boolean') return exam.auto_ai_marking;
+        const pm = extractJpkMeta(exam);
+        if (typeof pm.auto_ai_marking === 'boolean') return pm.auto_ai_marking;
+        return true;
+    }
+
+    // Bina payload kemas kini exams apabila PS menanda atau nyah-tanda kotak Auto-Semak AI
+    function buildUpdatedAutoAiMarkingPayload(exam = {}, enabled = true) {
+        const flag = Boolean(enabled);
+        const cleanSub = String(exam.sub_modules || '').split(JPK_META_DELIM)[0].trim();
+        const existingMeta = extractJpkMeta(exam);
+        const isJpk = isJpkCoreAbilities(exam);
+        const nextMeta = {
+            ...existingMeta,
+            auto_ai_marking: flag
+        };
+        if (!isJpk && existingMeta.force_ilkbs === undefined) {
+            nextMeta.force_ilkbs = true;
+        }
+        return {
+            sub_modules: encodeJpkSubModules(cleanSub, nextMeta),
+            paper_meta: {
+                ...(exam.paper_meta && typeof exam.paper_meta === 'object' ? exam.paper_meta : {}),
+                ...nextMeta,
+                auto_ai_marking: flag
+            }
+        };
+    }
+
+    // Ekstrak senarai item rubrik skala 0..5 daripada objek soalan RUBRIK_SKALA
+    function extractRubricScaleItems(q = {}) {
+        if (!q) return [];
+        if (Array.isArray(q.matching_pairs) && q.matching_pairs.length > 0 && q.matching_pairs.some((p) => p && (p.item || p.left))) {
+            return q.matching_pairs
+                .map((p) => ({
+                    item: String(p.item || p.left || '').trim(),
+                    max: Number(p.max || p.right) || 5
+                }))
+                .filter((x) => x.item.length > 0);
+        }
+        // Fallback daripada teks rubric (satu baris satu kriteria)
+        const rawLines = String(q.rubric || '')
+            .split(/\r?\n/)
+            .map((l) => l.replace(/^\s*\d+[\.)]\s*/, '').trim())
+            .filter(Boolean);
+        if (rawLines.length > 0) {
+            return rawLines.map((line) => ({ item: line, max: 5 }));
+        }
+        return [
+            { item: 'Report can be completed within a given period.', max: 5 },
+            { item: 'Written with suitable pen / clear formatting.', max: 5 },
+            { item: 'Neatness, organization, and clarity.', max: 5 },
+            { item: 'Accuracy of calculations, units, and technical analysis.', max: 5 },
+            { item: 'Summary & diagrams support explanation clearly.', max: 5 }
+        ];
+    }
+
+    // Baca skor skala 0..5 per item yang tersimpan dalam ps_remark / ai_feedback / JSON
+    function parseRubricScaleScores(ans = {}, numItems = 0) {
+        const scores = Array(Math.max(0, numItems)).fill(null);
+        let note = '';
+        let aiSummary = '';
+        let fileList = [];
+
+        if (ans && Array.isArray(ans._rubric_scores)) {
+            for (let i = 0; i < numItems; i++) {
+                const v = ans._rubric_scores[i];
+                scores[i] = (v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v))) ? Math.min(5, Math.max(0, Math.round(Number(v)))) : null;
+            }
+        }
+
+        const rawRem = String(ans?.ps_remark || '');
+        const rawAi = String(ans?.ai_feedback || '');
+        const tryParseMeta = (str) => {
+            if (!str) return null;
+            const idx = str.indexOf('[[RUBRIK_05]]:');
+            if (idx !== -1) {
+                const humanTxt = str.slice(0, idx).trim();
+                try {
+                    const obj = JSON.parse(str.slice(idx + 14).trim());
+                    return { humanTxt, obj };
+                } catch (_) {}
+            }
+            if (str.trim().startsWith('{') && str.includes('"scores"')) {
+                try {
+                    const obj = JSON.parse(str.trim());
+                    return { humanTxt: obj.note || obj.summary || '', obj };
+                } catch (_) {}
+            }
+            return null;
+        };
+
+        const pRem = tryParseMeta(rawRem);
+        const pAi = tryParseMeta(rawAi);
+        const chosen = pRem || pAi;
+        if (chosen?.obj && Array.isArray(chosen.obj.scores)) {
+            for (let i = 0; i < numItems; i++) {
+                if (scores[i] === null && chosen.obj.scores[i] !== undefined && chosen.obj.scores[i] !== null) {
+                    const n = Number(chosen.obj.scores[i]);
+                    if (!Number.isNaN(n)) scores[i] = Math.min(5, Math.max(0, Math.round(n)));
+                }
+            }
+        }
+        note = pRem ? pRem.humanTxt : (rawRem.split('[[RUBRIK_05]]:')[0].trim());
+        aiSummary = pAi ? pAi.humanTxt : (rawAi.split('[[RUBRIK_05]]:')[0].trim());
+
+        // Baca senarai lampiran / teks jawapan pelajar jika disimpan dalam JSON answer_text
+        const aTxt = String(ans?.answer_text || '').trim();
+        let studentPlainNote = aTxt;
+        if (aTxt.startsWith('{') && aTxt.includes('"_oa_rubric_submission"')) {
+            try {
+                const parsedAns = JSON.parse(aTxt);
+                studentPlainNote = String(parsedAns.student_note || '');
+                if (Array.isArray(parsedAns.files)) fileList = parsedAns.files;
+            } catch (_) {}
+        }
+
+        return { scores, note, aiSummary, studentPlainNote, fileList };
+    }
+
+    function encodeRubricScaleRemark(humanNote, scoresArr = []) {
+        const clean = String(humanNote || '').split('[[RUBRIK_05]]:')[0].trim();
+        const payload = JSON.stringify({ scores: scoresArr });
+        return clean ? `${clean} [[RUBRIK_05]]:${payload}` : `[[RUBRIK_05]]:${payload}`;
+    }
+
+    // Render Jadual Borang Pemarkahan Rubrik Skala 0-5 (Sebiji Lampiran Rasmi ILKBS Version 3.1 2026)
+    function renderOaRubricMatrixHtml(opts = {}) {
+        injectPaperStyles();
+        const q = opts.question || {};
+        const ans = opts.answer || {};
+        const interactivePs = Boolean(opts.interactivePs);
+        const showMarks = opts.showMarks !== false;
+        const items = extractRubricScaleItems(q);
+        const totalMax = items.reduce((acc, it) => acc + (Number(it.max) || 5), 0) || (Number(q.marks) || 100);
+        const parsed = parseRubricScaleScores(ans, items.length);
+        const scores = parsed.scores;
+
+        const hasAnyScore = scores.some((v) => v !== null && v !== undefined);
+        const sumObtained = scores.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
+        const displayTotal = hasAnyScore ? sumObtained : (ans?.marks_awarded !== undefined && ans?.marks_awarded !== null && showMarks && (ans.graded_by_ps || ans.ai_suggested_marks !== null) ? Number(ans.marks_awarded) : null);
+
+        const ansId = ans?.id || q?.id || 'rubric_q';
+
+        const rowsHtml = items.map((it, idx) => {
+            const sc = showMarks ? scores[idx] : null;
+            const scaleCells = [0, 1, 2, 3, 4, 5].map((val) => {
+                const isPicked = sc === val;
+                return `
+                    <td class="oa-rubric-score-cell ${interactivePs ? 'is-clickable' : ''} ${isPicked ? 'is-picked' : ''}"
+                        data-ans-id="${esc(ansId)}" data-item-idx="${idx}" data-score-val="${val}"
+                        title="${interactivePs ? `Klik untuk beri ${val} markah pada item #${idx + 1}` : ''}">
+                        ${isPicked ? '<span class="oa-rubric-tick">✓</span>' : ''}
+                    </td>
+                `;
+            }).join('');
+
+            return `
+                <tr class="oa-rubric-item-row" data-item-idx="${idx}">
+                    <td style="text-align:center;font-weight:600;">${idx + 1}.</td>
+                    <td style="text-align:left;padding:6px 10px;line-height:1.38;">${esc(it.item)}</td>
+                    ${scaleCells}
+                    <td class="oa-rubric-obt-cell" data-item-idx="${idx}" style="text-align:center;font-weight:800;color:#dc2626;font-size:13px;">
+                        ${sc !== null && sc !== undefined ? sc : ''}
+                    </td>
+                </tr>
+            `;
+        }).join('');
+
+        return `
+            <div class="oa-rubric-matrix-wrap" data-ans-id="${esc(ansId)}" data-total-max="${totalMax}">
+                ${interactivePs ? `
+                <div class="no-print" style="margin:6px 0 10px;padding:8px 12px;background:#faf5ff;border:1.5px solid #d8b9ff;border-radius:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
+                    <span style="color:#6b21a8;font-weight:700;">✍️ Petak Skala Interaktif (PS): Klik mana-mana petak angka <strong>0 – 5</strong> di bawah untuk memberi atau membetulkan markah AI.</span>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-sm btn-outline btn-oa-fill-max" data-ans-id="${esc(ansId)}" style="padding:2px 9px;font-size:11.5px;background:#fff;">☑️ Semua 5 (Penuh)</button>
+                        <button type="button" class="btn btn-sm btn-outline btn-oa-clear-scores" data-ans-id="${esc(ansId)}" style="padding:2px 9px;font-size:11.5px;background:#fff;">↺ Kosongkan</button>
+                    </div>
+                </div>
+                ` : ''}
+
+                <table class="oa-rubric-tbl">
+                    <thead>
+                        <tr>
+                            <th rowspan="2" style="width:7%;">No.</th>
+                            <th rowspan="2" style="width:53%;">Item assessed</th>
+                            <th colspan="6" style="width:27%;">Marks given</th>
+                            <th rowspan="2" style="width:13%;">Marks<br>obtained</th>
+                        </tr>
+                        <tr>
+                            <th style="width:4.5%;">0</th>
+                            <th style="width:4.5%;">1</th>
+                            <th style="width:4.5%;">2</th>
+                            <th style="width:4.5%;">3</th>
+                            <th style="width:4.5%;">4</th>
+                            <th style="width:4.5%;">5</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${rowsHtml}
+                        <tr class="oa-rubric-total-row">
+                            <td></td>
+                            <td style="font-weight:800;padding:10px 10px;letter-spacing:0.2px;">TOTAL MARKS</td>
+                            <td></td><td></td><td></td><td></td><td></td><td></td>
+                            <td style="text-align:center;font-weight:900;font-size:13.5px;padding:10px 6px;white-space:nowrap;">
+                                <span class="oa-rubric-total-val" style="color:#dc2626;">${displayTotal !== null ? displayTotal : ''}</span>/${totalMax}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        `;
     }
 
     function parseGoogleDriveUrl(rawInput) {
@@ -514,10 +733,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v25')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23', 'sas-ilkbs-paper-styles-v24'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v27')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23', 'sas-ilkbs-paper-styles-v24', 'sas-ilkbs-paper-styles-v27', 'sas-ilkbs-paper-styles-v26'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v25';
+        st.id = 'sas-ilkbs-paper-styles-v27';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -678,6 +897,52 @@ window.SAS_PAPER_TEMPLATES = (function () {
             .sas-inline-blank-inp.blank-missing {
                 border-bottom: 2.2px solid #cf222e !important;
                 background: #ffebe9 !important;
+            }
+
+            /* Jadual Rubrik Skala 0-5 (OA / Kertas Tugasan ILKBS Version 3.1 2026) */
+            .oa-rubric-tbl {
+                width: 100%;
+                border-collapse: collapse;
+                border: 1.4px solid #000;
+                font-size: 12.2px;
+                color: #000;
+                margin-top: 6px;
+                background: #fff;
+            }
+            .oa-rubric-tbl th, .oa-rubric-tbl td {
+                border: 1.1px solid #000 !important;
+                padding: 5px 6px;
+                vertical-align: middle;
+            }
+            .oa-rubric-tbl thead th {
+                font-weight: 800;
+                text-align: center;
+                background: #ffffff;
+                color: #000;
+                line-height: 1.25;
+            }
+            .oa-rubric-score-cell {
+                text-align: center;
+                width: 4.5%;
+                height: 26px;
+                position: relative;
+                user-select: none;
+            }
+            .oa-rubric-score-cell.is-clickable {
+                cursor: pointer;
+                transition: background-color 0.12s;
+            }
+            .oa-rubric-score-cell.is-clickable:hover {
+                background: #eff6ff !important;
+            }
+            .oa-rubric-score-cell.is-picked {
+                background: #fff5f5;
+            }
+            .oa-rubric-tick {
+                color: #dc2626;
+                font-weight: 900;
+                font-size: 15px;
+                line-height: 1;
             }
 
             .ilkbs-pill-blue {
@@ -1910,6 +2175,12 @@ window.SAS_PAPER_TEMPLATES = (function () {
         isExamTargetedAtGroup,
         isAntiCheatEnabled,
         buildUpdatedAntiCheatPayload,
+        isAutoAiMarkingEnabled,
+        buildUpdatedAutoAiMarkingPayload,
+        extractRubricScaleItems,
+        parseRubricScaleScores,
+        encodeRubricScaleRemark,
+        renderOaRubricMatrixHtml,
         extractJpkMeta,
         getIlkbsUmumSubtype,
         getJpkPaperType,
