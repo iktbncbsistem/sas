@@ -1,4 +1,4 @@
-// js/lecturer.js (v20 - Mod "- Sila Pilih Kumpulan -" Tanpa Auto-Papar Pelajar Semasa Log Masuk)
+// js/lecturer.js (v21 - Cipta Kertas Tanpa Pilih Kumpulan + Sokongan Penuh Gabungan Program Subjek Umum)
 const SEMESTERS = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -864,9 +864,24 @@ document.getElementById('create-group-form').addEventListener('submit', async (e
     }
 });
 
+const COHORT_PREFIX = '__COHORT__:';
+function isCohortGroupId(gid) {
+    return Boolean(gid && String(gid).startsWith(COHORT_PREFIX));
+}
+function getCohortSemester(gid) {
+    return isCohortGroupId(gid) ? String(gid).slice(COHORT_PREFIX.length) : '';
+}
+function getCohortMemberGroups(gid) {
+    const sem = getCohortSemester(gid);
+    if (!sem) return [];
+    return getVisibleGroups().filter((g) => (g.current_semester || 'Sem 1') === sem);
+}
+
 document.getElementById('cb-show-archived').addEventListener('change', async () => {
     const visible = getVisibleGroups();
-    if (activeGroupId && !visible.some((g) => g.id === activeGroupId)) {
+    if (activeGroupId && !isCohortGroupId(activeGroupId) && !visible.some((g) => g.id === activeGroupId)) {
+        await selectGroup(null);
+    } else if (isCohortGroupId(activeGroupId) && !getCohortMemberGroups(activeGroupId).length) {
         await selectGroup(null);
     } else {
         renderGroupList();
@@ -878,7 +893,7 @@ async function loadGroups() {
     groups = data || [];
     const visible = getVisibleGroups();
     // Jangan auto-pilih kumpulan semasa baru log masuk — kekalkan "- Sila Pilih Kumpulan -" sehingga pengajar memilih sendiri
-    if (activeGroupId && visible.some((g) => g.id === activeGroupId)) {
+    if (activeGroupId && (isCohortGroupId(activeGroupId) || visible.some((g) => g.id === activeGroupId))) {
         await selectGroup(activeGroupId);
     } else {
         await selectGroup(null);
@@ -903,6 +918,30 @@ function renderGroupList() {
             if (!activeGroupId) defOpt.selected = true;
             sel.appendChild(defOpt);
 
+            // Pilihan Gabungan Merentas Program mengikut Semester (Khusus Subjek Umum & Core Abilities)
+            const semCounts = {};
+            list.forEach((g) => {
+                if (g.status === 'archived') return;
+                const s = g.current_semester || 'Sem 1';
+                semCounts[s] = (semCounts[s] || 0) + 1;
+            });
+            const activeSems = SEMESTERS.filter((s) => semCounts[s] > 0);
+            if (activeSems.length > 0) {
+                const ogCohort = document.createElement('optgroup');
+                ogCohort.label = '🌐 Gabungan Semua Program (Subjek Umum / Teras)';
+                activeSems.forEach((sem) => {
+                    const cVal = `${COHORT_PREFIX}${sem}`;
+                    const opt = document.createElement('option');
+                    opt.value = cVal;
+                    opt.textContent = `🌐 Semua Program — ${sem} (${semCounts[sem]} kumpulan digabungkan)`;
+                    if (activeGroupId === cVal) opt.selected = true;
+                    ogCohort.appendChild(opt);
+                });
+                sel.appendChild(ogCohort);
+            }
+
+            const ogIndiv = document.createElement('optgroup');
+            ogIndiv.label = '🏫 Kumpulan Mengikut Program Individu';
             list.forEach((g) => {
                 const isArch = g.status === 'archived';
                 const semTxt = isArch ? `${g.current_semester || 'Sem 1'} • Arkib` : (g.current_semester || 'Sem 1');
@@ -910,8 +949,9 @@ function renderGroupList() {
                 opt.value = g.id;
                 opt.textContent = `${g.code} • ${g.session} (${semTxt})${g.course_name ? ' — ' + g.course_name : ''}`;
                 if (g.id === activeGroupId) opt.selected = true;
-                sel.appendChild(opt);
+                ogIndiv.appendChild(opt);
             });
+            sel.appendChild(ogIndiv);
         }
     }
 
@@ -940,7 +980,7 @@ async function selectGroup(groupId) {
     const sel = document.getElementById('group-select-dropdown');
     if (sel) sel.value = activeGroupId || '';
 
-    const g = activeGroupId ? groups.find((x) => x.id === activeGroupId) : null;
+    const g = (activeGroupId && !isCohortGroupId(activeGroupId)) ? groups.find((x) => x.id === activeGroupId) : null;
     if (g) {
         const isArch = g.status === 'archived';
         const sem = g.current_semester || 'Sem 1';
@@ -1000,7 +1040,10 @@ document.getElementById('btn-archive-group').addEventListener('click', async () 
 
 const hiddenExcel = document.getElementById('excel-file');
 document.getElementById('btn-import-excel-trigger').addEventListener('click', () => {
-    if (!activeGroupId) { showAlert('Pilih kumpulan dahulu.'); return; }
+    if (!activeGroupId || isCohortGroupId(activeGroupId)) {
+        showAlert('Sila pilih satu kumpulan program spesifik di atas (bukan gabungan semua program) untuk mengimport Excel pelajar.');
+        return;
+    }
     hiddenExcel.click();
 });
 hiddenExcel.addEventListener('change', async () => {
@@ -1020,7 +1063,10 @@ hiddenExcel.addEventListener('change', async () => {
 });
 
 document.getElementById('btn-add-student').addEventListener('click', () => {
-    if (!activeGroupId) { showAlert('Sila pilih kumpulan pelajar di atas terlebih dahulu.'); return; }
+    if (!activeGroupId || isCohortGroupId(activeGroupId)) {
+        showAlert('Sila pilih satu kumpulan program spesifik di atas (bukan gabungan semua program) untuk menambah pelajar baharu.');
+        return;
+    }
     document.getElementById('student-modal').classList.remove('hidden');
 });
 document.getElementById('btn-close-student-modal').addEventListener('click', () => document.getElementById('student-modal').classList.add('hidden'));
@@ -1077,8 +1123,18 @@ async function loadStudents() {
         tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--gh-muted);">🔍 Sila pilih kumpulan pelajar pada kotak <strong>Pilih Kumpulan Pelajar</strong> di atas untuk memaparkan senarai nama pelajar.</td></tr>';
         return;
     }
-    const { data } = await supabaseClient.from('students_master').select('*').eq('group_id', activeGroupId).order('full_name');
-    allStudents = data || [];
+    if (isCohortGroupId(activeGroupId)) {
+        const memberIds = getCohortMemberGroups(activeGroupId).map((g) => g.id);
+        if (!memberIds.length) {
+            allStudents = [];
+        } else {
+            const { data } = await supabaseClient.from('students_master').select('*').in('group_id', memberIds).order('course_code').order('full_name');
+            allStudents = data || [];
+        }
+    } else {
+        const { data } = await supabaseClient.from('students_master').select('*').eq('group_id', activeGroupId).order('full_name');
+        allStudents = data || [];
+    }
     selectedIcs.clear();
     populateFilterDropdowns();
     applyStudentFilters(true);
@@ -1262,16 +1318,21 @@ async function callGeminiJson(apiKey, parts) {
 }
 
 document.getElementById('btn-open-new-exam').addEventListener('click', () => {
-    if (!activeGroupId) {
-        showAlert('Sila pilih kumpulan pelajar pada senarai Pilihan Kumpulan di atas dahulu.');
-        return;
-    }
     if (userRole === 'lecturer' && !(staffProfile.assigned_subjects || []).length) {
-        window.alert('Sila tambah subjek yang anda ajar di menu "👤 Profil Pengajar & Subjek" terlebih dahulu.');
+        window.alert('Sila tambah subjek yang anda ajar di menu Profil Pegawai (penjuru kanan atas) terlebih dahulu.');
         document.getElementById('btn-open-sig-modal').click();
         return;
     }
-    window.open(`exam-builder.html?group_id=${encodeURIComponent(activeGroupId)}`, '_blank');
+    // Boleh terus cipta kertas soalan baru tanpa perlu pilih kumpulan pelajar di Dashboard!
+    globalAlert?.classList.add('hidden');
+    if (isCohortGroupId(activeGroupId)) {
+        const sem = getCohortSemester(activeGroupId);
+        window.open(`exam-builder.html?sem=${encodeURIComponent(sem)}`, '_blank');
+    } else if (activeGroupId) {
+        window.open(`exam-builder.html?group_id=${encodeURIComponent(activeGroupId)}`, '_blank');
+    } else {
+        window.open('exam-builder.html', '_blank');
+    }
 });
 
 function openEditDigitalExam(exam) {
@@ -1283,27 +1344,54 @@ function openEditDigitalExam(exam) {
 }
 
 window.addEventListener('storage', (e) => {
-    if (e.key === 'sas_exam_updated_ts' && activeGroupId) {
+    if (e.key === 'sas_exam_updated_ts') {
         loadExams();
     }
 });
+
+function formatExamTargetGroupsBadge(ex) {
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const targetIds = TPL?.extractTargetGroupIds ? TPL.extractTargetGroupIds(ex) : [ex.group_id].filter(Boolean);
+    const matchedGroups = targetIds.map((gid) => groups.find((g) => String(g.id) === String(gid))).filter(Boolean);
+    if (matchedGroups.length > 1) {
+        const codes = matchedGroups.map((g) => g.code).join(', ');
+        return `<div style="margin-top:3px;"><span style="display:inline-block;font-size:10.5px;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:0 7px;">🌐 Gabungan (${matchedGroups.length}): ${escapeHtml(codes)}</span></div>`;
+    }
+    if (matchedGroups.length === 1) {
+        const g = matchedGroups[0];
+        return `<div style="margin-top:3px;"><span style="display:inline-block;font-size:10.5px;font-weight:600;color:#475569;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;padding:0 7px;">🎯 ${escapeHtml(g.code)} • ${escapeHtml(g.session)}</span></div>`;
+    }
+    const savedLabels = TPL?.extractTargetGroupLabels ? TPL.extractTargetGroupLabels(ex) : [];
+    if (savedLabels.length) {
+        return `<div style="margin-top:3px;"><span style="display:inline-block;font-size:10.5px;font-weight:700;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:0 7px;">🌐 ${escapeHtml(savedLabels.join(', '))}</span></div>`;
+    }
+    return '';
+}
 
 async function loadExams() {
     const tbody = document.getElementById('exams-tbody');
     const selectRes = document.getElementById('result-exam-select');
     const prevVal = selectRes.value;
-    if (!activeGroupId) {
-        currentExams = [];
-        currentSubmissions = [];
-        selectRes.innerHTML = '<option value="">-- Pilih Kumpulan Pelajar Dahulu --</option>';
-        const resTbody = document.getElementById('results-tbody');
-        if (resTbody) resTbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--gh-muted);">Sila pilih kumpulan pelajar di atas terlebih dahulu.</td></tr>';
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--gh-muted);">🔍 Sila pilih kumpulan pelajar pada kotak <strong>Pilih Kumpulan Pelajar</strong> di atas untuk melihat senarai kertas soalan &amp; PIN sesi.</td></tr>';
-        return;
-    }
+    const TPL = window.SAS_PAPER_TEMPLATES;
 
-    const { data } = await supabaseClient.from('exams').select('*').eq('group_id', activeGroupId).order('created_at', { ascending: false });
+    // Muatkan semua kertas & tapis mengikut kumpulan/kohort di memori supaya kertas gabungan (target_group_ids) turut terpapar!
+    const { data } = await supabaseClient.from('exams').select('*').order('created_at', { ascending: false });
     let rows = data || [];
+
+    if (activeGroupId) {
+        if (isCohortGroupId(activeGroupId)) {
+            const memberIds = new Set(getCohortMemberGroups(activeGroupId).map((g) => String(g.id)));
+            const cohortSem = getCohortSemester(activeGroupId);
+            rows = rows.filter((ex) => {
+                const tIds = TPL?.extractTargetGroupIds ? TPL.extractTargetGroupIds(ex) : [ex.group_id].filter(Boolean);
+                return tIds.some((id) => memberIds.has(String(id))) || (!tIds.length && (ex.semester || 'Sem 1') === cohortSem);
+            });
+        } else {
+            rows = rows.filter((ex) =>
+                TPL?.isExamTargetedAtGroup ? TPL.isExamTargetedAtGroup(ex, activeGroupId) : String(ex.group_id) === String(activeGroupId)
+            );
+        }
+    }
 
     // SEKATAN KETAT: Pengajar (PS) hanya boleh lihat & urus kertas subjek miliknya sendiri
     if (userRole === 'lecturer') {
@@ -1323,9 +1411,11 @@ async function loadExams() {
 
     if (!currentExams.length) {
         const emptyMsg = (userRole === 'lecturer' && !(staffProfile.assigned_subjects || []).length)
-            ? 'Sila klik "👤 Profil Pengajar & Subjek" di penjuru kanan atas untuk menambah subjek yang anda ajar.'
-            : 'Tiada kertas soalan bagi subjek anda dalam kumpulan ini.';
-        tbody.innerHTML = `<tr><td colspan="7">${emptyMsg}</td></tr>`;
+            ? 'Sila klik Kad Profil anda di penjuru kanan atas untuk menambah subjek yang anda ajar.'
+            : (activeGroupId
+                ? 'Tiada kertas soalan bagi subjek anda dalam kumpulan ini. Klik "+ Cipta Kertas Soalan Baru" di penjuru kanan atas.'
+                : 'Belum ada kertas soalan dicipta. Anda boleh terus klik "+ Cipta Kertas Soalan Baru" tanpa perlu memilih kumpulan pelajar.');
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--gh-muted);">${emptyMsg}</td></tr>`;
         return;
     }
 
@@ -1338,7 +1428,7 @@ async function loadExams() {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>${escapeHtml(ex.title)}</strong><div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(ex.paper_code || '-')}</div></td>
+            <td><strong>${escapeHtml(ex.title)}</strong><div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(ex.paper_code || '-')}</div>${formatExamTargetGroupsBadge(ex)}</td>
             <td><strong>${escapeHtml(ex.subject_code || '-')}</strong> ${escapeHtml(ex.subject_name || '')}<div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(ex.module_title || '')}</div></td>
             <td><span class="sem-pill">${escapeHtml(semLabel)}</span></td>
             <td>${window.SAS_PAPER_TEMPLATES?.getJpkPaperType?.(ex) === 'KERJA'
@@ -2009,7 +2099,14 @@ async function loadExamSubmissions(examId) {
         .order('submitted_at', { ascending: false });
 
     if (error) { tbody.innerHTML = '<tr><td colspan="5">Gagal memuatkan rekod.</td></tr>'; return; }
-    currentSubmissions = subs || [];
+    let filteredSubs = subs || [];
+    if (activeGroupId && !isCohortGroupId(activeGroupId)) {
+        const selGrp = groups.find((g) => String(g.id) === String(activeGroupId));
+        if (selGrp?.code) {
+            filteredSubs = filteredSubs.filter((s) => !s.students_master?.course_code || s.students_master.course_code === selGrp.code);
+        }
+    }
+    currentSubmissions = filteredSubs;
     tbody.innerHTML = '';
 
     if (!currentSubmissions.length) {
@@ -2076,7 +2173,7 @@ async function loadExamSubmissions(examId) {
 
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td><strong>${escapeHtml(sub.students_master?.full_name || '-')}</strong><div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(maskIc(sub.student_ic))} • ${new Date(sub.submitted_at).toLocaleString('ms-MY')}</div></td>
+            <td><strong>${escapeHtml(sub.students_master?.full_name || '-')}</strong>${sub.students_master?.course_code ? ` <span class="sem-pill" style="margin-left:4px;">${escapeHtml(sub.students_master.course_code)}</span>` : ''}<div style="font-size:11.5px;color:var(--gh-muted);">${escapeHtml(maskIc(sub.student_ic))} • ${new Date(sub.submitted_at).toLocaleString('ms-MY')}</div></td>
             <td><strong>${att === 1 ? 'Kali Pertama' : `Ulangan ${att - 1}`}</strong><div>${integHtml}</div></td>
             <td>${scoreCellHtml}</td>
             <td>${stageHtml}</td>
