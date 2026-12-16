@@ -232,6 +232,52 @@
             .ilkbs-tbl { font-size: 11px; }
             .ilkbs-tbl td { padding: 5px 6px; }
         }
+        .eb-group-target-box {
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+        .eb-multi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 6px;
+            max-height: 150px;
+            overflow-y: auto;
+            margin-top: 8px;
+            padding: 6px;
+            background: #ffffff;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+        }
+        .eb-grp-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            font-size: 12.5px;
+            cursor: pointer;
+            margin: 0;
+            user-select: none;
+            background: #ffffff;
+        }
+        .eb-grp-chip:hover { background: #f1f5f9; }
+        .eb-grp-chip.is-checked {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1e3a8a;
+            font-weight: 700;
+        }
+        .eb-grp-chip input[type="checkbox"] {
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            cursor: pointer;
+            accent-color: #2563eb;
+        }
     </style>
 </head>
 <body>
@@ -269,6 +315,37 @@
                     <span id="sec1-format-badge" style="font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:999px;background:#ddf4ff;color:#0969da;border:1px solid #80ccff;">Format ILKBS v3.1</span>
                 </div>
                 <div class="panel-body">
+                    <!-- PEMILIH KUMPULAN SASARAN (TUNGGAL ATAU GABUNGAN PROGRAM SUBJEK UMUM) -->
+                    <div class="eb-group-target-box">
+                        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                            <div>
+                                <strong style="font-size:13px;color:#0f172a;">🎯 Kumpulan Pelajar Sasaran (1 PIN Sesi) *</strong>
+                                <span id="eb-multi-count-badge" style="margin-left:8px;font-size:11.5px;font-weight:700;color:#2563eb;"></span>
+                            </div>
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#1d4ed8;cursor:pointer;margin:0;background:#eff6ff;border:1px solid #93c5fd;padding:3px 10px;border-radius:999px;">
+                                <input type="checkbox" id="cb-eb-multi-group" style="width:auto;margin:0;cursor:pointer;">
+                                <span>🌐 Gabung Beberapa Program (Subjek Umum / Core Abilities)</span>
+                            </label>
+                        </div>
+
+                        <!-- Mod 1 Kumpulan (Subjek Teknikal) -->
+                        <div id="eb-single-group-wrap">
+                            <select id="eb-group-select" style="width:100%;max-width:560px;padding:7px 10px;font-weight:600;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">
+                                <option value="">- Sila Pilih Kumpulan Pelajar Sasaran -</option>
+                            </select>
+                        </div>
+
+                        <!-- Mod Gabungan Berbilang Program (Subjek Umum) -->
+                        <div id="eb-multi-group-wrap" class="hidden">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                <span style="font-size:11.5px;color:#475569;font-weight:600;">Pintasan Semester:</span>
+                                <div id="eb-sem-shortcut-btns" style="display:inline-flex;flex-wrap:wrap;gap:4px;"></div>
+                                <button type="button" id="btn-eb-clear-groups" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;margin-left:auto;">Kosongkan Pilihan</button>
+                            </div>
+                            <div id="eb-multi-group-list" class="eb-multi-grid"></div>
+                        </div>
+                    </div>
+
                     <div class="grid-4">
                         <div class="form-group">
                             <label for="exam-type-select">Jenis Penilaian *</label>
@@ -465,7 +542,7 @@
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-text">+ Struktur / Isian Pendek</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-canvas">+ Lukisan Kanvas</button>
                     <button type="button" class="btn btn-sm btn-outline" id="btn-add-q-photo">+ Kamera / Fail PDF Tugasan</button>
-                    <button type="button" class="btn btn-sm btn-outline" id="btn-sort-all-mcq" style="border-color:#0969da;color:#0969da;font-weight:700;" title="Susun semua soalan MCQ mengikut taksonomi soalan & nilai angka">📐 Susun Semua MCQ</button>
+                    <button type="button" class="btn btn-sm btn-outline" id="btn-sort-all-mcq" style="border-color:#0969da;color:#0969da;font-weight:700;" title="Susun semua soalan MCQ mengikut taksonomi tangga & nilai angka">📐 Susun Semua MCQ</button>
                 </div>
             </div>
 
@@ -493,7 +570,7 @@
     </div>
 
     <script src="js/supabase-config.js"></script>
-    <script src="js/paper-templates.js?v=25"></script>
+    <script src="js/paper-templates.js?v=26"></script>
     <script>
         const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
         const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
@@ -503,10 +580,100 @@
         let editingExamId = params.get('exam_id') || null;
 
         let currentUserId = null;
+        let allActiveGroups = [];
+        let selectedEbGroupIds = new Set();
         let activeGroup = null;
         let draftQuestions = [];
         let loadedTemplateId = null;
         let loadedPaperMeta = {};
+
+        function updateEbGroupCrumbAndState() {
+            const isMulti = Boolean(document.getElementById('cb-eb-multi-group')?.checked);
+            const singleVal = document.getElementById('eb-group-select')?.value || '';
+            const ids = isMulti ? Array.from(selectedEbGroupIds).filter(Boolean) : (singleVal ? [singleVal] : []);
+            targetGroupId = ids[0] || null;
+            activeGroup = targetGroupId ? (allActiveGroups.find((g) => String(g.id) === String(targetGroupId)) || activeGroup) : null;
+
+            const badge = document.getElementById('eb-multi-count-badge');
+            const crumb = document.getElementById('group-crumb-label');
+            const pickedObjs = ids.map((id) => allActiveGroups.find((g) => String(g.id) === String(id))).filter(Boolean);
+
+            if (badge) {
+                badge.textContent = isMulti
+                    ? (ids.length ? `✓ ${ids.length} program digabungkan` : '(Sila tanda sekurang-kurangnya 1 kumpulan)')
+                    : '';
+            }
+            if (crumb) {
+                if (!pickedObjs.length) {
+                    crumb.textContent = 'Kumpulan Sasaran: Belum dipilih (Pilih di Seksyen 1)';
+                } else if (pickedObjs.length === 1) {
+                    const g = pickedObjs[0];
+                    crumb.textContent = `Kumpulan Sasaran: ${g.code} • ${g.session} (${g.current_semester || 'Sem 1'}) — ${g.course_name || ''}`;
+                } else {
+                    crumb.textContent = `🌐 Kumpulan Gabungan (${pickedObjs.length} Program): ${pickedObjs.map((g) => `${g.code} (${g.current_semester || 'Sem 1'})`).join(', ')}`;
+                }
+            }
+        }
+
+        function renderEbGroupPickerUI() {
+            const sel = document.getElementById('eb-group-select');
+            const multiList = document.getElementById('eb-multi-group-list');
+            const semBtns = document.getElementById('eb-sem-shortcut-btns');
+            const isMulti = Boolean(document.getElementById('cb-eb-multi-group')?.checked);
+            document.getElementById('eb-single-group-wrap')?.classList.toggle('hidden', isMulti);
+            document.getElementById('eb-multi-group-wrap')?.classList.toggle('hidden', !isMulti);
+            if (!sel || !multiList) return;
+
+            sel.innerHTML = '<option value="">- Sila Pilih Kumpulan Pelajar Sasaran -</option>';
+            allActiveGroups.forEach((g) => {
+                const opt = document.createElement('option');
+                opt.value = g.id;
+                opt.textContent = `${g.code} • Sesi ${g.session} (${g.current_semester || 'Sem 1'})${g.course_name ? ' — ' + g.course_name : ''}`;
+                if (targetGroupId && String(g.id) === String(targetGroupId)) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            if (semBtns) {
+                const sems = [...new Set(allActiveGroups.map((g) => g.current_semester || 'Sem 1'))].sort();
+                semBtns.innerHTML = '';
+                sems.forEach((sem) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.className = 'btn btn-sm btn-outline';
+                    b.style.cssText = 'padding:2px 8px;font-size:11px;background:#fff;border-color:#93c5fd;color:#1d4ed8;font-weight:700;';
+                    b.textContent = `☑️ Semua ${sem}`;
+                    b.addEventListener('click', () => {
+                        allActiveGroups.filter((g) => (g.current_semester || 'Sem 1') === sem).forEach((g) => selectedEbGroupIds.add(String(g.id)));
+                        renderEbGroupPickerUI();
+                    });
+                    semBtns.appendChild(b);
+                });
+            }
+
+            multiList.innerHTML = '';
+            if (!allActiveGroups.length) {
+                multiList.innerHTML = '<div style="font-size:12px;color:#64748b;padding:6px;">Tiada kumpulan aktif ditemui.</div>';
+            } else {
+                allActiveGroups.forEach((g) => {
+                    const checked = selectedEbGroupIds.has(String(g.id));
+                    const lbl = document.createElement('label');
+                    lbl.className = `eb-grp-chip ${checked ? 'is-checked' : ''}`;
+                    lbl.innerHTML = `
+                        <input type="checkbox" value="${escapeHtml(g.id)}" ${checked ? 'checked' : ''}>
+                        <span><strong>${escapeHtml(g.code)}</strong> • ${escapeHtml(g.session)} <span style="color:#2563eb;">(${escapeHtml(g.current_semester || 'Sem 1')})</span></span>
+                    `;
+                    const cb = lbl.querySelector('input');
+                    cb.addEventListener('change', () => {
+                        if (cb.checked) selectedEbGroupIds.add(String(g.id));
+                        else selectedEbGroupIds.delete(String(g.id));
+                        lbl.classList.toggle('is-checked', cb.checked);
+                        updateEbGroupCrumbAndState();
+                    });
+                    multiList.appendChild(lbl);
+                });
+            }
+            updateEbGroupCrumbAndState();
+        }
 
         function getSelectedJpkMode() {
             const val = document.getElementById('exam-type-select')?.value || '';
@@ -811,6 +978,12 @@
                 const jpkMode = TPL.getJpkPaperType(exam); // 'TUGASAN', 'KERJA', atau null
                 const pm = TPL.extractJpkMeta(exam);
                 loadedPaperMeta = { ...pm, anti_cheat: Boolean(TPL.isAntiCheatEnabled(exam)) };
+                const savedTargetIds = TPL.extractTargetGroupIds ? TPL.extractTargetGroupIds(exam) : [exam.group_id].filter(Boolean);
+                selectedEbGroupIds = new Set(savedTargetIds.map(String));
+                if (savedTargetIds.length > 1) {
+                    const mCb = document.getElementById('cb-eb-multi-group');
+                    if (mCb) mCb.checked = true;
+                }
 
                 document.getElementById('exam-page-heading').textContent = jpkMode
                     ? `Edit ${jpkMode === 'KERJA' ? 'Kertas Kerja' : 'Kertas Tugasan'} JPK: ${exam.paper_code || exam.title}`
@@ -883,24 +1056,33 @@
                     rubric: q.rubric || ''
                 }));
             } else {
-                if (!targetGroupId) {
-                    window.alert('Sila pilih kumpulan pelajar di Dashboard Pengajar terlebih dahulu.');
-                    window.location.replace('lecturer.html');
-                    return;
-                }
+                if (targetGroupId) selectedEbGroupIds.add(String(targetGroupId));
                 document.getElementById('exam-pin').value = randomPin();
                 syncAssessmentFormatUI();
                 addBlankQuestion('MCQ', false);
             }
 
-            if (targetGroupId) {
-                const { data: grp } = await supabaseClient.from('groups').select('*').eq('id', targetGroupId).maybeSingle();
-                activeGroup = grp;
-                if (grp) {
-                    document.getElementById('group-crumb-label').textContent =
-                        `Kumpulan Sasaran: ${grp.code} • ${grp.session} (${grp.current_semester || 'Sem 1'}) — ${grp.course_name || ''}`;
-                }
+            const { data: grpList } = await supabaseClient.from('groups').select('*').order('session', { ascending: false });
+            allActiveGroups = (grpList || []).filter((g) => (g.status || 'active') === 'active' || selectedEbGroupIds.has(String(g.id)) || String(g.id) === String(targetGroupId));
+
+            const preSem = params.get('sem') || '';
+            if (!editingExamId && !targetGroupId && preSem) {
+                const mCb = document.getElementById('cb-eb-multi-group');
+                if (mCb) mCb.checked = true;
+                allActiveGroups.filter((g) => (g.current_semester || 'Sem 1') === preSem).forEach((g) => selectedEbGroupIds.add(String(g.id)));
             }
+
+            document.getElementById('eb-group-select')?.addEventListener('change', () => updateEbGroupCrumbAndState());
+            document.getElementById('cb-eb-multi-group')?.addEventListener('change', (e) => {
+                const sVal = document.getElementById('eb-group-select')?.value;
+                if (e.target.checked && sVal && selectedEbGroupIds.size === 0) selectedEbGroupIds.add(String(sVal));
+                renderEbGroupPickerUI();
+            });
+            document.getElementById('btn-eb-clear-groups')?.addEventListener('click', () => {
+                selectedEbGroupIds.clear();
+                renderEbGroupPickerUI();
+            });
+            renderEbGroupPickerUI();
 
             document.getElementById('auth-guard').classList.add('hidden');
             document.getElementById('exam-form').classList.remove('hidden');
@@ -2011,6 +2193,24 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                 ? (jpkCustomTitle || (jpkMode === 'KERJA' ? 'KERTAS KERJA (CORE ABILITIES)' : 'KERTAS TUGASAN (CORE ABILITIES)'))
                 : document.getElementById('exam-type-select').value;
 
+            const isMultiGrp = Boolean(document.getElementById('cb-eb-multi-group')?.checked);
+            const singleGrpVal = document.getElementById('eb-group-select')?.value || '';
+            const chosenGroupIds = isMultiGrp
+                ? Array.from(selectedEbGroupIds).filter(Boolean)
+                : (singleGrpVal ? [singleGrpVal] : []);
+
+            if (!chosenGroupIds.length) {
+                showBuilderAlert(isMultiGrp
+                    ? 'Sila tandakan sekurang-kurangnya 1 kumpulan program sasaran di Seksyen 1.'
+                    : 'Sila pilih Kumpulan Pelajar Sasaran di Seksyen 1 terlebih dahulu.');
+                document.querySelector('.eb-group-target-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
+            targetGroupId = chosenGroupIds[0];
+            const chosenGroupObjs = chosenGroupIds.map((id) => allActiveGroups.find((g) => String(g.id) === String(id))).filter(Boolean);
+            activeGroup = chosenGroupObjs[0] || activeGroup;
+            const chosenGroupLabels = chosenGroupObjs.map((g) => `${g.code} (${g.session})`);
+
             const preservedAntiCheat = Boolean(loadedPaperMeta?.anti_cheat);
             const paperMetaObj = isJpk ? {
                 ...loadedPaperMeta,
@@ -2023,9 +2223,17 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                 ability_statement: document.getElementById('jpk-ability-stmt').value.trim(),
                 purpose: document.getElementById('jpk-purpose').value.trim(),
                 instruction: document.getElementById('jpk-instruction').value.trim(),
+                target_group_ids: chosenGroupIds,
+                target_group_labels: chosenGroupLabels,
                 anti_cheat: preservedAntiCheat,
                 force_ilkbs: false
-            } : { force_ilkbs: true, anti_cheat: preservedAntiCheat };
+            } : {
+                ...loadedPaperMeta,
+                force_ilkbs: true,
+                anti_cheat: preservedAntiCheat,
+                target_group_ids: chosenGroupIds,
+                target_group_labels: chosenGroupLabels
+            };
 
             const encodedSubModules = isJpk
                 ? TPL.encodeJpkSubModules(paperMetaObj.ability_statement, paperMetaObj)
@@ -2072,6 +2280,13 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                     return false;
                 };
 
+                const resolvedCourseName = chosenGroupObjs.length > 1
+                    ? `GABUNGAN (${chosenGroupObjs.map((g) => g.code).join(', ')})`
+                    : (activeGroup?.course_name || activeGroup?.code || 'UMUM');
+                payload.group_id = targetGroupId;
+                payload.course_name = resolvedCourseName;
+                payload.semester = activeGroup?.current_semester || 'Sem 1';
+
                 if (examId) {
                     let upErr = null;
                     for (let a = 0; a < 6; a++) {
@@ -2083,11 +2298,8 @@ ${textToParse ? '\nTEKS DOKUMEN:\n' + textToParse.slice(0, 65000) : ''}`;
                     const { error: delErr } = await supabaseClient.from('exam_questions').delete().eq('exam_id', examId);
                     if (delErr) throw new Error('Kertas ini sudah mempunyai jawapan pelajar dan tidak boleh diubah struktur soalannya: ' + delErr.message);
                 } else {
-                    payload.course_name = activeGroup?.course_name || activeGroup?.code || 'UMUM';
                     payload.is_active = true;
                     payload.created_by = currentUserId;
-                    payload.group_id = targetGroupId;
-                    payload.semester = activeGroup?.current_semester || 'Sem 1';
 
                     let created = null, insErr = null;
                     for (let a = 0; a < 6; a++) {
