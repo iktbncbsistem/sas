@@ -1,6 +1,6 @@
-// js/paper-templates.js (v27 - Jadual Rubrik Skala 0-5 OA ILKBS + Suis Auto-Marking AI + Sokongan Word/Excel)
+// js/paper-templates.js (v28 - Skema Pemarkahan Rasmi WIM Skala 0-3 x Nisbah 1-3 + Opsyen 0-5 + Pengesahan PP & PPD)
 window.SAS_PAPER_TEMPLATES = (function () {
-    const VERSION = 27;
+    const VERSION = 28;
     const KBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/kbs-logo.png';
     const ILKBS_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png';
     const JPK_LOGO_URL = 'https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/logo-jpk.png';
@@ -340,36 +340,135 @@ window.SAS_PAPER_TEMPLATES = (function () {
         };
     }
 
-    // Ekstrak senarai item rubrik skala 0..5 daripada objek soalan RUBRIK_SKALA
-    function extractRubricScaleItems(q = {}) {
-        if (!q) return [];
-        if (Array.isArray(q.matching_pairs) && q.matching_pairs.length > 0 && q.matching_pairs.some((p) => p && (p.item || p.left))) {
-            return q.matching_pairs
-                .map((p) => ({
-                    item: String(p.item || p.left || '').trim(),
-                    max: Number(p.max || p.right) || 5
-                }))
-                .filter((x) => x.item.length > 0);
+    // Kesan Mod Jadual Rubrik: 'WIM_03_RATIO' (Lalai Rasmi: Skala 0-3 x Nisbah 1-3) atau 'ILKBS_05' (Opsyen Skala 0-5 Tanpa Nisbah)
+    function getRubricScaleMode(q = {}) {
+        if (!q) return 'WIM_03_RATIO';
+        if (q.rubric_mode === 'ILKBS_05') return 'ILKBS_05';
+        if (q.rubric_mode === 'WIM_03_RATIO') return 'WIM_03_RATIO';
+        const pairs = Array.isArray(q.matching_pairs) ? q.matching_pairs : [];
+        if (pairs.length > 0) {
+            if (pairs.some((p) => p && (p.mode === 'ILKBS_05' || String(p.right || '') === '5' || Number(p.max) === 5) && !p.ratio && !String(p.right || '').startsWith('R:'))) {
+                return 'ILKBS_05';
+            }
         }
-        // Fallback daripada teks rubric (satu baris satu kriteria)
-        const rawLines = String(q.rubric || '')
-            .split(/\r?\n/)
-            .map((l) => l.replace(/^\s*\d+[\.)]\s*/, '').trim())
-            .filter(Boolean);
-        if (rawLines.length > 0) {
-            return rawLines.map((line) => ({ item: line, max: 5 }));
-        }
+        if (String(q.rubric || '').includes('[[MODE:ILKBS_05]]')) return 'ILKBS_05';
+        return 'WIM_03_RATIO';
+    }
+
+    // Senarai 10 Kriteria Lalai Rasmi Dwibahasa WIM (Mengikut Dokumen Rasmi Skema Pemarkahan Penilaian OA ILKBS/JPK)
+    function getDefaultWim10Items() {
         return [
-            { item: 'Report can be completed within a given period.', max: 5 },
-            { item: 'Written with suitable pen / clear formatting.', max: 5 },
-            { item: 'Neatness, organization, and clarity.', max: 5 },
-            { item: 'Accuracy of calculations, units, and technical analysis.', max: 5 },
-            { item: 'Summary & diagrams support explanation clearly.', max: 5 }
+            { item: 'Tugasan boleh disiapkan dalam tempoh tertentu.\nAssignments can be completed within a given period.', ratio: 3 },
+            { item: 'Tafsiran elemen reka bentuk.\nInterpretation of design elements.', ratio: 3 },
+            { item: 'Tafsiran prinsip reka bentuk.\nInterpretation of design principles.', ratio: 3 },
+            { item: 'Ketepatan fakta dan maklumat yang diberikan.\nAccuracy of facts and information given.', ratio: 3 },
+            { item: 'Format laporan.\nReport format.', ratio: 3 },
+            { item: 'Kepadatan dan kekemasan laporan.\nCompleteness and neatness of report.', ratio: 3 },
+            { item: 'Kesahihan dan keaslian tugasan.\nThe authenticity of the assignment.', ratio: 3 },
+            { item: 'Terdapat lampiran gambar / rajah sokongan.\nThere is a picture / diagram attachment.', ratio: 3 },
+            { item: 'Keupayaan untuk membentangkan / menerangkan dengan jelas.\nAbility to present / explain clearly.', ratio: 3 },
+            { item: 'Soalan / permasalahan dapat dijawab dengan tepat.\nQuestions can be answered accurately.', ratio: 3 }
         ];
     }
 
-    // Baca skor skala 0..5 per item yang tersimpan dalam ps_remark / ai_feedback / JSON
-    function parseRubricScaleScores(ans = {}, numItems = 0) {
+    // Ekstrak senarai item rubrik beserta Nisbah/Pemberat (1..3) daripada objek soalan RUBRIK_SKALA
+    function extractRubricScaleItems(q = {}) {
+        const mode = getRubricScaleMode(q);
+        const isWim = mode === 'WIM_03_RATIO';
+        if (q && Array.isArray(q.matching_pairs) && q.matching_pairs.length > 0 && q.matching_pairs.some((p) => p && (p.item || p.left))) {
+            return q.matching_pairs
+                .map((p) => {
+                    const txt = String(p.item || p.left || '').trim();
+                    let ratio = 3;
+                    const rawRight = String(p.ratio ?? p.right ?? '').trim();
+                    if (/^R:[1-3]$/i.test(rawRight)) {
+                        ratio = parseInt(rawRight.slice(2), 10);
+                    } else if (/^[1-3]$/.test(rawRight)) {
+                        ratio = parseInt(rawRight, 10);
+                    }
+                    ratio = Math.min(3, Math.max(1, ratio || 3));
+                    return {
+                        item: txt,
+                        ratio: isWim ? ratio : 1,
+                        max: isWim ? (3 * ratio) : (Number(p.max || p.right) || 5)
+                    };
+                })
+                .filter((x) => x.item.length > 0);
+        }
+
+        const cleanRubric = String(q?.rubric || '').replace(/\[\[MODE:[A-Z0-9_]+\]\]/g, '').trim();
+        const rawLines = cleanRubric
+            .split(/\r?\n/)
+            .map((l) => l.replace(/^\s*\d+[\.)]\s*/, '').trim())
+            .filter(Boolean);
+        if (rawLines.length > 0 && !q?.matching_pairs?.length) {
+            return rawLines.map((line) => ({
+                item: line,
+                ratio: isWim ? 3 : 1,
+                max: isWim ? 9 : 5
+            }));
+        }
+
+        if (isWim) {
+            return getDefaultWim10Items().map((x) => ({ item: x.item, ratio: x.ratio, max: 3 * x.ratio }));
+        }
+        return [
+            { item: 'Report can be completed within a given period.', ratio: 1, max: 5 },
+            { item: 'Written with suitable pen / clear formatting.', ratio: 1, max: 5 },
+            { item: 'Neatness, organization, and clarity.', ratio: 1, max: 5 },
+            { item: 'Accuracy of calculations, units, and technical analysis.', ratio: 1, max: 5 },
+            { item: 'Summary & diagrams support explanation clearly.', ratio: 1, max: 5 }
+        ];
+    }
+
+    // Kira jumlah markah pemberat & penukaran automatik kepada skala markah penuh soalan (cth: / 100 dengan 1 titik perpuluhan seperti 73.3)
+    function computeRubricScaleSummary(q = {}, scoresArr = []) {
+        const mode = getRubricScaleMode(q);
+        const isWim = mode === 'WIM_03_RATIO';
+        const maxScale = isWim ? 3 : 5;
+        const items = extractRubricScaleItems(q);
+        const targetMax = Number(q?.marks) || (isWim ? 100 : (items.length * 5 || 100));
+
+        let rawEarned = 0;
+        let rawMax = 0;
+        let hasAnyScore = false;
+
+        items.forEach((it, idx) => {
+            const r = isWim ? (Number(it.ratio) || 3) : 1;
+            rawMax += maxScale * r;
+            const sc = scoresArr[idx];
+            if (sc !== null && sc !== undefined && sc !== '' && !Number.isNaN(Number(sc))) {
+                const clamped = Math.min(maxScale, Math.max(0, Math.round(Number(sc))));
+                rawEarned += clamped * r;
+                hasAnyScore = true;
+            }
+        });
+
+        let scaledEarned = 0;
+        if (hasAnyScore && rawMax > 0) {
+            if (isWim) {
+                scaledEarned = Number(((rawEarned / rawMax) * targetMax).toFixed(1));
+            } else {
+                scaledEarned = rawMax === targetMax ? rawEarned : Number(((rawEarned / rawMax) * targetMax).toFixed(1));
+            }
+        }
+
+        return {
+            mode,
+            isWim,
+            maxScale,
+            items,
+            rawEarned,
+            rawMax,
+            scaledEarned,
+            targetMax,
+            hasAnyScore
+        };
+    }
+
+    // Baca skor skala (0..3 atau 0..5) per item yang tersimpan dalam ps_remark / ai_feedback / JSON
+    function parseRubricScaleScores(ans = {}, numItems = 0, maxScaleOverride = null) {
+        const clampTop = maxScaleOverride || 5;
         const scores = Array(Math.max(0, numItems)).fill(null);
         let note = '';
         let aiSummary = '';
@@ -378,7 +477,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
         if (ans && Array.isArray(ans._rubric_scores)) {
             for (let i = 0; i < numItems; i++) {
                 const v = ans._rubric_scores[i];
-                scores[i] = (v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v))) ? Math.min(5, Math.max(0, Math.round(Number(v)))) : null;
+                scores[i] = (v !== null && v !== undefined && v !== '' && !Number.isNaN(Number(v)))
+                    ? Math.min(clampTop, Math.max(0, Math.round(Number(v))))
+                    : null;
             }
         }
 
@@ -386,13 +487,15 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const rawAi = String(ans?.ai_feedback || '');
         const tryParseMeta = (str) => {
             if (!str) return null;
-            const idx = str.indexOf('[[RUBRIK_05]]:');
-            if (idx !== -1) {
-                const humanTxt = str.slice(0, idx).trim();
-                try {
-                    const obj = JSON.parse(str.slice(idx + 14).trim());
-                    return { humanTxt, obj };
-                } catch (_) {}
+            for (const tag of ['[[RUBRIK_WIM]]:', '[[RUBRIK_05]]:']) {
+                const idx = str.indexOf(tag);
+                if (idx !== -1) {
+                    const humanTxt = str.slice(0, idx).trim();
+                    try {
+                        const obj = JSON.parse(str.slice(idx + tag.length).trim());
+                        return { humanTxt, obj };
+                    } catch (_) {}
+                }
             }
             if (str.trim().startsWith('{') && str.includes('"scores"')) {
                 try {
@@ -410,14 +513,14 @@ window.SAS_PAPER_TEMPLATES = (function () {
             for (let i = 0; i < numItems; i++) {
                 if (scores[i] === null && chosen.obj.scores[i] !== undefined && chosen.obj.scores[i] !== null) {
                     const n = Number(chosen.obj.scores[i]);
-                    if (!Number.isNaN(n)) scores[i] = Math.min(5, Math.max(0, Math.round(n)));
+                    if (!Number.isNaN(n)) scores[i] = Math.min(clampTop, Math.max(0, Math.round(n)));
                 }
             }
         }
-        note = pRem ? pRem.humanTxt : (rawRem.split('[[RUBRIK_05]]:')[0].trim());
-        aiSummary = pAi ? pAi.humanTxt : (rawAi.split('[[RUBRIK_05]]:')[0].trim());
+        const stripTags = (s) => String(s || '').split('[[RUBRIK_WIM]]:')[0].split('[[RUBRIK_05]]:')[0].trim();
+        note = pRem ? pRem.humanTxt : stripTags(rawRem);
+        aiSummary = pAi ? pAi.humanTxt : stripTags(rawAi);
 
-        // Baca senarai lampiran / teks jawapan pelajar jika disimpan dalam JSON answer_text
         const aTxt = String(ans?.answer_text || '').trim();
         let studentPlainNote = aTxt;
         if (aTxt.startsWith('{') && aTxt.includes('"_oa_rubric_submission"')) {
@@ -432,36 +535,157 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function encodeRubricScaleRemark(humanNote, scoresArr = []) {
-        const clean = String(humanNote || '').split('[[RUBRIK_05]]:')[0].trim();
+        const clean = String(humanNote || '').split('[[RUBRIK_WIM]]:')[0].split('[[RUBRIK_05]]:')[0].trim();
         const payload = JSON.stringify({ scores: scoresArr });
-        return clean ? `${clean} [[RUBRIK_05]]:${payload}` : `[[RUBRIK_05]]:${payload}`;
+        return clean ? `${clean} [[RUBRIK_WIM]]:${payload}` : `[[RUBRIK_WIM]]:${payload}`;
     }
 
-    // Render Jadual Borang Pemarkahan Rubrik Skala 0-5 (Sebiji Lampiran Rasmi ILKBS Version 3.1 2026)
+    function formatBilingualRubricItemHtml(rawItemText) {
+        const lines = String(rawItemText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        if (lines.length >= 2) {
+            return `<div>${esc(lines[0])}</div><div style="font-style:italic;color:#1e293b;font-size:11.5px;margin-top:1px;">${esc(lines.slice(1).join(' '))}</div>`;
+        }
+        return esc(rawItemText || '');
+    }
+
+    // Render Jadual Rasmi SKEMA PEMARKAHAN PENILAIAN (Mod Lalai: WIM Skala 0-3 x Nisbah 1-3 -> /100; Mod Opsyen: Skala 0-5)
     function renderOaRubricMatrixHtml(opts = {}) {
         injectPaperStyles();
         const q = opts.question || {};
         const ans = opts.answer || {};
         const interactivePs = Boolean(opts.interactivePs);
         const showMarks = opts.showMarks !== false;
+
+        const mode = getRubricScaleMode(q);
+        const isWim = mode === 'WIM_03_RATIO';
+        const maxScale = isWim ? 3 : 5;
+        const scaleNums = isWim ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5];
+
         const items = extractRubricScaleItems(q);
-        const totalMax = items.reduce((acc, it) => acc + (Number(it.max) || 5), 0) || (Number(q.marks) || 100);
-        const parsed = parseRubricScaleScores(ans, items.length);
+        const parsed = parseRubricScaleScores(ans, items.length, maxScale);
         const scores = parsed.scores;
-
-        const hasAnyScore = scores.some((v) => v !== null && v !== undefined);
-        const sumObtained = scores.reduce((acc, v) => acc + (typeof v === 'number' ? v : 0), 0);
-        const displayTotal = hasAnyScore ? sumObtained : (ans?.marks_awarded !== undefined && ans?.marks_awarded !== null && showMarks && (ans.graded_by_ps || ans.ai_suggested_marks !== null) ? Number(ans.marks_awarded) : null);
-
+        const summary = computeRubricScaleSummary(q, scores);
         const ansId = ans?.id || q?.id || 'rubric_q';
 
-        const rowsHtml = items.map((it, idx) => {
+        const displayScaled = summary.hasAnyScore
+            ? summary.scaledEarned
+            : (ans?.marks_awarded !== undefined && ans?.marks_awarded !== null && showMarks && (ans.graded_by_ps || ans.ai_suggested_marks !== null)
+                ? Number(ans.marks_awarded)
+                : null);
+
+        if (isWim) {
+            const legendHtml = `
+                <div class="wim-rubric-legend">
+                    <div class="wim-rubric-main-hdr">SKEMA PEMARKAHAN PENILAIAN / <em style="font-weight:700;">ASSESSMENT MARKING SCHEME</em> :</div>
+                    <div style="font-weight:700;font-size:12px;margin:6px 0 4px;">Markah diberi / <em style="font-weight:400;">Mark given</em> :</div>
+                    <table class="wim-legend-grid">
+                        <tr>
+                            <td class="wim-leg-num"><strong>3</strong> =</td>
+                            <td>Boleh menggunakan/berfungsi/menghasilkan dan tiada ralat dan kelemahan.<br><em>Can use/function/produce and no errors and weaknesses.</em></td>
+                        </tr>
+                        <tr>
+                            <td class="wim-leg-num"><strong>2</strong> =</td>
+                            <td>Boleh menggunakan/bekerja/menghasilkan dan sedikit kesilapan dan kelemahan.<br><em>Can use/work/produce and few errors and weaknesses.</em></td>
+                        </tr>
+                        <tr>
+                            <td class="wim-leg-num"><strong>1</strong> =</td>
+                            <td>Boleh menggunakan/berfungsi/menghasilkan dan banyak kesilapan dan kelemahan.<br><em>Can use/function/produce and many errors and weaknesses.</em></td>
+                        </tr>
+                        <tr>
+                            <td class="wim-leg-num"><strong>0</strong> =</td>
+                            <td>Tidak boleh menggunakan/berfungsi/menghasilkan.<br><em>Cannot use/function/produce.</em></td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            const rowsHtml = items.map((it, idx) => {
+                const sc = showMarks ? scores[idx] : null;
+                const ratio = Number(it.ratio) || 3;
+                const obtainedRow = (sc !== null && sc !== undefined) ? (Number(sc) * ratio) : '';
+                const scaleCells = scaleNums.map((val) => {
+                    const isPicked = sc === val;
+                    return `
+                        <td class="oa-rubric-score-cell ${interactivePs ? 'is-clickable' : ''} ${isPicked ? 'is-picked' : ''}"
+                            data-ans-id="${esc(ansId)}" data-item-idx="${idx}" data-score-val="${val}" data-ratio="${ratio}"
+                            title="${interactivePs ? `Klik untuk tanda skor ${val} (× Nisbah ${ratio} = ${val * ratio} markah)` : ''}">
+                            ${isPicked ? '<span class="oa-rubric-tick">✓</span>' : ''}
+                        </td>
+                    `;
+                }).join('');
+
+                return `
+                    <tr class="oa-rubric-item-row" data-item-idx="${idx}" data-ratio="${ratio}">
+                        <td style="text-align:center;font-weight:600;">${idx + 1}</td>
+                        <td style="text-align:left;padding:6px 10px;line-height:1.36;">${formatBilingualRubricItemHtml(it.item)}</td>
+                        ${scaleCells}
+                        <td style="text-align:center;font-weight:700;font-size:12.5px;">${ratio}</td>
+                        <td class="oa-rubric-obt-cell" data-item-idx="${idx}" style="text-align:center;font-weight:800;color:#dc2626;font-size:13px;">
+                            ${obtainedRow}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            return `
+                <div class="oa-rubric-matrix-wrap" data-ans-id="${esc(ansId)}" data-rubric-mode="WIM_03_RATIO" data-max-scale="3" data-raw-max="${summary.rawMax}" data-target-max="${summary.targetMax}">
+                    ${legendHtml}
+                    ${interactivePs ? `
+                    <div class="no-print" style="margin:8px 0 10px;padding:8px 12px;background:#faf5ff;border:1.5px solid #d8b9ff;border-radius:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
+                        <span style="color:#6b21a8;font-weight:700;">✍️ Penandaan Interaktif (PP / PS): Klik petak skor <strong>0 – 3</strong> untuk menanda atau membetulkan cadangan AI (automatik &times; Nisbah &rarr; /${summary.targetMax}).</span>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="btn btn-sm btn-outline btn-oa-fill-max" data-ans-id="${esc(ansId)}" style="padding:2px 9px;font-size:11.5px;background:#fff;">☑️ Semua 3 (Penuh)</button>
+                            <button type="button" class="btn btn-sm btn-outline btn-oa-clear-scores" data-ans-id="${esc(ansId)}" style="padding:2px 9px;font-size:11.5px;background:#fff;">↺ Kosongkan</button>
+                        </div>
+                    </div>
+                    ` : ''}
+
+                    <table class="oa-rubric-tbl">
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="width:6%;">No.</th>
+                                <th rowspan="2" style="width:48%;">Item dinilai<br><em style="font-weight:400;">Item assessed</em></th>
+                                <th colspan="4" style="width:20%;">Markah diberi<br><em style="font-weight:400;">Marks given</em></th>
+                                <th rowspan="2" style="width:11%;">Nisbah<br><em style="font-weight:400;">Ratio</em><br>(1-3)</th>
+                                <th rowspan="2" style="width:15%;">Markah diperolehi<br><em style="font-weight:400;">Marks obtained</em></th>
+                            </tr>
+                            <tr>
+                                <th style="width:5%;">0</th>
+                                <th style="width:5%;">1</th>
+                                <th style="width:5%;">2</th>
+                                <th style="width:5%;">3</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${rowsHtml}
+                            <tr class="oa-rubric-total-row">
+                                <td colspan="7" style="text-align:right;font-weight:800;padding:8px 12px;letter-spacing:0.2px;">
+                                    JUMLAH MARKAH / <em style="font-weight:700;">TOTAL MARK</em>
+                                    <div style="font-size:10.5px;font-weight:600;color:#475569;">(Jumlah Diperolehi / Maksimum ${summary.rawMax} &times; ${summary.targetMax})</div>
+                                </td>
+                                <td style="text-align:center;padding:8px 6px;white-space:nowrap;">
+                                    <div style="font-size:11.5px;font-weight:700;color:#334155;border-bottom:1px dashed #cbd5e1;padding-bottom:3px;margin-bottom:3px;">
+                                        <span class="oa-rubric-raw-val" style="color:#dc2626;font-weight:800;">${summary.hasAnyScore && showMarks ? summary.rawEarned : ''}</span> / ${summary.rawMax}
+                                    </div>
+                                    <div style="font-weight:900;font-size:14px;">
+                                        <span class="oa-rubric-total-val" style="color:#dc2626;">${displayScaled !== null && showMarks ? displayScaled : ''}</span> / ${summary.targetMax}
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // MOD OPSYEN KEDUA: ILKBS Skala 0-5 Tanpa Nisbah
+        const rows05Html = items.map((it, idx) => {
             const sc = showMarks ? scores[idx] : null;
-            const scaleCells = [0, 1, 2, 3, 4, 5].map((val) => {
+            const scaleCells = scaleNums.map((val) => {
                 const isPicked = sc === val;
                 return `
                     <td class="oa-rubric-score-cell ${interactivePs ? 'is-clickable' : ''} ${isPicked ? 'is-picked' : ''}"
-                        data-ans-id="${esc(ansId)}" data-item-idx="${idx}" data-score-val="${val}"
+                        data-ans-id="${esc(ansId)}" data-item-idx="${idx}" data-score-val="${val}" data-ratio="1"
                         title="${interactivePs ? `Klik untuk beri ${val} markah pada item #${idx + 1}` : ''}">
                         ${isPicked ? '<span class="oa-rubric-tick">✓</span>' : ''}
                     </td>
@@ -469,9 +693,9 @@ window.SAS_PAPER_TEMPLATES = (function () {
             }).join('');
 
             return `
-                <tr class="oa-rubric-item-row" data-item-idx="${idx}">
+                <tr class="oa-rubric-item-row" data-item-idx="${idx}" data-ratio="1">
                     <td style="text-align:center;font-weight:600;">${idx + 1}.</td>
-                    <td style="text-align:left;padding:6px 10px;line-height:1.38;">${esc(it.item)}</td>
+                    <td style="text-align:left;padding:6px 10px;line-height:1.38;">${formatBilingualRubricItemHtml(it.item)}</td>
                     ${scaleCells}
                     <td class="oa-rubric-obt-cell" data-item-idx="${idx}" style="text-align:center;font-weight:800;color:#dc2626;font-size:13px;">
                         ${sc !== null && sc !== undefined ? sc : ''}
@@ -481,7 +705,7 @@ window.SAS_PAPER_TEMPLATES = (function () {
         }).join('');
 
         return `
-            <div class="oa-rubric-matrix-wrap" data-ans-id="${esc(ansId)}" data-total-max="${totalMax}">
+            <div class="oa-rubric-matrix-wrap" data-ans-id="${esc(ansId)}" data-rubric-mode="ILKBS_05" data-max-scale="5" data-raw-max="${summary.rawMax}" data-target-max="${summary.targetMax}">
                 ${interactivePs ? `
                 <div class="no-print" style="margin:6px 0 10px;padding:8px 12px;background:#faf5ff;border:1.5px solid #d8b9ff;border-radius:8px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:12px;">
                     <span style="color:#6b21a8;font-weight:700;">✍️ Petak Skala Interaktif (PS): Klik mana-mana petak angka <strong>0 – 5</strong> di bawah untuk memberi atau membetulkan markah AI.</span>
@@ -510,13 +734,13 @@ window.SAS_PAPER_TEMPLATES = (function () {
                         </tr>
                     </thead>
                     <tbody>
-                        ${rowsHtml}
+                        ${rows05Html}
                         <tr class="oa-rubric-total-row">
                             <td></td>
                             <td style="font-weight:800;padding:10px 10px;letter-spacing:0.2px;">TOTAL MARKS</td>
                             <td></td><td></td><td></td><td></td><td></td><td></td>
                             <td style="text-align:center;font-weight:900;font-size:13.5px;padding:10px 6px;white-space:nowrap;">
-                                <span class="oa-rubric-total-val" style="color:#dc2626;">${displayTotal !== null ? displayTotal : ''}</span>/${totalMax}
+                                <span class="oa-rubric-total-val" style="color:#dc2626;">${displayScaled !== null && showMarks ? displayScaled : ''}</span>/${summary.targetMax}
                             </td>
                         </tr>
                     </tbody>
@@ -733,10 +957,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
     }
 
     function injectPaperStyles() {
-        if (document.getElementById('sas-ilkbs-paper-styles-v27')) return;
-        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23', 'sas-ilkbs-paper-styles-v24', 'sas-ilkbs-paper-styles-v27', 'sas-ilkbs-paper-styles-v26'].forEach((id) => document.getElementById(id)?.remove());
+        if (document.getElementById('sas-ilkbs-paper-styles-v28')) return;
+        ['sas-ilkbs-paper-styles', 'sas-ilkbs-paper-styles-v15', 'sas-ilkbs-paper-styles-v16', 'sas-ilkbs-paper-styles-v17', 'sas-ilkbs-paper-styles-v18', 'sas-ilkbs-paper-styles-v19', 'sas-ilkbs-paper-styles-v20', 'sas-ilkbs-paper-styles-v21', 'sas-ilkbs-paper-styles-v22', 'sas-ilkbs-paper-styles-v23', 'sas-ilkbs-paper-styles-v24', 'sas-ilkbs-paper-styles-v28', 'sas-ilkbs-paper-styles-v26'].forEach((id) => document.getElementById(id)?.remove());
         const st = document.createElement('style');
-        st.id = 'sas-ilkbs-paper-styles-v27';
+        st.id = 'sas-ilkbs-paper-styles-v28';
         st.textContent = `
             .ilkbs-a4-sheet {
                 width: 100%;
@@ -899,7 +1123,38 @@ window.SAS_PAPER_TEMPLATES = (function () {
                 background: #ffebe9 !important;
             }
 
-            /* Jadual Rubrik Skala 0-5 (OA / Kertas Tugasan ILKBS Version 3.1 2026) */
+            /* Petunjuk & Jadual Skema Pemarkahan Rasmi WIM (Skala 0-3 x Nisbah 1-3 & Skala 0-5) */
+            .wim-rubric-legend {
+                margin: 8px 0 10px;
+                font-size: 11.8px;
+                color: #000;
+                line-height: 1.38;
+            }
+            .wim-rubric-main-hdr {
+                font-size: 13px;
+                font-weight: 800;
+                text-decoration: underline;
+                letter-spacing: 0.15px;
+                color: #000;
+            }
+            .wim-legend-grid {
+                width: 100%;
+                border-collapse: collapse;
+                border: none !important;
+                font-size: 11.5px;
+                color: #000;
+            }
+            .wim-legend-grid td {
+                border: none !important;
+                padding: 2px 4px;
+                vertical-align: top;
+            }
+            .wim-legend-grid td.wim-leg-num {
+                width: 34px;
+                white-space: nowrap;
+                text-align: right;
+                padding-right: 8px;
+            }
             .oa-rubric-tbl {
                 width: 100%;
                 border-collapse: collapse;
@@ -2010,8 +2265,92 @@ window.SAS_PAPER_TEMPLATES = (function () {
         const isUlang = isGraded && !passed;
         const isMin = isGraded && passed && att > 1;
 
-        // FORMAT BELAKANG KUIZ & KERTAS TUGASAN AKHIR (OA):
-        // Jadual 2 lajur x 6 baris (MARKAH KESELURUHAN -> ULASAN PS (*Jika perlu) -> PS -> TARIKH SEMAKAN -> PVS -> TARIKH PENGESAHAN)
+        const sCodeUp = String(exam.subject_code || '').trim().toUpperCase();
+        const pCodeUp = String(exam.paper_code || '').trim().toUpperCase();
+        const isTechnicalWim = (sCodeUp && !sCodeUp.startsWith('U') && !sCodeUp.startsWith('NCS')) || /\/C0?\d+\//i.test(pCodeUp) || /^[A-Z]\d{3}-\d{3}/i.test(pCodeUp);
+
+        // FORMAT RASMI BELAKANG WIM TEKNIKAL NOSS (PP & PPD — Sebiji Muka Surat 6/6 Scanned_20261217-1111.pdf):
+        // MARKAH KESELURUHAN (%) -> * KEPUTUSAN (LULUS | GAGAL) -> PENGAJAR (P) / PEGAWAI PENILAI (PP) -> TARIKH SEMAKAN -> * ULASAN (ULANG NILAI / MINIMUM LULUS) -> PEGAWAI PENGESAH DALAMAN (PPD) -> TARIKH PENGESAHAN -> Note: Circle on the marked (*)
+        if (isTechnicalWim && umumType === 'OA') {
+            const pctFormatted = pct !== null ? Number(pct.toFixed(1)) : null;
+            return `
+                ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, true, exam)}
+
+                <table class="ilkbs-tbl" style="margin-top:8px;">
+                    <tr>
+                        <td style="width:40%;padding:12px 10px;">
+                            <strong>MARKAH KESELURUHAN /</strong> <em style="font-weight:400;">TOTAL MARK</em>
+                        </td>
+                        <td colspan="2" style="text-align:center;padding:12px 10px;font-size:15px;">
+                            ${isGraded
+                                ? `<strong style="color:#dc2626;font-size:18px;border-bottom:2px solid #dc2626;padding:0 10px;">${pctFormatted} %</strong>`
+                                : `_____________ <strong style="font-size:16px;">%</strong>`
+                            }
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><strong>* KEPUTUSAN /</strong> <em style="font-weight:400;">RESULT</em></td>
+                        <td style="width:30%;text-align:center;font-weight:700;">
+                            ${isGraded && passed ? wrapRedHandOval('LULUS') : 'LULUS'}
+                        </td>
+                        <td style="width:30%;text-align:center;font-weight:700;">
+                            ${isGraded && !passed ? wrapRedHandOval('GAGAL') : 'GAGAL'}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height:125px;vertical-align:middle;">
+                            <span style="text-decoration:underline;font-weight:700;">PENGAJAR (P) / PEGAWAI PENILAI (PP)</span> <strong>:</strong><br><br>
+                            <strong>NAMA DAN TANDATANGAN /</strong><br>
+                            <em style="font-weight:400;">NAME AND SIGNATURE</em>
+                        </td>
+                        <td colspan="2" style="vertical-align:bottom;padding:12px;">
+                            ${ps?.signature_url ? `<img src="${esc(ps.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
+                            ${ps?.full_name ? `<div style="font-size:12px;font-weight:800;color:#1e3a8a;text-transform:uppercase;">${esc(ps.full_name)}<br><span style="font-size:11px;font-weight:600;">${esc(ps.job_title || 'PEGAWAI PENILAI (PP)')}</span></div>` : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH SEMAKAN /</strong><br>
+                            <em style="font-weight:400;">MARKING DATE</em>
+                        </td>
+                        <td colspan="2" style="font-weight:700;">${sub?.ps_verified_at ? esc(formatDateMY(sub.ps_verified_at)) : ''}</td>
+                    </tr>
+                    <tr>
+                        <td><strong>* ULASAN /</strong> <em style="font-weight:400;">COMMENT</em></td>
+                        <td colspan="2" style="text-align:center;font-weight:700;">
+                            ${isUlang ? wrapRedHandOval('ULANG NILAI') : 'ULANG NILAI'}
+                            <span style="margin:0 8px;">/</span>
+                            ${isMin ? wrapRedHandOval('MINIMUM LULUS') : 'MINIMUM LULUS'}
+                            ${(sub?.ps_comment && !['LULUS', 'GAGAL', 'ULANG NILAI', 'MINIMUM LULUS'].includes(String(sub.ps_comment).trim().toUpperCase()))
+                                ? `<div style="font-size:11.5px;color:#1e3a8a;margin-top:4px;">${esc(sub.ps_comment)}</div>`
+                                : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="height:125px;vertical-align:middle;">
+                            <span style="text-decoration:underline;font-weight:700;">PEGAWAI PENGESAH DALAMAN (PPD)</span> <strong>:</strong><br><br>
+                            <strong>NAMA DAN TANDATANGAN /</strong><br>
+                            <em style="font-weight:400;">NAME AND SIGNATURE</em>
+                        </td>
+                        <td colspan="2" style="vertical-align:bottom;padding:12px;">
+                            ${pvs?.signature_url ? `<img src="${esc(pvs.signature_url)}" style="max-height:54px;object-fit:contain;margin-bottom:4px;">` : ''}
+                            ${pvs?.full_name ? `<div style="font-size:12px;font-weight:800;color:#065f46;text-transform:uppercase;">${esc(pvs.full_name)}<br><span style="font-size:11px;font-weight:600;">${esc(pvs.job_title || 'PEGAWAI PENGESAH DALAMAN (PPD)')}</span></div>` : ''}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>
+                            <strong>TARIKH PENGESAHAN /</strong><br>
+                            <em style="font-weight:400;">VALIDATION DATE</em>
+                        </td>
+                        <td colspan="2" style="font-weight:700;">${sub?.pvs_verified_at ? esc(formatDateMY(sub.pvs_verified_at)) : ''}</td>
+                    </tr>
+                </table>
+                <div style="font-size:11px;font-style:italic;margin-top:6px;color:#000;">Note: Circle on the marked (*)</div>
+                ${renderFooter('Versi 3.1 (2026)', exam)}
+            `;
+        }
+
+        // FORMAT BELAKANG KUIZ & KERTAS TUGASAN AKHIR SUBJEK UMUM (PS & PVS):
         if (umumType === 'KUIZ' || umumType === 'OA') {
             return `
                 ${renderRunningHeader(exam.paper_code || '-', pageNo, totalPages, true, exam)}
@@ -2177,7 +2516,10 @@ window.SAS_PAPER_TEMPLATES = (function () {
         buildUpdatedAntiCheatPayload,
         isAutoAiMarkingEnabled,
         buildUpdatedAutoAiMarkingPayload,
+        getRubricScaleMode,
+        getDefaultWim10Items,
         extractRubricScaleItems,
+        computeRubricScaleSummary,
         parseRubricScaleScores,
         encodeRubricScaleRemark,
         renderOaRubricMatrixHtml,
