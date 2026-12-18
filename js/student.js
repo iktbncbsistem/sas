@@ -1,4 +1,4 @@
-// js/student.js (v24 - Auto-Discovery Model Gemini 3 Flash / 2.5 Flash Tanpa Model Lama)
+// js/student.js (v25 - e-Portfolio Interaktif: Susun Isi Kandungan Drag & Drop + Upload Dokumen Tambahan + Auto-Discovery Gemini 3)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -2915,33 +2915,200 @@ function renderPortfolioSemButtons() {
     });
 }
 
+// ============================================================================
+// ENJIN RAK 3 e-PORTFOLIO v25:
+// 1. Auto-Kesan Set 1 (Umum), Set 2 (Core Abilities) & Set 3 (Teknikal NOSS) + Pilihan Tukar Rak
+// 2. Papar Kertas Disahkan Merentas Semester Supaya Tiada Kertas Tersorok Di Semester Lain
+// 3. Senarai Isi Kandungan Interaktif (Drag & Drop + Anak Panah ▲/▼) -> Auto-Segerak Dengan Buku Fail
+// 4. Butang "+" Muat Naik Maklumat Pendaftaran, RPK, CPC, Jadual & Lain-lain (Kalis-Skema)
+// ============================================================================
+
+function getLocalCustomDocsKey(ic, sem, pType) {
+    return `sas_port_cdocs_${ic}_${sem}_${pType}`;
+}
+
+function loadLocalCustomDocs(ic, sem, pType) {
+    try {
+        const raw = localStorage.getItem(getLocalCustomDocsKey(ic, sem, pType));
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+}
+
+function saveLocalCustomDocs(ic, sem, pType, arr) {
+    try {
+        localStorage.setItem(getLocalCustomDocsKey(ic, sem, pType), JSON.stringify(arr || []));
+        localStorage.setItem('sas_eportfolio_sync_ts', String(Date.now()));
+    } catch (_) {}
+}
+
+function detectPortfolioTypeForExam(ex = {}) {
+    const TPL = window.SAS_PAPER_TEMPLATES;
+    const sCode = String(ex.subject_code || '').trim().toUpperCase();
+    const pCode = String(ex.paper_code || '').trim().toUpperCase();
+    const sName = String(ex.subject_name || '').trim().toUpperCase();
+
+    if (
+        (TPL?.isJpkCoreAbilities && TPL.isJpkCoreAbilities(ex)) ||
+        sCode.startsWith('NCS') || sCode.includes('Z-009') || pCode.startsWith('Z-009') ||
+        /CORE\s*ABILITIES|KEBOLEHAN\s*TERAS/i.test(sName)
+    ) {
+        return 'CORE_JPK';
+    }
+    if (sCode.startsWith('U') || pCode.startsWith('U')) {
+        return 'UMUM_KBS';
+    }
+    return 'TEKNIKAL_JPK';
+}
+
+function getPortfolioItemDisplayInfo(item) {
+    let meta = {};
+    const rawSubj = String(item.subject_code || '');
+    if (rawSubj.startsWith('__CDOC__:')) {
+        try { meta = JSON.parse(rawSubj.slice(9)) || {}; } catch (_) {}
+    }
+    const isCustom = item._local_custom === true || item.item_kind === 'CUSTOM_DOC' || Boolean(item.custom_title || item.custom_file_url || meta.title || !item.submission_id);
+
+    if (isCustom) {
+        const cat = item.custom_category || meta.cat || 'DOKUMEN PORTFOLIO';
+        const title = item.custom_title || meta.title || cat;
+        const fileUrl = item.custom_file_url || meta.url || '';
+        const note = item.custom_note || meta.note || '';
+        return {
+            isCustom: true,
+            badge: cat,
+            title,
+            subtitle: note ? `${cat} • ${note}` : cat,
+            fileUrl
+        };
+    }
+
+    const sub = item.submissions || {};
+    const ex = sub.exams || {};
+    const code = ex.subject_code || rawSubj || '-';
+    const exTitle = ex.title || 'Kertas Penilaian';
+    const pCode = ex.paper_code ? ` (${ex.paper_code})` : '';
+    return {
+        isCustom: false,
+        badge: code,
+        title: `${code} — ${exTitle}`,
+        subtitle: `${sub.percentage ?? 0}% (${sub.result_label || 'DISAHKAN'})${pCode}`,
+        fileUrl: ''
+    };
+}
+
+function getLocalPortfolioOrder(pType, sem) {
+    try {
+        const raw = localStorage.getItem(`sas_port_order_${studentProfile?.ic_number}_${sem}_${pType}`);
+        return raw ? JSON.parse(raw) : [];
+    } catch (_) { return []; }
+}
+
+function saveLocalPortfolioOrder(pType, sem, orderedIds) {
+    try {
+        localStorage.setItem(`sas_port_order_${studentProfile?.ic_number}_${sem}_${pType}`, JSON.stringify(orderedIds));
+        localStorage.setItem('sas_eportfolio_sync_ts', String(Date.now()));
+    } catch (_) {}
+}
+
+function sortPortfolioItemsForBook(items, pType, sem) {
+    const localOrd = getLocalPortfolioOrder(pType, sem);
+    const rankMap = new Map(localOrd.map((id, idx) => [String(id), idx]));
+
+    return [...items].sort((a, b) => {
+        const ar = rankMap.has(String(a.id)) ? rankMap.get(String(a.id)) : null;
+        const br = rankMap.has(String(b.id)) ? rankMap.get(String(b.id)) : null;
+        if (ar !== null && br !== null && ar !== br) return ar - br;
+        const ao = (typeof a.sort_order === 'number' && a.sort_order > 0) ? a.sort_order : null;
+        const bo = (typeof b.sort_order === 'number' && b.sort_order > 0) ? b.sort_order : null;
+        if (ao !== null && bo !== null && ao !== bo) return ao - bo;
+        if (ar !== null) return -1;
+        if (br !== null) return 1;
+        return new Date(a.filed_at || a.created_at || 0) - new Date(b.filed_at || b.created_at || 0);
+    });
+}
+
+async function persistNewPortfolioOrder(pType, sem, orderedItems) {
+    const ids = orderedItems.map((x) => String(x.id));
+    saveLocalPortfolioOrder(pType, sem, ids);
+
+    // Kemas kini juga susunan dokumen tempatan jika ada
+    const localDocs = loadLocalCustomDocs(studentProfile.ic_number, sem, pType);
+    if (localDocs.length) {
+        const rank = new Map(ids.map((id, i) => [id, i + 1]));
+        localDocs.forEach((d) => { if (rank.has(String(d.id))) d.sort_order = rank.get(String(d.id)); });
+        saveLocalCustomDocs(studentProfile.ic_number, sem, pType, localDocs);
+    }
+
+    // Cuba kemas kini sort_order di pangkalan data Supabase
+    for (let i = 0; i < orderedItems.length; i++) {
+        const it = orderedItems[i];
+        it.sort_order = i + 1;
+        if (it._local_custom || String(it.id).startsWith('local_cdoc_')) continue;
+        const { error } = await supabaseClient
+            .from('portfolio_items')
+            .update({ sort_order: i + 1 })
+            .eq('id', it.id);
+        if (error && /sort_order|column/i.test(error.message || '')) break;
+    }
+}
+
 async function refreshPortfolioInboxBadge() {
     if (!studentProfile) return;
     const [{ data: subs }, { data: filed }] = await Promise.all([
-        supabaseClient.from('submissions').select('id, verify_status').eq('student_ic', studentProfile.ic_number).eq('verify_status', 'DISAHKAN_PVS'),
+        supabaseClient.from('submissions').select('id, verify_status').eq('student_ic', studentProfile.ic_number).in('verify_status', ['DISAHKAN_PVS', 'DISAHKAN_PPL']),
         supabaseClient.from('portfolio_items').select('submission_id').eq('student_ic', studentProfile.ic_number)
     ]);
-    const filedSet = new Set((filed || []).map((f) => f.submission_id));
+    const filedSet = new Set((filed || []).map((f) => f.submission_id).filter(Boolean));
     const unfiledCount = (subs || []).filter((s) => !filedSet.has(s.id)).length;
     const badge = document.getElementById('inbox-badge-count');
-    badge.textContent = unfiledCount;
-    badge.classList.toggle('hidden', unfiledCount === 0);
+    if (badge) {
+        badge.textContent = unfiledCount;
+        badge.classList.toggle('hidden', unfiledCount === 0);
+    }
 }
 
 async function loadPortfolioShelfData() {
     if (!studentProfile) return;
     await refreshPortfolioInboxBadge();
 
-    const [{ data: subs }, { data: filedItems }] = await Promise.all([
-        supabaseClient.from('submissions').select('*, exams(title, paper_code, subject_code, subject_name, semester)').eq('student_ic', studentProfile.ic_number).order('submitted_at', { ascending: false }),
-        supabaseClient.from('portfolio_items').select('*, submissions(percentage, result_label, exams(title, paper_code, subject_code, subject_name))').eq('student_ic', studentProfile.ic_number).eq('semester', activePortfolioSem)
+    const [{ data: subs }, { data: allFiledItems }] = await Promise.all([
+        supabaseClient
+            .from('submissions')
+            .select('*, exams(title, paper_code, subject_code, subject_name, semester, cover_template, assessment_type, sub_modules)')
+            .eq('student_ic', studentProfile.ic_number)
+            .order('submitted_at', { ascending: false }),
+        supabaseClient
+            .from('portfolio_items')
+            .select('*, submissions(percentage, result_label, exams(title, paper_code, subject_code, subject_name))')
+            .eq('student_ic', studentProfile.ic_number)
     ]);
 
-    const semSubs = (subs || []).filter((s) => (s.exams?.semester || 'Sem 1') === activePortfolioSem);
-    const filedSet = new Set((filedItems || []).map((i) => i.submission_id));
+    const filedSubmissionIds = new Set((allFiledItems || []).map((i) => i.submission_id).filter(Boolean));
+    const dbSemFiledItems = (allFiledItems || []).filter((i) => (i.semester || 'Sem 1') === activePortfolioSem);
 
-    const readyToFile = semSubs.filter((s) => s.verify_status === 'DISAHKAN_PVS' && !filedSet.has(s.id));
-    const stillPending = semSubs.filter((s) => s.verify_status !== 'DISAHKAN_PVS');
+    // Gabungkan dokumen tambahan tempatan (jika jadual DB belum benarkan submission_id NULL) tanpa duplikasi
+    const dbUrls = new Set(dbSemFiledItems.map((i) => getPortfolioItemDisplayInfo(i).fileUrl).filter(Boolean));
+    const mergedSemItemsByType = {};
+    ['UMUM_KBS', 'CORE_JPK', 'TEKNIKAL_JPK'].forEach((pt) => {
+        const fromDb = dbSemFiledItems.filter((i) => i.portfolio_type === pt);
+        const fromLocal = loadLocalCustomDocs(studentProfile.ic_number, activePortfolioSem, pt)
+            .filter((ld) => !ld.custom_file_url || !dbUrls.has(ld.custom_file_url));
+        mergedSemItemsByType[pt] = [...fromDb, ...fromLocal];
+    });
+
+    // Kertas yang telah lengkap disahkan PVS/PPD/PPL tetapi belum difailkan (termasuk jika semester kertas berbeza supaya tak terlepas pandang!)
+    const allUnfiledVerified = (subs || []).filter((s) =>
+        (s.verify_status === 'DISAHKAN_PVS' || s.verify_status === 'DISAHKAN_PPL') && !filedSubmissionIds.has(s.id)
+    );
+    const readyThisSem = allUnfiledVerified.filter((s) => (s.exams?.semester || activePortfolioSem) === activePortfolioSem);
+    const readyOtherSem = allUnfiledVerified.filter((s) => (s.exams?.semester || activePortfolioSem) !== activePortfolioSem);
+    const readyToFile = [...readyThisSem, ...readyOtherSem];
+
+    const stillPending = (subs || []).filter((s) =>
+        (s.exams?.semester || 'Sem 1') === activePortfolioSem &&
+        s.verify_status !== 'DISAHKAN_PVS' && s.verify_status !== 'DISAHKAN_PPL'
+    );
 
     const inboxEl = document.getElementById('portfolio-verified-inbox');
     if (!readyToFile.length) {
@@ -2951,25 +3118,74 @@ async function loadPortfolioShelfData() {
         readyToFile.forEach((r) => {
             const ex = r.exams || {};
             const code = ex.subject_code || '';
-            const pType = (code.toUpperCase().includes('Z-009') || code.toUpperCase().startsWith('NCS') || String(ex.paper_code || '').toUpperCase().startsWith('Z-009')) ? 'CORE_JPK' : 'UMUM_KBS';
+            const exSem = ex.semester || activePortfolioSem;
+            const autoType = detectPortfolioTypeForExam(ex);
+            const isOtherSem = exSem !== activePortfolioSem;
+
             const div = document.createElement('div');
             div.className = 'inbox-item';
             div.innerHTML = `
-                <div>
-                    <strong style="font-size:13px;">${escapeHtml(code)} — ${escapeHtml(ex.title || 'Penilaian')} (${escapeHtml(ex.paper_code || '-')})</strong>
-                    <div style="font-size:12px;color:var(--gh-muted);">Markah: <strong>${r.percentage || 0}% (${escapeHtml(r.result_label || 'LULUS')})</strong> • ✓ Disahkan PS &amp; PVS</div>
+                <div style="flex:1;min-width:210px;">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                        <strong style="font-size:13px;">${escapeHtml(code)} — ${escapeHtml(ex.title || 'Penilaian')} (${escapeHtml(ex.paper_code || '-')})</strong>
+                        ${isOtherSem ? `<span style="font-size:11px;font-weight:800;background:#dbeafe;color:#1e40af;padding:1px 8px;border-radius:999px;">Kertas ${escapeHtml(exSem)}</span>` : ''}
+                    </div>
+                    <div style="font-size:12px;color:var(--gh-muted);margin-top:2px;">
+                        Markah: <strong>${r.percentage ?? 0}% (${escapeHtml(r.result_label || 'LULUS')})</strong> • ✓ Lengkap Disahkan
+                    </div>
                 </div>
-                <button type="button" class="btn btn-sm btn-primary">📁 Masukkan ke Portfolio</button>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                    <select class="sel-target-book" style="padding:5px 8px;font-size:12px;font-weight:700;border:1px solid #cbd5e1;border-radius:6px;background:#fff;">
+                        <option value="UMUM_KBS" ${autoType === 'UMUM_KBS' ? 'selected' : ''}>📘 Set 1: Subjek Umum</option>
+                        <option value="CORE_JPK" ${autoType === 'CORE_JPK' ? 'selected' : ''}>📗 Set 2: Core Abilities</option>
+                        <option value="TEKNIKAL_JPK" ${autoType === 'TEKNIKAL_JPK' ? 'selected' : ''}>📙 Set 3: Teknikal (${escapeHtml(studentProfile.course_code || 'NOSS')})</option>
+                    </select>
+                    <button type="button" class="btn btn-sm btn-primary btn-file-now">📁 Masukkan ke Fail (${escapeHtml(activePortfolioSem)})</button>
+                </div>
             `;
-            div.querySelector('button').addEventListener('click', async () => {
-                const { error } = await supabaseClient.from('portfolio_items').insert({
+
+            div.querySelector('.btn-file-now').addEventListener('click', async (ev) => {
+                const btn = ev.currentTarget;
+                const chosenType = div.querySelector('.sel-target-book').value;
+                const currentList = mergedSemItemsByType[chosenType] || [];
+                btn.disabled = true;
+                btn.textContent = '⏳ Memfailkan...';
+
+                let payload = {
                     student_ic: studentProfile.ic_number,
                     submission_id: r.id,
-                    portfolio_type: pType,
+                    portfolio_type: chosenType,
                     semester: activePortfolioSem,
-                    subject_code: code
-                });
-                if (error) { showAlert(error.message); return; }
+                    subject_code: code,
+                    item_kind: 'ASSESSMENT',
+                    sort_order: currentList.length + 1
+                };
+
+                let insRes = null;
+                for (let att = 0; att < 5; att++) {
+                    insRes = await supabaseClient.from('portfolio_items').insert(payload).select().maybeSingle();
+                    if (!insRes.error) break;
+                    const mCol = String(insRes.error.message || '').match(/Could not find the '([^']+)' column/i)
+                              || String(insRes.error.message || '').match(/column "([^"]+)" of relation "portfolio_items" does not exist/i);
+                    if (mCol && mCol[1] in payload) { delete payload[mCol[1]]; continue; }
+                    break;
+                }
+                if (insRes?.error) {
+                    btn.disabled = false;
+                    btn.textContent = `📁 Masukkan ke Fail (${activePortfolioSem})`;
+                    showAlert('Gagal memfailkan kertas: ' + insRes.error.message);
+                    return;
+                }
+                if (insRes?.data?.id) {
+                    const ord = getLocalPortfolioOrder(chosenType, activePortfolioSem);
+                    if (!ord.includes(String(insRes.data.id))) {
+                        ord.push(String(insRes.data.id));
+                        saveLocalPortfolioOrder(chosenType, activePortfolioSem, ord);
+                    }
+                } else {
+                    try { localStorage.setItem('sas_eportfolio_sync_ts', String(Date.now())); } catch (_) {}
+                }
+                showAlert(`✓ Kertas ${code} telah dimasukkan ke dalam Isi Kandungan Fail (${activePortfolioSem})!`, 'success');
                 await loadPortfolioShelfData();
             });
             inboxEl.appendChild(div);
@@ -2982,81 +3198,351 @@ async function loadPortfolioShelfData() {
     } else {
         pendingStrip.innerHTML = `<strong>⏳ Dalam Proses Pengesahan (${stillPending.length} kertas):</strong> ` +
             stillPending.map((p) => {
-                const st = p.verify_status === 'DISAHKAN_PS' ? 'Menunggu PVS' : 'Menunggu PS';
+                const st = p.verify_status === 'DISAHKAN_PS' ? 'Menunggu PVS/PPD' : 'Menunggu PS/PP';
                 return `<span style="display:inline-block;background:#fff;border:1px solid #e5c76b;padding:1px 8px;border-radius:999px;margin:2px;">🔒 ${escapeHtml(p.exams?.subject_code || '')} ${escapeHtml(p.exams?.title || '')} (${st})</span>`;
             }).join(' ');
     }
 
-    const umumCount = (filedItems || []).filter((i) => i.portfolio_type === 'UMUM_KBS').length;
-    const coreCount = (filedItems || []).filter((i) => i.portfolio_type === 'CORE_JPK').length;
-    const tekCount = (filedItems || []).filter((i) => i.portfolio_type === 'TEKNIKAL_JPK').length;
+    // Bina 3 Kad Buku Kulit Keras Lengkap Dengan Senarai Isi Kandungan (Drag & Drop) & Butang "+"
+    const bookConfigs = [
+        {
+            type: 'UMUM_KBS',
+            headClass: 'book-head-umum',
+            topLeft: 'SET 1 • SUBJEK UMUM',
+            topRight: 'LAMPIRAN "D1C(a)"',
+            topColor: 'color:#82071e;',
+            title: '📘 Fail Kulit Keras Subjek Umum',
+            titleColor: '',
+            sub: `Pengesahan PS & PVS • ${activePortfolioSem}`,
+            btnClass: 'btn-accent',
+            btnLabel: '📖 Buka & Selak Buku e-Portfolio'
+        },
+        {
+            type: 'CORE_JPK',
+            headClass: 'book-head-core',
+            topLeft: 'SET 2 • CORE ABILITIES',
+            topRight: 'Z-009 JPK',
+            topColor: 'opacity:0.9;',
+            title: '📗 Portfolio Core Abilities',
+            titleColor: 'color:#fff;',
+            sub: `Pengesahan PP & PPD • ${activePortfolioSem}`,
+            btnClass: 'btn-outline',
+            btnLabel: '📖 Buka Buku Core Abilities'
+        },
+        {
+            type: 'TEKNIKAL_JPK',
+            headClass: 'book-head-tek',
+            topLeft: 'SET 3 • TEKNIKAL NOSS',
+            topRight: studentProfile.course_code || 'NOSS',
+            topColor: 'opacity:0.9;',
+            title: '📙 Portfolio Pembangunan Kemahiran',
+            titleColor: 'color:#fff;',
+            sub: `${studentProfile.course_code || 'NOSS'} • ${activePortfolioSem}`,
+            btnClass: 'btn-outline',
+            btnLabel: '📖 Buka Buku Teknikal'
+        }
+    ];
 
+    const shelfEl = document.getElementById('portfolio-books-shelf');
+    shelfEl.innerHTML = '';
     const semEnc = encodeURIComponent(activePortfolioSem);
-    document.getElementById('portfolio-books-shelf').innerHTML = `
-        <div class="book-card">
-            <div>
-                <div class="book-head-umum">
-                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:#82071e;">
-                        <span>SET 1 • SUBJEK UMUM</span><span>LAMPIRAN "D1C(a)"</span>
-                    </div>
-                    <h3 style="margin:6px 0 2px;font-size:15px;">📘 Fail Kulit Keras Subjek Umum</h3>
-                    <div style="font-size:12px;color:var(--gh-muted);">Pengesahan PS &amp; PVS • ${escapeHtml(activePortfolioSem)}</div>
-                </div>
-                <div class="panel-body">
-                    <div style="font-weight:700;font-size:13px;margin-bottom:6px;">${umumCount} Kertas Penilaian Difailkan</div>
-                    <div style="font-size:12px;color:var(--gh-muted);">Klik di bawah untuk menyelak buku kulit keras e-Portfolio anda atau mencetak keseluruhan fail.</div>
-                </div>
-            </div>
-            <div style="padding:0 16px 16px;">
-                <a href="eportfolio.html?sem=${semEnc}&type=UMUM_KBS" target="_blank" class="btn btn-accent" style="width:100%;box-sizing:border-box;">
-                    📖 Buka &amp; Selak Buku e-Portfolio
-                </a>
-            </div>
-        </div>
 
-        <div class="book-card">
-            <div>
-                <div class="book-head-core">
-                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:0.9;">
-                        <span>SET 2 • CORE ABILITIES</span><span>Z-009 JPK</span>
-                    </div>
-                    <h3 style="margin:6px 0 2px;font-size:15px;color:#fff;">📗 Portfolio Core Abilities</h3>
-                    <div style="font-size:12px;opacity:0.85;">${escapeHtml(activePortfolioSem)}</div>
-                </div>
-                <div class="panel-body">
-                    <div style="font-weight:700;font-size:13px;margin-bottom:6px;">${coreCount} Evidens Difailkan</div>
-                    <div style="font-size:12px;color:var(--gh-muted);">Rak simpanan rasmi Core Abilities sepanjang tempoh latihan.</div>
-                </div>
-            </div>
-            <div style="padding:0 16px 16px;">
-                <a href="eportfolio.html?sem=${semEnc}&type=CORE_JPK" target="_blank" class="btn btn-outline" style="width:100%;box-sizing:border-box;">
-                    📖 Buka Buku Core Abilities
-                </a>
-            </div>
-        </div>
+    bookConfigs.forEach((cfg) => {
+        const rawList = mergedSemItemsByType[cfg.type] || [];
+        let orderedList = sortPortfolioItemsForBook(rawList, cfg.type, activePortfolioSem);
 
-        <div class="book-card">
+        const card = document.createElement('div');
+        card.className = 'book-card';
+        card.innerHTML = `
             <div>
-                <div class="book-head-tek">
-                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;opacity:0.9;">
-                        <span>SET 3 • TEKNIKAL NOSS</span><span>${escapeHtml(studentProfile.course_code || 'NOSS')}</span>
+                <div class="${cfg.headClass}">
+                    <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:800;${cfg.topColor}">
+                        <span>${escapeHtml(cfg.topLeft)}</span><span>${escapeHtml(cfg.topRight)}</span>
                     </div>
-                    <h3 style="margin:6px 0 2px;font-size:15px;color:#fff;">📙 Portfolio Pembangunan Kemahiran</h3>
-                    <div style="font-size:12px;opacity:0.85;">${escapeHtml(studentProfile.course_code || 'NOSS')} • ${escapeHtml(activePortfolioSem)}</div>
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;">
+                        <div>
+                            <h3 style="margin:0 0 2px;font-size:15px;${cfg.titleColor}">${cfg.title}</h3>
+                            <div style="font-size:12px;opacity:0.86;">${escapeHtml(cfg.sub)}</div>
+                        </div>
+                        <button type="button" class="btn-plus-doc" title="Klik + untuk muat naik Maklumat Pendaftaran, RPK, Jadual atau Dokumen Lain">+ Tambah</button>
+                    </div>
                 </div>
                 <div class="panel-body">
-                    <div style="font-weight:700;font-size:13px;margin-bottom:6px;">${tekCount} Evidens Difailkan</div>
-                    <div style="font-size:12px;color:var(--gh-muted);">Slot fail penilaian pengetahuan program ${escapeHtml(studentProfile.course_code || '-')}.</div>
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong style="font-size:12.5px;">📑 Isi Kandungan Fail (${orderedList.length} Item)</strong>
+                        <button type="button" class="btn btn-sm btn-outline btn-add-extra-inline" style="padding:2px 8px;font-size:11px;">+ Muat Naik Maklumat</button>
+                    </div>
+                    <div style="font-size:11px;color:var(--gh-muted);margin-top:2px;">
+                        Seret <strong>⠿</strong> atau klik <strong>▲ ▼</strong> untuk susun urutan halaman dalam buku fail.
+                    </div>
+                    <div class="toc-list-wrap"></div>
                 </div>
             </div>
             <div style="padding:0 16px 16px;">
-                <a href="eportfolio.html?sem=${semEnc}&type=TEKNIKAL_JPK" target="_blank" class="btn btn-outline" style="width:100%;box-sizing:border-box;">
-                    📖 Buka Buku Teknikal
+                <a href="eportfolio.html?sem=${semEnc}&type=${cfg.type}" target="_blank" class="btn ${cfg.btnClass}" style="width:100%;box-sizing:border-box;">
+                    ${cfg.btnLabel}
                 </a>
             </div>
-        </div>
-    `;
+        `;
+
+        card.querySelector('.btn-plus-doc').addEventListener('click', () => openCustomDocModal(cfg.type));
+        card.querySelector('.btn-add-extra-inline').addEventListener('click', () => openCustomDocModal(cfg.type));
+
+        const tocWrap = card.querySelector('.toc-list-wrap');
+
+        const renderTocRows = () => {
+            tocWrap.innerHTML = '';
+            if (!orderedList.length) {
+                tocWrap.innerHTML = `
+                    <div style="padding:14px 10px;border:1px dashed #cbd5e1;border-radius:7px;text-align:center;font-size:11.5px;color:#64748b;margin-top:4px;">
+                        Belum ada kandungan difailkan.<br>Klik <strong>+ Tambah</strong> untuk muat naik Maklumat Pendaftaran / RPK, atau masukkan kertas yang telah disahkan dari Peti Masuk di atas.
+                    </div>`;
+                return;
+            }
+
+            let dragIdx = null;
+            orderedList.forEach((item, idx) => {
+                const info = getPortfolioItemDisplayInfo(item);
+                const row = document.createElement('div');
+                row.className = 'toc-row-item';
+                row.draggable = true;
+                row.innerHTML = `
+                    <span class="toc-drag-grip" title="Seret naik / turun untuk ubah susunan dalam buku fail">⠿</span>
+                    <span class="toc-num-badge">${idx + 1}</span>
+                    <div style="flex:1;min-width:0;">
+                        <div style="font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escapeHtml(info.title)}">
+                            ${info.isCustom ? '📎 ' : '📄 '}${escapeHtml(info.title)}
+                        </div>
+                        <div style="font-size:10.5px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                            ${escapeHtml(info.subtitle)}
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:3px;flex-shrink:0;">
+                        ${info.fileUrl ? `<a href="${escapeHtml(info.fileUrl)}" target="_blank" rel="noopener" class="toc-arrow-btn" title="Buka Fail Lampiran" style="text-decoration:none;">↗</a>` : ''}
+                        <button type="button" class="toc-arrow-btn btn-up" ${idx === 0 ? 'disabled' : ''} title="Naikkan ke atas">▲</button>
+                        <button type="button" class="toc-arrow-btn btn-dn" ${idx === orderedList.length - 1 ? 'disabled' : ''} title="Turunkan ke bawah">▼</button>
+                        <button type="button" class="toc-arrow-btn btn-rm" title="Keluarkan daripada fail" style="color:#cf222e;border-color:#fecaca;">✕</button>
+                    </div>
+                `;
+
+                const moveItem = async (fromI, toI) => {
+                    if (fromI === toI || toI < 0 || toI >= orderedList.length) return;
+                    const [moved] = orderedList.splice(fromI, 1);
+                    orderedList.splice(toI, 0, moved);
+                    renderTocRows();
+                    await persistNewPortfolioOrder(cfg.type, activePortfolioSem, orderedList);
+                };
+
+                row.querySelector('.btn-up').addEventListener('click', () => moveItem(idx, idx - 1));
+                row.querySelector('.btn-dn').addEventListener('click', () => moveItem(idx, idx + 1));
+                row.querySelector('.btn-rm').addEventListener('click', async () => {
+                    const msg = info.isCustom
+                        ? `Padam dokumen "${info.title}" daripada fail portfolio ini?`
+                        : `Keluarkan kertas "${info.title}" kembali ke Peti Masuk?`;
+                    if (!window.confirm(msg)) return;
+                    if (item._local_custom || String(item.id).startsWith('local_cdoc_')) {
+                        const curLocal = loadLocalCustomDocs(studentProfile.ic_number, activePortfolioSem, cfg.type)
+                            .filter((d) => String(d.id) !== String(item.id));
+                        saveLocalCustomDocs(studentProfile.ic_number, activePortfolioSem, cfg.type, curLocal);
+                    } else {
+                        await supabaseClient.from('portfolio_items').delete().eq('id', item.id);
+                    }
+                    const nextOrd = getLocalPortfolioOrder(cfg.type, activePortfolioSem).filter((id) => id !== String(item.id));
+                    saveLocalPortfolioOrder(cfg.type, activePortfolioSem, nextOrd);
+                    await loadPortfolioShelfData();
+                });
+
+                row.addEventListener('dragstart', (e) => {
+                    dragIdx = idx;
+                    row.classList.add('is-dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                });
+                row.addEventListener('dragend', () => {
+                    dragIdx = null;
+                    row.classList.remove('is-dragging');
+                    tocWrap.querySelectorAll('.toc-row-item').forEach((el) => el.classList.remove('drag-over-top', 'drag-over-bot'));
+                });
+                row.addEventListener('dragover', (e) => {
+                    if (dragIdx === null || dragIdx === idx) return;
+                    e.preventDefault();
+                    const rect = row.getBoundingClientRect();
+                    const isTop = (e.clientY - rect.top) < rect.height / 2;
+                    row.classList.toggle('drag-over-top', isTop);
+                    row.classList.toggle('drag-over-bot', !isTop);
+                });
+                row.addEventListener('dragleave', () => row.classList.remove('drag-over-top', 'drag-over-bot'));
+                row.addEventListener('drop', async (e) => {
+                    e.preventDefault();
+                    row.classList.remove('drag-over-top', 'drag-over-bot');
+                    if (dragIdx === null || dragIdx === idx) return;
+                    const rect = row.getBoundingClientRect();
+                    const dropBefore = (e.clientY - rect.top) < rect.height / 2;
+                    let targetI = dropBefore ? idx : idx + 1;
+                    if (dragIdx < targetI) targetI -= 1;
+                    const fromI = dragIdx;
+                    dragIdx = null;
+                    await moveItem(fromI, targetI);
+                });
+
+                tocWrap.appendChild(row);
+            });
+        };
+
+        renderTocRows();
+        shelfEl.appendChild(card);
+    });
 }
+
+// Pengawal Modal "+" Tambah Maklumat / Dokumen Portfolio (Maklumat Pendaftaran, RPK, CPC, dll.)
+function openCustomDocModal(defaultBookType = 'UMUM_KBS') {
+    document.getElementById('cdoc-book-type').value = defaultBookType;
+    document.getElementById('cdoc-category').value = 'MAKLUMAT PENDAFTARAN';
+    document.getElementById('cdoc-title').value = 'Maklumat Pendaftaran Pelajar';
+    document.getElementById('cdoc-file-inp').value = '';
+    document.getElementById('cdoc-gdrive-url').value = '';
+    document.getElementById('cdoc-note').value = '';
+    document.getElementById('cdoc-err-msg').classList.add('hidden');
+    document.getElementById('custom-doc-modal').classList.remove('hidden');
+}
+
+document.getElementById('cdoc-category')?.addEventListener('change', (e) => {
+    const mapTitle = {
+        'MAKLUMAT PENDAFTARAN': 'Maklumat Pendaftaran Pelajar',
+        'REKOD PENILAIAN KUMULATIF (RPK)': `Rekod Penilaian Kumulatif (RPK) — ${activePortfolioSem}`,
+        'CARTA PROFIL KOMPETENSI (CPC)': `Carta Profil Kompetensi (${studentProfile?.course_code || 'NOSS'})`,
+        'JADUAL WAKTU LATIHAN': `Jadual Waktu Latihan — ${activePortfolioSem}`,
+        'SLIP KEPUTUSAN / TRANSKRIP': `Slip Keputusan Penilaian — ${activePortfolioSem}`,
+        'SURAT / SIJIL SOKONGAN': 'Surat Pengesahan / Sijil Sokongan',
+        'LAIN-LAIN DOKUMEN': ''
+    };
+    const tInp = document.getElementById('cdoc-title');
+    if (tInp && mapTitle[e.target.value] !== undefined) tInp.value = mapTitle[e.target.value];
+});
+
+document.getElementById('btn-close-cdoc')?.addEventListener('click', () => document.getElementById('custom-doc-modal').classList.add('hidden'));
+document.getElementById('btn-cancel-cdoc')?.addEventListener('click', () => document.getElementById('custom-doc-modal').classList.add('hidden'));
+
+document.getElementById('btn-save-cdoc')?.addEventListener('click', async () => {
+    if (!studentProfile) return;
+    const bookType = document.getElementById('cdoc-book-type').value;
+    const category = document.getElementById('cdoc-category').value;
+    const title = document.getElementById('cdoc-title').value.trim();
+    const file = document.getElementById('cdoc-file-inp').files?.[0];
+    const gdriveUrl = document.getElementById('cdoc-gdrive-url').value.trim();
+    const note = document.getElementById('cdoc-note').value.trim();
+    const errEl = document.getElementById('cdoc-err-msg');
+
+    const showErr = (m) => { errEl.textContent = m; errEl.classList.remove('hidden'); };
+    if (!title) { showErr('Sila masukkan Tajuk Dalam Isi Kandungan Fail.'); return; }
+    if (!file && !gdriveUrl) { showErr('Sila pilih fail dokumen (PDF/Gambar/Word/Excel) atau masukkan pautan Google Drive.'); return; }
+
+    const btn = document.getElementById('btn-save-cdoc');
+    btn.disabled = true;
+    btn.textContent = '⏳ Memuat naik dokumen...';
+
+    try {
+        let finalUrl = gdriveUrl;
+        let finalMime = 'text/uri-list';
+
+        if (file) {
+            let uploadBlob = file;
+            finalMime = file.type || 'application/octet-stream';
+            let ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
+
+            if (finalMime.startsWith('image/')) {
+                const { dataUrl } = await compressImageToDataUrl(file, 1500, 0.84);
+                uploadBlob = dataUrlToBlob(dataUrl);
+                finalMime = 'image/jpeg';
+                ext = 'jpg';
+            }
+            const safePath = `portfolio_pelajar/${studentProfile.ic_number}_${activePortfolioSem.replace(/\s+/g, '')}_${Date.now()}.${ext}`;
+            const { error: stErr } = await supabaseClient.storage
+                .from('evidens-sas')
+                .upload(safePath, uploadBlob, { contentType: finalMime, upsert: true });
+            if (stErr) throw new Error('Gagal memuat naik fail ke storan: ' + stErr.message);
+            finalUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(safePath).data.publicUrl;
+        }
+
+        const packedFallbackCode = '__CDOC__:' + JSON.stringify({ cat: category, title, url: finalUrl, mime: finalMime, note });
+
+        let payload = {
+            student_ic: studentProfile.ic_number,
+            submission_id: null,
+            portfolio_type: bookType,
+            semester: activePortfolioSem,
+            subject_code: packedFallbackCode,
+            item_kind: 'CUSTOM_DOC',
+            custom_category: category,
+            custom_title: title,
+            custom_file_url: finalUrl,
+            custom_file_mime: finalMime,
+            custom_note: note || null,
+            sort_order: 1
+        };
+
+        let insRes = null;
+        for (let att = 0; att < 8; att++) {
+            insRes = await supabaseClient.from('portfolio_items').insert(payload).select().maybeSingle();
+            if (!insRes.error) break;
+            const msg = String(insRes.error.message || '');
+            const mCol = msg.match(/Could not find the '([^']+)' column/i)
+                      || msg.match(/column "([^"]+)" of relation "portfolio_items" does not exist/i);
+            if (mCol && mCol[1] in payload) { delete payload[mCol[1]]; continue; }
+            break;
+        }
+
+        let newItemId = insRes?.data?.id ? String(insRes.data.id) : '';
+        if (insRes?.error) {
+            // Sandaran Kalis-Ralat: Jika kekangan NOT NULL submission_id di DB belum dibuka, simpan metadata dokumen dalam storan pelayar supaya tetap muncul dalam fail!
+            const localId = `local_cdoc_${Date.now()}`;
+            const localList = loadLocalCustomDocs(studentProfile.ic_number, activePortfolioSem, bookType);
+            localList.unshift({
+                id: localId,
+                _local_custom: true,
+                student_ic: studentProfile.ic_number,
+                portfolio_type: bookType,
+                semester: activePortfolioSem,
+                subject_code: packedFallbackCode,
+                item_kind: 'CUSTOM_DOC',
+                custom_category: category,
+                custom_title: title,
+                custom_file_url: finalUrl,
+                custom_file_mime: finalMime,
+                custom_note: note || null,
+                created_at: new Date().toISOString()
+            });
+            saveLocalCustomDocs(studentProfile.ic_number, activePortfolioSem, bookType, localList);
+            newItemId = localId;
+        }
+
+        if (newItemId) {
+            // Letakkan dokumen seperti Maklumat Pendaftaran / RPK di bahagian hadapan jika ia kategori pendaftaran/RPK, atau di hujung jika lain-lain
+            const ord = getLocalPortfolioOrder(bookType, activePortfolioSem).filter((id) => id !== newItemId);
+            if (['MAKLUMAT PENDAFTARAN', 'REKOD PENILAIAN KUMULATIF (RPK)', 'CARTA PROFIL KOMPETENSI (CPC)'].includes(category)) {
+                ord.unshift(newItemId);
+            } else {
+                ord.push(newItemId);
+            }
+            saveLocalPortfolioOrder(bookType, activePortfolioSem, ord);
+        }
+
+        document.getElementById('custom-doc-modal').classList.add('hidden');
+        showAlert(`✓ "${title}" berjaya dimasukkan ke dalam Isi Kandungan Fail!`, 'success');
+        await loadPortfolioShelfData();
+    } catch (err) {
+        showErr(err.message || 'Ralat menyimpan dokumen.');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = '💾 Simpan & Masukkan ke Kandungan Fail';
+    }
+});
+
+// Auto-segar Rak e-Portfolio jika pelajar mengubah susunan kandungan dari tab buku eportfolio.html
+window.addEventListener('storage', (e) => {
+    if (e.key === 'sas_eportfolio_sync_ts' && !document.getElementById('subview-portfolio')?.classList.contains('hidden')) {
+        loadPortfolioShelfData();
+    }
+});
 
 document.getElementById('btn-ty-home').addEventListener('click', async () => {
     showMainView(viewList);
