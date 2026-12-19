@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Portal Pelajar &amp; e-Portfolio | Sistem Penilaian SAS</title>
+    <script>
+        // Enjin Auto-Skala Skrin Pintar: Mengekalkan susun atur (layout) penuh secara proporsional pada skrin kecil / tablet / telefon 9:16 tanpa berterabur!
+        (function initSasViewportAutoScale() {
+            var MIN_LAYOUT_W = 1040;
+            function syncViewportScale() {
+                var vp = document.querySelector('meta[name="viewport"]');
+                if (!vp) {
+                    vp = document.createElement('meta');
+                    vp.name = 'viewport';
+                    document.head.appendChild(vp);
+                }
+                var screenW = Math.min(window.screen ? window.screen.width : window.innerWidth, window.outerWidth || window.innerWidth) || window.innerWidth;
+                // Jika dibuka dalam telefon / tab menegak (9:16) yang lebih sempit daripada lebar susun atur, skalakan halaman secara penuh & benarkan pinch-zoom
+                if (screenW > 0 && screenW < MIN_LAYOUT_W) {
+                    var scale = Math.max(0.28, Math.round((screenW / MIN_LAYOUT_W) * 1000) / 1000);
+                    vp.setAttribute('content', 'width=' + MIN_LAYOUT_W + ', initial-scale=' + scale + ', minimum-scale=0.25, maximum-scale=3.0, user-scalable=yes');
+                } else {
+                    vp.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes');
+                }
+            }
+            syncViewportScale();
+            window.addEventListener('orientationchange', function() { setTimeout(syncViewportScale, 120); });
+        })();
+    </script>
+
+    <link rel="stylesheet" href="css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+    <style>
+        :root {
+            --gh-bg: #ffffff;
+            --gh-bg-subtle: #f6f8fa;
+            --gh-border: #d0d7de;
+            --gh-border-muted: #d8dee4;
+            --gh-text: #1f2328;
+            --gh-muted: #656d76;
+            --gh-green: #1f883d;
+            --gh-green-hover: #1a7f37;
+            --gh-accent: #0969da;
+            --gh-danger: #cf222e;
+            --gh-tab-active: #fd8c73;
+        }
+
+        body {
+            display: block; padding: 0; margin: 0; background: #f6f8fa; color: var(--gh-text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+            font-size: 14px; line-height: 1.5;
+        }
+        body.exam-desk-bg { background: #475569; }
+
+        .anti-copy { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .allow-input { -webkit-user-select: text !important; user-select: text !important; }
+
+        .gh-header { background: #fff; border-bottom: 1px solid var(--gh-border); padding: 12px 20px; }
+        .gh-header-inner { max-width: 1060px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        .gh-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+        .gh-brand svg, .gh-brand .org, .gh-brand .slash { color: var(--gh-muted); }
+        .gh-brand .repo { font-weight: 600; color: var(--gh-text); }
+        .gh-pill { font-size: 12px; font-weight: 600; color: var(--gh-muted); border: 1px solid var(--gh-border); border-radius: 999px; padding: 1px 9px; background: var(--gh-bg-subtle); }
+        .gh-user-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--gh-muted); }
+
+        .btn {
+            width: auto; padding: 6px 13px; font-size: 13px; font-weight: 600; border-radius: 6px; line-height: 20px;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none;
+        }
+        .btn-sm { padding: 4px 9px; font-size: 12px; }
+        .btn-primary { background: var(--gh-green); color: #fff; border: 1px solid rgba(31,35,40,0.15); }
+        .btn-primary:hover:not(:disabled) { background: var(--gh-green-hover); }
+        .btn-accent { background: var(--gh-accent); color: #fff; border: 1px solid rgba(31,35,40,0.15); }
+        .btn-outline { background: #fff; color: var(--gh-text); border: 1px solid var(--gh-border); }
+        .btn-outline:hover:not(:disabled) { background: var(--gh-bg-subtle); }
+        .btn-danger-outline { background: #fff; color: var(--gh-danger); border: 1px solid var(--gh-border); }
+        .btn-danger-outline:hover:not(:disabled) { background: var(--gh-danger); color: #fff; border-color: var(--gh-danger); }
+
+        .container { max-width: 1020px; margin: 20px auto; padding: 0 16px 56px; }
+
+        /* Tab Utama Pelajar */
+        .student-nav { display: flex; gap: 8px; border-bottom: 1px solid var(--gh-border); margin-bottom: 18px; overflow-x: auto; }
+        .st-tab-btn {
+            background: transparent; border: none; border-bottom: 2px solid transparent; padding: 9px 14px;
+            font-size: 13.5px; font-weight: 600; color: var(--gh-text); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap;
+        }
+        .st-tab-btn.active { border-bottom-color: var(--gh-tab-active); color: #000; }
+        .badge-count { background: #cf222e; color: #fff; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 999px; }
+
+        .panel { background: #fff; border: 1px solid var(--gh-border); border-radius: 8px; overflow: hidden; margin-bottom: 18px; }
+        .panel-header { background: var(--gh-bg-subtle); border-bottom: 1px solid var(--gh-border); padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+        .panel-header h2, .panel-header h3 { font-size: 14px; font-weight: 600; margin: 0; }
+        .panel-body { padding: 16px; }
+
+        .info-bar { display: flex; flex-wrap: wrap; gap: 16px; padding: 14px 16px; font-size: 13px; color: var(--gh-muted); }
+        .info-bar strong { color: var(--gh-text); }
+
+        .exam-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--gh-border-muted); }
+        .exam-row:last-child { border-bottom: none; }
+        .exam-title { font-weight: 700; font-size: 14px; color: var(--gh-text); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .exam-meta { font-size: 12px; color: var(--gh-muted); margin-top: 3px; }
+        .status-done { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #dafbe1; color: #1a7f37; border: 1px solid rgba(26,127,55,0.2); }
+        .repeat-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; background: #fff8c5; color: #9a6700; border: 1px solid rgba(154,103,0,0.3); }
+
+        /* Rak 3 e-Portfolio */
+        .passport-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+        .passport-frame {
+            width: 68px; height: 86px; border: 2px solid var(--gh-border); border-radius: 6px;
+            background: #fff5f5; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0;
+        }
+        .passport-frame img { width: 100%; height: 100%; object-fit: cover; }
+        .inbox-box { background: #fffbdd; border: 1.5px solid #d4a72c; border-radius: 8px; padding: 14px 16px; margin-bottom: 18px; }
+        .inbox-item { background: #fff; border: 1px solid #e5c76b; border-radius: 6px; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+        .shelf-grid { display: grid; grid-template-columns: repeat(3, minmax(260px, 1fr)); gap: 16px; }
+        .book-card { background: #fff; border: 1px solid var(--gh-border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+        .toc-list-wrap { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-height: 310px; overflow-y: auto; padding-right: 2px; }
+        .toc-row-item {
+            display: flex; align-items: center; gap: 7px; padding: 7px 9px;
+            border: 1px solid #e2e8f0; border-radius: 7px; background: #f8fafc;
+            font-size: 12px; transition: background 0.15s, border-color 0.15s, transform 0.1s;
+        }
+        .toc-row-item:hover { background: #f0f8ff; border-color: #93c5fd; }
+        .toc-row-item.is-dragging { opacity: 0.45; border-style: dashed; border-color: #0969da; }
+        .toc-row-item.drag-over-top { box-shadow: 0 -3px 0 0 #0969da; }
+        .toc-row-item.drag-over-bot { box-shadow: 0 3px 0 0 #0969da; }
+        .toc-drag-grip { cursor: grab; color: #64748b; font-weight: 900; font-size: 14px; user-select: none; padding: 0 3px; }
+        .toc-drag-grip:active { cursor: grabbing; }
+        .toc-num-badge {
+            min-width: 22px; height: 22px; border-radius: 999px; background: #1e293b; color: #fff;
+            font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .toc-arrow-btn {
+            background: #fff; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px;
+            font-size: 10px; font-weight: 800; cursor: pointer; color: #334155; line-height: 1.2;
+        }
+        .toc-arrow-btn:hover:not(:disabled) { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
+        .toc-arrow-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .btn-plus-doc {
+            display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+            padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+            border: 1.5px solid rgba(0,0,0,0.18); background: #ffffff; color: #0f172a;
+            cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.08); transition: transform 0.1s, background 0.15s;
+        }
+        .btn-plus-doc:hover { background: #f0fdf4; border-color: #16a34a; color: #15803d; transform: translateY(-1px); }
+        .book-head-umum { background: linear-gradient(135deg, #ffeef0 0%, #fff8f8 100%); border-bottom: 1px solid #f5c2c7; padding: 14px 16px; }
+        .book-head-core { background: linear-gradient(135deg, #0a3069 0%, #0969da 100%); color: #fff; padding: 14px 16px; }
+        .book-head-tek { background: linear-gradient(135deg, #1f2328 0%, #424a53 100%); color: #fff; padding: 14px 16px; }
+
+        /* Skrin Peperiksaan Digital (Gaya Meja Kertas Fizikal A4 ILKBS) */
+        .exam-sticky-bar {
+            position: sticky; top: 0; z-index: 40; background: #1f2328; color: #fff;
+            padding: 12px 20px; margin-bottom: 24px;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+            box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+        }
+        .exam-sticky-inner {
+            width: 100%; max-width: 860px; margin: 0 auto;
+            display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+        }
+        .timer-badge { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 800; background: #32383f; color: #56d364; padding: 4px 12px; border-radius: 8px; }
+        .timer-badge.warning { background: #cf222e; color: #fff; }
+        .warn-pill { background: #cf222e; color: #fff; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 6px; }
+
+        .paper-q-block { padding: 10px 12px 16px; border-bottom: 1px dashed #e2e8f0; border-radius: 6px; transition: background 0.15s; }
+        .paper-q-block.unanswered-err { border: 2px solid #cf222e; background: #fff5f5; }
+
+        /* Kotak Snap Kamera Jawapan Bertulis Fizikal */
+        .camera-capture-box {
+            background: #f0f8ff; border: 1.5px dashed #0969da; border-radius: 10px; padding: 14px; text-align: center;
+            transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .camera-capture-box.drag-over-active {
+            background: #dbeafe; border: 2px solid #1d4ed8; box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.15);
+        }
+        .btn-snap-camera {
+            background: #0969da; color: #fff; border: none; border-radius: 8px; padding: 11px 18px;
+            font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+            box-shadow: 0 2px 6px rgba(9,105,218,0.25);
+        }
+        .snap-preview-wrap { margin-top: 12px; background: #dafbe1; border: 1px solid #82e596; border-radius: 8px; padding: 10px; }
+        .snap-preview-wrap img { max-height: 240px; max-width: 100%; border-radius: 6px; border: 1px solid var(--gh-border); background: #fff; display: block; margin: 0 auto 6px; }
+
+        /* Modal PIN & Overlay Anti-Curang */
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(31,35,40,0.65); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
+        .modal-box { background: #fff; width: 100%; max-width: 420px; border-radius: 10px; padding: 22px; border: 1px solid var(--gh-border); text-align: center; }
+        .anticheat-backdrop { position: fixed; inset: 0; background: rgba(130, 15, 25, 0.96); color: #fff; z-index: 80; display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+
+        .thankyou-box { max-width: 460px; margin: 60px auto; padding: 34px 26px; text-align: center; border: 1px solid var(--gh-border); border-radius: 10px; background: #fff; }
+
+        /* =========================================================================
+           TEMA KORPORAT RASMI SAS ILKBS CHEMBONG (NAVY & EMAS v4.7)
+           + AUTO-SKALA SKRIN (KEKAL SUSUN ATUR DESKTOP PADA TELEFON 9:16 & TABLET)
+           ========================================================================= */
+        :root {
+            --ilkbs-navy-dark: #071936;
+            --ilkbs-navy: #0d2b5b;
+            --ilkbs-navy-mid: #163e7a;
+            --ilkbs-blue: #1d5bbf;
+            --ilkbs-blue-soft: #eaf2ff;
+            --ilkbs-gold: #f5b82e;
+            --ilkbs-gold-dark: #d9970d;
+            --gh-bg: #ffffff;
+            --gh-bg-subtle: #f1f5fb;
+            --gh-border: #cdd9ea;
+            --gh-border-muted: #dfe7f2;
+            --gh-text: #0f172a;
+            --gh-muted: #52627a;
+            --gh-accent: #184e9e;
+            --gh-green: #15803d;
+            --gh-green-hover: #166534;
+        }
+
+        html {
+            background: #eef3fa;
+        }
+        body:not(.exam-desk-bg) {
+            background: linear-gradient(180deg, #e8f0fb 0%, #f4f7fc 260px, #eef3fa 100%);
+            min-height: 100vh;
+        }
+
+        /* HEADER NAVY KORPORAT + AKSEN JALUR EMAS */
+        .sas-slim-header,
+        .gh-header {
+            position: sticky !important;
+            top: 0;
+            z-index: 45;
+            background: linear-gradient(100deg, #071936 0%, #0d2b5b 52%, #133b77 100%) !important;
+            border-bottom: 3px solid var(--ilkbs-gold) !important;
+            padding: 8px 20px !important;
+            box-shadow: 0 4px 16px rgba(7, 25, 54, 0.24) !important;
+            color: #ffffff !important;
+        }
+        .sas-slim-inner,
+        .gh-header-inner {
+            max-width: 1420px;
+            margin: 0 auto;
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            gap: 12px !important;
+        }
+
+        .sas-brand-left {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 11px !important;
+            text-decoration: none !important;
+            color: #ffffff !important;
+            flex-shrink: 0;
+            padding-right: 14px;
+            border-right: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .sas-brand-logo-wrap {
+            width: 38px;
+            height: 38px;
+            border-radius: 999px;
+            background: #ffffff;
+            border: 2px solid var(--ilkbs-gold);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 3px;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            flex-shrink: 0;
+        }
+        .sas-brand-logo {
+            height: 29px !important;
+            width: auto !important;
+            object-fit: contain;
+        }
+        .sas-brand-txt {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.15;
+        }
+        .sas-brand-title {
+            font-size: 15.5px !important;
+            font-weight: 900 !important;
+            color: #ffffff !important;
+            letter-spacing: 0.3px !important;
+        }
+        .sas-brand-sub {
+            font-size: 11px !important;
+            font-weight: 600 !important;
+            color: #fcd34d !important;
+            letter-spacing: 0.2px;
+        }
+
+        /* NAVIGASI UTAMA DALAM HEADER NAVY */
+        .sas-global-nav {
+            display: flex !important;
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+            gap: 5px !important;
+            flex: 1;
+            justify-content: flex-start;
+            margin-left: 4px !important;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .sas-global-nav::-webkit-scrollbar { display: none; }
+
+        .sas-nav-pill {
+            color: rgba(255, 255, 255, 0.88) !important;
+            background: rgba(255, 255, 255, 0.05) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1) !important;
+            border-radius: 9px !important;
+            padding: 6px 12px !important;
+            font-size: 12.5px !important;
+            font-weight: 700 !important;
+            white-space: nowrap;
+        }
+        .sas-nav-pill:hover {
+            background: rgba(255, 255, 255, 0.15) !important;
+            color: #ffffff !important;
+            border-color: rgba(255, 255, 255, 0.25) !important;
+        }
+        .sas-nav-pill.active {
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%) !important;
+            color: #ffffff !important;
+            border-color: #60a5fa !important;
+            box-shadow: 0 2px 10px rgba(37, 99, 235, 0.45) !important;
+        }
+        .sas-step-circle {
+            background: rgba(255, 255, 255, 0.92) !important;
+            color: #0d2b5b !important;
+            border-color: transparent !important;
+            font-weight: 800 !important;
+        }
+        .sas-nav-pill.active .sas-step-circle {
+            background: var(--ilkbs-gold) !important;
+            color: #071936 !important;
+        }
+        .sas-nav-cnt {
+            background: rgba(255, 255, 255, 0.18) !important;
+            color: #ffffff !important;
+        }
+
+        /* KAD PROFIL & BUTANG LOG KELUAR IKON SAHAJA (KEMAS & TIDAK SESAK) */
+        .sas-user-right {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 8px !important;
+            flex-shrink: 0;
+            padding-left: 10px;
+            border-left: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .sas-profile-btn {
+            background: rgba(255, 255, 255, 0.1) !important;
+            border: 1px solid rgba(255, 255, 255, 0.22) !important;
+            color: #ffffff !important;
+            border-radius: 999px !important;
+            padding: 4px 12px 4px 5px !important;
+        }
+        .sas-profile-btn:hover {
+            background: rgba(255, 255, 255, 0.18) !important;
+            border-color: var(--ilkbs-gold) !important;
+        }
+        .sas-avatar-circle {
+            background: #ffffff !important;
+            color: #0d2b5b !important;
+            border: 1.5px solid var(--ilkbs-gold) !important;
+        }
+        .sas-prof-name-row {
+            color: #ffffff !important;
+            font-size: 12px !important;
+        }
+        .sas-prof-role-inline {
+            color: #fcd34d !important;
+        }
+        .sas-prof-email-row {
+            color: #cbd5e1 !important;
+        }
+
+        /* Butang Log Keluar Ikon Sahaja (Gold-Amber seperti tema lakaran, jimat ruang!) */
+        .sas-logout-icon-btn {
+            width: 36px !important;
+            height: 36px !important;
+            padding: 0 !important;
+            border-radius: 9px !important;
+            background: linear-gradient(135deg, #fbbf24 0%, #eab308 100%) !important;
+            color: #071936 !important;
+            border: 1px solid #fde047 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            cursor: pointer;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+            transition: transform 0.12s, background 0.15s, color 0.15s;
+        }
+        .sas-logout-icon-btn:hover {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+            color: #ffffff !important;
+            border-color: #fca5a5 !important;
+            transform: translateY(-1px);
+        }
+
+        /* RUANG UTAMA & BAR PILIHAN KUMPULAN GAYA KAD KORPORAT */
+        .gh-main {
+            background: transparent !important;
+            padding-top: 16px !important;
+        }
+        .group-selector-bar {
+            background: linear-gradient(135deg, #ffffff 0%, #f3f7ff 100%) !important;
+            border: 1px solid #c7d7ee !important;
+            border-radius: 12px !important;
+            padding: 12px 16px !important;
+            box-shadow: 0 4px 14px rgba(13, 43, 91, 0.06) !important;
+            align-items: center !important;
+        }
+        .group-icon-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 999px;
+            background: linear-gradient(135deg, #0d2b5b 0%, #1d5bbf 100%);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 3px 8px rgba(13, 43, 91, 0.22);
+        }
+        .btn-new-group-inline {
+            background: linear-gradient(135deg, #1d5bbf 0%, #154596 100%) !important;
+            color: #ffffff !important;
+            border: 1px solid #1e40af !important;
+            border-radius: 8px !important;
+            padding: 6px 14px !important;
+            box-shadow: 0 2px 6px rgba(29, 91, 191, 0.25);
+        }
+        .btn-new-group-inline:hover {
+            background: linear-gradient(135deg, #154596 0%, #0d2b5b 100%) !important;
+        }
+
+        /* TAB NAVIGASI FOLDER KORPORAT (NAVY AKTIF) */
+        .gh-nav,
+        .student-nav {
+            border-bottom: 2px solid #0d2b5b !important;
+            gap: 6px !important;
+            padding-bottom: 0 !important;
+            margin-bottom: 16px !important;
+        }
+        .tab-btn,
+        .st-tab-btn {
+            background: #e3ecf8 !important;
+            color: #1e3a6d !important;
+            border: 1px solid #c5d5ec !important;
+            border-bottom: none !important;
+            border-radius: 10px 10px 0 0 !important;
+            padding: 9px 16px !important;
+            font-weight: 700 !important;
+            font-size: 13px !important;
+            transition: all 0.15s ease;
+        }
+        .tab-btn:hover,
+        .st-tab-btn:hover {
+            background: #d2e2f7 !important;
+            color: #071936 !important;
+        }
+        .tab-btn.active,
+        .st-tab-btn.active {
+            background: linear-gradient(135deg, #071936 0%, #0d2b5b 100%) !important;
+            color: #ffffff !important;
+            border-color: #071936 !important;
+            box-shadow: 0 -2px 8px rgba(7, 25, 54, 0.15);
+        }
+
+        /* PANEL & KEPALA JADUAL NAVY GELAP (SEPERTI LAKARAN) */
+        .panel {
+            border: 1px solid #c9d8ec !important;
+            border-radius: 12px !important;
+            box-shadow: 0 6px 20px rgba(13, 43, 91, 0.06) !important;
+            background: #ffffff !important;
+        }
+        .panel-header {
+            background: linear-gradient(90deg, #f0f5fd 0%, #e4eefc 100%) !important;
+            border-bottom: 1px solid #c9d8ec !important;
+            padding: 12px 18px !important;
+        }
+        .panel-header h2,
+        .panel-header h3 {
+            color: #071936 !important;
+            font-weight: 800 !important;
+            font-size: 14.5px !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .panel-header h2::before {
+            content: "✓";
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: #0d2b5b;
+            color: var(--ilkbs-gold);
+            font-size: 12px;
+            font-weight: 900;
+            flex-shrink: 0;
+        }
+
+        /* Kotak Info Biru Lembut */
+        .panel-body > .desc {
+            background: #eaf2ff;
+            border: 1px solid #bfd6f9;
+            border-left: 4px solid #1d5bbf;
+            color: #0d2b5b !important;
+            padding: 9px 13px;
+            border-radius: 8px;
+            font-weight: 500;
+        }
+
+        /* Kepala Jadual Navy Rasmi (Kecuali di dalam kertas peperiksaan A4!) */
+        .table-wrap {
+            border: 1px solid #c7d6eb !important;
+            border-radius: 9px !important;
+            overflow-x: auto;
+        }
+        .table-wrap > table > thead > tr:first-child > th,
+        .prof-cat-table > thead > tr:first-child > th {
+            background: linear-gradient(180deg, #0d2b5b 0%, #092046 100%) !important;
+            color: #ffffff !important;
+            font-weight: 700 !important;
+            font-size: 12px !important;
+            border-bottom: 2px solid var(--ilkbs-gold) !important;
+            padding: 10px 10px !important;
+            letter-spacing: 0.15px;
+        }
+        .table-wrap > table > tbody > tr:nth-child(even) {
+            background-color: #f9fbff;
+        }
+        .table-wrap > table > tbody > tr:hover {
+            background-color: #eef5ff;
+        }
+
+        /* FOOTER KORPORAT SLIM MELENGKUNG (PENDIDIKAN • KEMAHIRAN • MASA DEPAN) */
+        .sas-corp-footer {
+            margin-top: 28px;
+            background: linear-gradient(95deg, #071936 0%, #0d2b5b 60%, #153e7e 100%);
+            border-top: 3px solid var(--ilkbs-gold);
+            color: rgba(255, 255, 255, 0.9);
+            padding: 10px 24px;
+            font-size: 12.5px;
+        }
+        .sas-corp-footer-inner {
+            max-width: 1420px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .sas-corp-motto {
+            font-family: Georgia, "Times New Roman", serif;
+            font-style: italic;
+            font-size: 14px;
+            color: #fde68a;
+            letter-spacing: 0.4px;
+        }
+        .sas-corp-right {
+            font-size: 11.5px;
+            color: #cbd5e1;
+            font-weight: 600;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div id="auth-guard" style="padding: 3rem; text-align: center; color: #656d76;">
+        Menyemak akses pelajar...
+    </div>
+
+    <!-- OVERLAY AMARAN ANTI-CURANG (TUKAR SKRIN / KELUAR PELAYAR) -->
+    <div id="anticheat-overlay" class="anticheat-backdrop hidden">
+        <div style="max-width: 420px; background: #a40e26; border: 2px solid #ff8182; border-radius: 14px; padding: 24px;">
+            <div style="font-size: 42px; margin-bottom: 8px;">⚠️</div>
+            <h2 style="margin: 0 0 8px; font-size: 19px;">AMARAN PELANGGARAN PEPERIKSAAN!</h2>
+            <p style="font-size: 13px; opacity: 0.92; margin-bottom: 14px;">
+                Sistem mengesan anda keluar dari skrin peperiksaan atau membuka aplikasi lain.
+            </p>
+            <div style="background: #6e0818; padding: 10px; border-radius: 8px; font-family: monospace; font-size: 17px; font-weight: 800; color: #ffd33d; margin-bottom: 14px;">
+                Rekod Amaran: <span id="anticheat-count-text">1 / 3</span>
+            </div>
+            <p style="font-size: 12px; opacity: 0.9; margin-bottom: 16px;">
+                Jika mencecah <strong>3 kali amaran</strong>, kertas penilaian anda akan dihantar secara automatik dan direkodkan kepada Pengajar Subjek.
+            </p>
+            <button id="btn-resume-exam" class="btn" style="width: 100%; background: #fff; color: #a40e26; font-weight: 800; padding: 10px;" type="button">
+                Saya Faham &amp; Sambung Menjawab
+            </button>
+        </div>
+    </div>
+
+    <div id="student-app" class="hidden">
+        <!-- HEADER -->
+        <header class="sas-slim-header no-print" id="main-student-header">
+            <div class="sas-slim-inner" style="max-width: 1060px;">
+                <div class="sas-brand-left" style="border-right: none;">
+                    <span class="sas-brand-logo-wrap">
+                        <img src="https://zschpplwautgiwdfwkau.supabase.co/storage/v1/object/public/logo/ilkbs_1.png" alt="Logo ILKBS" class="sas-brand-logo" onerror="this.style.display='none'">
+                    </span>
+                    <div class="sas-brand-txt">
+                        <span class="sas-brand-title">SAS ILKBS <span style="font-size:11px;font-weight:800;background:rgba(245,184,46,0.2);color:#fde68a;border:1px solid rgba(245,184,46,0.5);padding:1px 8px;border-radius:999px;margin-left:6px;vertical-align:middle;">Portal Pelajar</span></span>
+                        <span class="sas-brand-sub">Chembong v4.7</span>
+                    </div>
+                </div>
+                <div class="sas-user-right">
+                    <div class="sas-profile-btn" style="cursor:default;">
+                        <span class="sas-avatar-circle">🎓</span>
+                        <span class="sas-prof-meta">
+                            <span id="student-name-top" class="sas-prof-name-row">Calon Pelatih</span>
+                            <span class="sas-prof-email-row">IKTBN Chembong</span>
+                        </span>
+                    </div>
+                    <button id="btn-logout" class="sas-logout-icon-btn" type="button" title="Log Keluar" aria-label="Log Keluar">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 2.75C2 1.784 2.784 1 3.75 1h2.5a.75.75 0 0 1 0 1.5h-2.5a.25.25 0 0 0-.25.25v10.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 2 13.25Zm10.44 4.5-1.97-1.97a.749.749 0 0 1 .326-1.275.749.749 0 0 1 .734.215l3.25 3.25a.75.75 0 0 1 0 1.06l-3.25 3.25a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l1.97-1.97H6.75a.75.75 0 0 1 0-1.5Z"/></svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- SKRIN UTAMA (TAB DEWAN PENILAIAN & TAB RAK 3 e-PORTFOLIO) -->
+        <main id="view-list" class="container">
+            <div id="student-alert" class="alert hidden"></div>
+
+            <nav class="student-nav">
+                <button id="tab-btn-hall" class="st-tab-btn active" type="button">📝 Dewan Penilaian &amp; Tugasan</button>
+                <button id="tab-btn-portfolio" class="st-tab-btn" type="button">
+                    📚 Rak 3 e-Portfolio Saya
+                    <span id="inbox-badge-count" class="badge-count hidden">0</span>
+                </button>
+            </nav>
+
+            <!-- SUB-PAPARAN A: DEWAN PENILAIAN -->
+            <div id="subview-hall">
+                <div class="panel">
+                    <div class="panel-header"><h2>Maklumat Calon</h2></div>
+                    <div class="info-bar">
+                        <div>Nama: <strong id="info-name">-</strong></div>
+                        <div>Kursus: <strong id="info-course">-</strong></div>
+                        <div>Semester: <strong id="info-semester">-</strong></div>
+                        <div>Sesi: <strong id="info-session">-</strong></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-header"><h2>Senarai Kertas Penilaian Dibuka</h2></div>
+                    <div id="exam-list-container">
+                        <div class="exam-row" style="color: var(--gh-muted);">Memuatkan senarai penilaian...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SUB-PAPARAN B: RAK 3 e-PORTFOLIO PELAJAR -->
+            <div id="subview-portfolio" class="hidden">
+                <div class="panel">
+                    <div class="panel-header"><h3>Tetapan Kulit Depan Portfolio Rasmi — Lampiran D1C(a)</h3></div>
+                    <div class="panel-body passport-bar">
+                        <div class="passport-frame">
+                            <img id="passport-preview-img" src="" alt="Pasport" class="hidden">
+                            <span id="passport-empty-txt" style="font-size: 10px; font-weight: 700; color: var(--gh-muted); text-align: center; line-height: 1.2;">Tiada<br>Foto<br>Pasport</span>
+                        </div>
+                        <div style="flex: 1; min-width: 220px;">
+                            <div style="font-size: 12.5px; color: var(--gh-muted); margin-bottom: 8px;">
+                                Gambar berukuran pasport ini akan dipaparkan secara automatik pada kulit hadapan buku e-Portfolio anda (saiz fail dikecilkan automatik).
+                            </div>
+                            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+                                <input type="file" id="passport-file-input" accept="image/*" class="hidden">
+                                <button id="btn-upload-passport" class="btn btn-sm btn-outline" type="button">📷 Muat Naik Gambar Pasport</button>
+                                <select id="select-religious-elective" style="padding: 4px 10px; font-size: 12.5px; font-weight: 600; border: 1px solid var(--gh-border); border-radius: 6px; background: #fff;">
+                                    <option value="ISLAM">Subjek Elektif: Pengetahuan Islam</option>
+                                    <option value="MORAL">Subjek Elektif: Pendidikan Moral</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px;">
+                    <strong style="font-size: 13px;">Pilih Rak Semester e-Portfolio:</strong>
+                    <div id="portfolio-sem-tabs" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+                </div>
+
+                <div class="inbox-box">
+                    <strong style="font-size: 13.5px; color: #735c0f;">📥 Peti Kertas Telah Disahkan (PS &amp; PVS) — Sedia Dimasukkan ke Fail Kulit Keras</strong>
+                    <div style="font-size: 12px; color: #735c0f; margin-top: 2px;">
+                        Kertas penilaian yang telah lengkap disahkan 2-peringkat oleh Pengajar Subjek (PS) dan Pegawai Verifikasi Subjek (PVS) akan muncul di sini.
+                    </div>
+                    <div id="portfolio-verified-inbox"></div>
+                    <div id="portfolio-pending-strip" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(212,167,44,0.35); font-size: 12px;"></div>
+                </div>
+
+                <div id="portfolio-books-shelf" class="shelf-grid"></div>
+            </div>
+        </main>
+
+        <footer class="sas-corp-footer no-print">
+            <div class="sas-corp-footer-inner">
+                <span class="sas-corp-motto">Pendidikan &nbsp;&bull;&nbsp; Kemahiran &nbsp;&bull;&nbsp; Masa Depan</span>
+                <span class="sas-corp-right">SAS ILKBS &bull; IKTBN Chembong</span>
+            </div>
+        </footer>
+
+        <!-- SKRIN 2: DEWAN PEPERIKSAAN DIGITAL (KERTAS FIZIKAL A4 ILKBS DARI MUKA DEPAN KE MUKA BELAKANG) -->
+        <section id="view-exam" class="hidden anti-copy" style="padding-bottom: 64px;">
+            <div class="exam-sticky-bar">
+                <div class="exam-sticky-inner">
+                    <div>
+                        <div id="active-exam-title" style="font-weight: 800; font-size: 14.5px; color: #79c0ff;">Kertas Penilaian</div>
+                        <div style="font-size: 12px; color: #c9d1d9; margin-top: 2px;">
+                            <span id="answer-progress">Dijawab: 0 / 0</span> • <span id="autosave-status-lbl" style="color: #56d364; font-weight: 600;">🟢 Auto-Simpan Aktif</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span id="warn-badge-small" class="warn-pill hidden">Amaran: 0/3</span>
+                        <span id="exam-timer" class="timer-badge">30:00</span>
+                    </div>
+                </div>
+            </div>
+
+            <div id="digital-questions-container" style="padding: 0 14px; display: flex; flex-direction: column; gap: 24px;"></div>
+
+            <div style="max-width: 820px; margin: 24px auto 0; padding: 0 14px;">
+                <button id="btn-submit-exam" class="btn btn-primary" style="width: 100%; padding: 14px; font-size: 15.5px; box-shadow: 0 4px 14px rgba(0,0,0,0.28);" type="button">
+                    Hantar Kertas Jawapan Akhir ✓
+                </button>
+            </div>
+        </section>
+
+        <!-- SKRIN 3: TERIMA KASIH -->
+        <section id="view-thankyou" class="hidden" style="padding: 0 16px;">
+            <div class="thankyou-box">
+                <div style="font-size: 44px; margin-bottom: 10px;">✅</div>
+                <h2 style="font-size: 20px; margin: 0 0 8px;">Jawapan Berjaya Dihantar</h2>
+                <p id="thankyou-msg" style="color: var(--gh-muted); font-size: 13.5px; margin-bottom: 22px;">
+                    Kertas jawapan anda telah dihantar kepada Pengajar Subjek (PS) untuk semakan dan pengesahan PVS sebelum dimasukkan ke dalam Rak e-Portfolio anda.
+                </p>
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <button id="btn-ty-home" class="btn btn-outline" type="button">Kembali ke Portal</button>
+                    <button id="btn-ty-logout" class="btn btn-primary" type="button">Log Keluar</button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- MODAL + TAMBAH MAKLUMAT / DOKUMEN LAIN KE DALAM e-PORTFOLIO (PENDAFTARAN, RPK, CARTA, JADUAL, DLL.) -->
+    <div id="custom-doc-modal" class="modal-backdrop hidden">
+        <div class="modal-box" style="max-width: 520px; text-align: left;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--gh-border);">
+                <h3 id="cdoc-modal-heading" style="font-size:15.5px;margin:0;">➕ Tambah Dokumen / Maklumat Portfolio</h3>
+                <button type="button" id="btn-close-cdoc" class="btn btn-sm btn-outline">✕</button>
+            </div>
+            <p style="font-size:12px;color:var(--gh-muted);margin:0 0 12px;">
+                Dokumen ini akan dimasukkan terus ke dalam <strong>Senarai Kandungan Fail</strong> dan boleh disusun semula kedudukannya (seret ⠿ ke atas atau ke bawah).
+            </p>
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Fail Portfolio Sasaran *</label>
+                    <select id="cdoc-book-type" style="width:100%;padding:7px 9px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;font-weight:700;">
+                        <option value="UMUM_KBS">📘 Set 1: Fail Subjek Umum</option>
+                        <option value="CORE_JPK">📗 Set 2: Portfolio Core Abilities</option>
+                        <option value="TEKNIKAL_JPK">📙 Set 3: Portfolio Teknikal NOSS</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Kategori Maklumat *</label>
+                    <select id="cdoc-category" style="width:100%;padding:7px 9px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;">
+                        <option value="MAKLUMAT PENDAFTARAN">🪪 Maklumat Pendaftaran Pelajar</option>
+                        <option value="REKOD PENILAIAN KUMULATIF (RPK)">📊 Rekod Penilaian Kumulatif (RPK)</option>
+                        <option value="CARTA PROFIL KOMPETENSI (CPC)">🗂️ Carta Profil Kompetensi / Laluan NOSS</option>
+                        <option value="JADUAL WAKTU LATIHAN">📅 Jadual Waktu Latihan / Akademik</option>
+                        <option value="SLIP KEPUTUSAN / TRANSKRIP">📜 Slip Keputusan / Transkrip Semester</option>
+                        <option value="SURAT / SIJIL SOKONGAN">🏅 Surat Pengesahan / Sijil / Lampiran</option>
+                        <option value="LAIN-LAIN DOKUMEN">📎 Lain-lain Maklumat Tambahan</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Tajuk Dalam Isi Kandungan Fail *</label>
+                <input type="text" id="cdoc-title" placeholder="cth: Borang Maklumat Pendaftaran Pelajar / RPK Sem 5" style="width:100%;padding:7px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:13px;box-sizing:border-box;font-weight:600;">
+            </div>
+
+            <div style="margin-bottom:10px;background:#f0f8ff;border:1.5px dashed #0969da;border-radius:8px;padding:11px 12px;">
+                <label style="display:block;font-size:12px;font-weight:700;color:#0a3069;margin-bottom:5px;">📎 Muat Naik Fail Dokumen (PDF / Gambar JPG, PNG / Word .docx / Excel .xlsx)</label>
+                <input type="file" id="cdoc-file-inp" accept=".pdf,image/*,.doc,.docx,.xls,.xlsx" style="font-size:12.5px;width:100%;">
+                <div style="font-size:11px;color:#475569;margin-top:5px;">Atau tampal pautan Google Drive di bawah jika fail bersaiz besar:</div>
+                <input type="url" id="cdoc-gdrive-url" placeholder="https://drive.google.com/... (Pilihan jika tiada fail di atas)" style="width:100%;margin-top:4px;padding:6px 9px;border:1px solid #cbd5e1;border-radius:6px;font-size:12px;box-sizing:border-box;background:#fff;">
+            </div>
+
+            <div style="margin-bottom:12px;">
+                <label style="display:block;font-size:12px;font-weight:700;margin-bottom:4px;">Catatan Ringkas (Pilihan)</label>
+                <input type="text" id="cdoc-note" placeholder="cth: Disahkan oleh Penyelaras Kursus" style="width:100%;padding:6px 10px;border:1px solid var(--gh-border);border-radius:6px;font-size:12.5px;box-sizing:border-box;">
+            </div>
+
+            <div id="cdoc-err-msg" class="hidden" style="color:#cf222e;font-size:12px;font-weight:700;margin-bottom:10px;"></div>
+
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+                <button type="button" id="btn-cancel-cdoc" class="btn btn-outline">Batal</button>
+                <button type="button" id="btn-save-cdoc" class="btn btn-primary">💾 Simpan &amp; Masukkan ke Kandungan Fail</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL MASUK KOD PIN SESI -->
+    <div id="pin-modal" class="modal-backdrop hidden">
+        <div class="modal-box">
+            <h3 id="pin-exam-name" style="font-size: 16px; margin: 0 0 6px;">Kemasukan Dewan Penilaian</h3>
+            <p style="font-size: 12.5px; color: var(--gh-muted); margin: 0 0 14px;">
+                Masukkan Kod PIN Sesi daripada Pengajar Subjek anda untuk membuka kertas penilaian rasmi.
+            </p>
+            <div id="pin-input-wrap" style="margin-bottom: 14px;">
+                <input type="text" id="pin-code-input" maxlength="6" placeholder="KOD PIN" style="width: 100%; padding: 10px; font-size: 22px; font-family: monospace; font-weight: 800; letter-spacing: 6px; text-align: center; text-transform: uppercase; border: 2px solid var(--gh-accent); border-radius: 8px; box-sizing: border-box;">
+            </div>
+            <div id="pin-error-msg" style="color: #cf222e; font-size: 12.5px; font-weight: 600; margin-bottom: 10px;" class="hidden"></div>
+            <div style="display: flex; gap: 8px;">
+                <button id="btn-cancel-pin" class="btn btn-outline" style="flex: 1;" type="button">Batal</button>
+                <button id="btn-confirm-pin" class="btn btn-primary" style="flex: 1;" type="button">Buka Kertas Soalan &rarr;</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/supabase-config.js"></script>
+    <script src="js/paper-templates.js?v=34"></script>
+    <script src="js/student.js?v=27"></script>
+</body>
+</html>
