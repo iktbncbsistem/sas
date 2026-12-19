@@ -1,4 +1,4 @@
-// js/student.js (v25 - e-Portfolio Interaktif: Susun Isi Kandungan Drag & Drop + Upload Dokumen Tambahan + Auto-Discovery Gemini 3)
+// js/student.js (v26 - Drag & Drop + Pautan Google Drive + Sokongan Penuh .docx/.xlsx/.pptx Sehingga 25MB Tanpa Gangguan Anti-Curang +  e-Portfolio Interaktif: Susun Isi Kandungan Drag & Drop + Upload Dokumen Tambahan + Auto-Discovery Gemini 3)
 const SEM_LIST = ['Sem 1', 'Sem 2', 'Sem 3', 'Sem 4', 'Sem 5', 'Sem 6'];
 
 const authGuard = document.getElementById('auth-guard');
@@ -111,13 +111,14 @@ async function compressImageToDataUrl(file, maxSidePx = 1200, quality = 0.74) {
     return { dataUrl, approxKb };
 }
 
-function activateCameraGrace() {
-    cameraGraceUntil = Date.now() + 90000;
+function activateCameraGrace(durationMs = 180000) {
+    cameraGraceUntil = Math.max(cameraGraceUntil, Date.now() + durationMs);
 }
 
 window.addEventListener('focus', () => {
     if (cameraGraceUntil > Date.now()) {
-        setTimeout(() => { cameraGraceUntil = 0; }, 1800);
+        // Beri masa 3.5 saat selepas tetingkap memilih fail ditutup supaya tiada amaran palsu tercetus
+        cameraGraceUntil = Math.min(cameraGraceUntil, Date.now() + 3500);
     }
 });
 
@@ -1649,7 +1650,7 @@ function renderDigitalQuestions() {
                                 </label>
                                 <label class="btn btn-sm btn-outline" style="cursor:pointer;">
                                     🖼️ Pilih Galeri / PDF
-                                    <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
+                                    <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation">
                                 </label>
                             </div>
                             <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
@@ -1682,37 +1683,59 @@ function renderDigitalQuestions() {
 
             } else if (qType === 'RUBRIK_SKALA') {
                 bodyWrap.style.paddingLeft = '0';
-                const hasSnap = Boolean(saved.fileDataUrl);
+                const hasSnap = Boolean(saved.fileDataUrl || saved.uploadedUrl);
+                const isExternalLink = Boolean(saved.externalLinkUrl || (saved.uploadedUrl && !saved.fileDataUrl && /^https?:\/\//i.test(saved.uploadedUrl)));
                 const isDocOrSheet = saved.fileMime && !saved.fileMime.startsWith('image/') && saved.fileMime !== 'application/pdf';
                 const rubParsed = TPL.parseRubricScaleScores ? TPL.parseRubricScaleScores(saved, (TPL.extractRubricScaleItems?.(q) || []).length) : { studentPlainNote: '' };
+                const savedLinkVal = saved.externalLinkUrl || (isExternalLink ? saved.uploadedUrl : '') || '';
 
                 bodyWrap.innerHTML = `
-                    <div class="camera-capture-box" style="margin-bottom:14px;">
-                        <div style="font-size:12.5px;color:#0a3069;font-weight:700;margin-bottom:8px;">
-                            Muat Naik Fail Tugasan / Laporan Anda (Gambar, Word .doc/.docx, Excel .xls/.xlsx, atau PDF):
+                    <div class="camera-capture-box drop-attach-zone" style="margin-bottom:14px;">
+                        <div style="font-size:12.5px;color:#0a3069;font-weight:700;margin-bottom:4px;">
+                            Muat Naik Fail Tugasan / Laporan Anda (Word .doc/.docx, Excel .xls/.xlsx, PDF, atau Gambar):
+                        </div>
+                        <div style="font-size:11.5px;color:#475569;margin-bottom:10px;">
+                            💡 Anda boleh klik <strong>Pilih Fail</strong>, <strong>seret &amp; lepaskan (drag &amp; drop)</strong> fail terus ke dalam kotak biru ini (sehingga 25 MB), atau tampal <strong>Pautan Google Drive / Google Docs</strong> di bawah.
                         </div>
                         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
-                            <label class="btn-snap-camera">
+                            <label class="btn-snap-camera btn-file-trigger">
                                 📷 Snap / Gambar
                                 <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
                             </label>
-                            <label class="btn btn-outline" style="cursor:pointer;background:#fff;">
-                                📎 Pilih Fail (Imej / Word / Excel / PDF)
-                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
+                            <label class="btn btn-outline btn-file-trigger" style="cursor:pointer;background:#fff;border-color:#0969da;color:#0969da;font-weight:700;">
+                                📎 Pilih Fail (Word / Excel / PDF / Imej)
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+                            </label>
+                            <label class="btn btn-outline btn-file-trigger" style="cursor:pointer;background:#fff;" title="Buka semua jenis fail tanpa tapisan">
+                                📂 Semua Fail (*.*)
+                                <input type="file" class="inp-any-pick hidden">
                             </label>
                         </div>
+
                         <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
-                            ${hasSnap ? (saved.fileMime === 'application/pdf'
-                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
-                                : (isDocOrSheet
-                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📎 Fail Dokumen / Hamparan Dilampirkan: ${escapeHtml(saved.fileName || 'Dokumen')}</div>`
-                                    : `<img src="${saved.fileDataUrl}" alt="Lampiran Tugasan">`)) : ''}
+                            ${hasSnap ? (isExternalLink
+                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">🔗 Pautan Laporan Dilampirkan: <a href="${escapeHtml(savedLinkVal)}" target="_blank" rel="noopener" style="color:#0969da;text-decoration:underline;">Buka Pautan ↗</a></div>`
+                                : (saved.fileMime === 'application/pdf'
+                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                    : (isDocOrSheet
+                                        ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📘 Fail Dokumen Dilampirkan: ${escapeHtml(saved.fileName || 'Laporan.docx')}</div>`
+                                        : (saved.fileDataUrl ? `<img src="${saved.fileDataUrl}" alt="Lampiran Tugasan">` : `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">✓ Fail telah dimuat naik ke awan</div>`)))) : ''}
                             <div style="font-size:12px;font-weight:700;color:#1a7f37;">
-                                ${hasSnap ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
+                                ${hasSnap && !isExternalLink ? `✓ Fail sedia dihantar (${saved.sizeKb || 140} KB)` : ''}
                             </div>
                         </div>
-                        <div style="margin-top:10px;text-align:left;">
-                            <textarea class="allow-input opt-text-ans" rows="2" placeholder="Catatan / ringkasan jawapan pelajar (Pilihan)..." style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #93c5fd;border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;">${escapeHtml(rubParsed.studentPlainNote || '')}</textarea>
+
+                        <div style="margin-top:10px;text-align:left;background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;">
+                            <label style="display:block;font-size:11.5px;font-weight:700;color:#1e3a8a;margin-bottom:4px;">
+                                🔗 Alternatif: Tampal Pautan Google Drive / Google Docs / OneDrive (Jika fail terlalu besar atau gagal dimuat naik):
+                            </label>
+                            <input type="url" class="allow-input inp-ext-file-link" value="${escapeHtml(savedLinkVal)}"
+                                placeholder="https://docs.google.com/document/d/... atau https://drive.google.com/file/d/..."
+                                style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#f8fafc;">
+                        </div>
+
+                        <div style="margin-top:8px;text-align:left;">
+                            <textarea class="allow-input opt-text-ans" rows="2" placeholder="Catatan / ringkasan jawapan pelajar (Pilihan — atau tampal isi laporan secara terus di sini)..." style="width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #93c5fd;border-radius:6px;font-family:inherit;font-size:12.5px;background:#fff;">${escapeHtml(rubParsed.studentPlainNote || '')}</textarea>
                         </div>
                     </div>
                     <div style="font-size:12px;font-weight:700;color:#1e293b;margin-bottom:4px;">📋 Jadual Skema Pemarkahan Penilaian (${(TPL.getRubricScaleMode && TPL.getRubricScaleMode(q) === 'ILKBS_05') ? 'Skala 0 – 5' : 'Skala 0 – 3 × Nisbah Pemberat 1–3'} — Ditanda Semasa Semakan):</div>
@@ -1720,32 +1743,52 @@ function renderDigitalQuestions() {
                 `;
                 bindTextAndSnapInputs(q, bodyWrap);
             } else {
-                const hasSnap = Boolean(saved.fileDataUrl);
+                const hasSnap = Boolean(saved.fileDataUrl || saved.uploadedUrl);
+                const isExternalLink = Boolean(saved.externalLinkUrl || (saved.uploadedUrl && !saved.fileDataUrl && /^https?:\/\//i.test(saved.uploadedUrl)));
                 const isDocOrSheet = saved.fileMime && !saved.fileMime.startsWith('image/') && saved.fileMime !== 'application/pdf';
+                const savedLinkVal = saved.externalLinkUrl || (isExternalLink ? saved.uploadedUrl : '') || '';
+
                 bodyWrap.innerHTML = `
-                    <div class="camera-capture-box">
-                        <div style="font-size:12.5px;color:#0a3069;font-weight:600;margin-bottom:10px;">
-                            Muat naik gambar jawapan, fail Word (.doc/.docx), Excel (.xls/.xlsx), atau PDF:
+                    <div class="camera-capture-box drop-attach-zone">
+                        <div style="font-size:12.5px;color:#0a3069;font-weight:700;margin-bottom:4px;">
+                            Muat naik fail Word (.doc/.docx), Excel (.xls/.xlsx), PDF, atau Gambar Jawapan:
+                        </div>
+                        <div style="font-size:11.5px;color:#475569;margin-bottom:10px;">
+                            💡 Klik butang di bawah, <strong>seret &amp; lepaskan (drag &amp; drop)</strong> fail ke kotak ini, atau tampal pautan Google Drive.
                         </div>
                         <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px;">
-                            <label class="btn-snap-camera">
+                            <label class="btn-snap-camera btn-file-trigger">
                                 📷 Snap Gambar Kertas Jawapan
                                 <input type="file" class="inp-cam-snap hidden" accept="image/*" capture="environment">
                             </label>
-                            <label class="btn btn-outline" style="cursor:pointer;">
-                                📎 Pilih Galeri / Word / Excel / PDF
-                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.csv">
+                            <label class="btn btn-outline btn-file-trigger" style="cursor:pointer;background:#fff;border-color:#0969da;color:#0969da;font-weight:700;">
+                                📎 Pilih Fail (Word / Excel / PDF / Imej)
+                                <input type="file" class="inp-gal-pick hidden" accept="image/*,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation">
+                            </label>
+                            <label class="btn btn-outline btn-file-trigger" style="cursor:pointer;background:#fff;">
+                                📂 Semua Fail (*.*)
+                                <input type="file" class="inp-any-pick hidden">
                             </label>
                         </div>
                         <div class="snap-preview-wrap ${hasSnap ? '' : 'hidden'}" id="snapprev_${q.id}">
-                            ${hasSnap ? (saved.fileMime === 'application/pdf'
-                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
-                                : (isDocOrSheet
-                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📎 Fail Dilampirkan: ${escapeHtml(saved.fileName || 'Dokumen')}</div>`
-                                    : `<img src="${saved.fileDataUrl}" alt="Pratonton Kertas Jawapan">`)) : ''}
+                            ${hasSnap ? (isExternalLink
+                                ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">🔗 Pautan Dilampirkan: <a href="${escapeHtml(savedLinkVal)}" target="_blank" rel="noopener" style="color:#0969da;text-decoration:underline;">Buka Pautan ↗</a></div>`
+                                : (saved.fileMime === 'application/pdf'
+                                    ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📄 Fail PDF Dilampirkan: ${escapeHtml(saved.fileName || 'Jawapan.pdf')}</div>`
+                                    : (isDocOrSheet
+                                        ? `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">📘 Fail Dilampirkan: ${escapeHtml(saved.fileName || 'Dokumen')}</div>`
+                                        : (saved.fileDataUrl ? `<img src="${saved.fileDataUrl}" alt="Pratonton Kertas Jawapan">` : `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">✓ Fail sedia</div>`)))) : ''}
                             <div style="font-size:12px;font-weight:700;color:#1a7f37;">
-                                ${hasSnap ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
+                                ${hasSnap && !isExternalLink ? `✓ Fail sedia (${saved.sizeKb || 140} KB)` : ''}
                             </div>
+                        </div>
+                        <div style="margin-top:10px;text-align:left;background:#ffffff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;">
+                            <label style="display:block;font-size:11.5px;font-weight:700;color:#1e3a8a;margin-bottom:4px;">
+                                🔗 Alternatif: Tampal Pautan Google Drive / Google Docs / OneDrive:
+                            </label>
+                            <input type="url" class="allow-input inp-ext-file-link" value="${escapeHtml(savedLinkVal)}"
+                                placeholder="https://drive.google.com/file/d/... (Pastikan akses Share: Anyone with the link)"
+                                style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:12.5px;background:#f8fafc;">
                         </div>
                     </div>
                     <details style="margin-top:10px;font-size:12px;">
@@ -1846,44 +1889,68 @@ function bindInlineBlankInputs(q, cardEl, numBlanks) {
 function bindTextAndSnapInputs(q, bodyWrap) {
     const camInp = bodyWrap.querySelector('.inp-cam-snap');
     const galInp = bodyWrap.querySelector('.inp-gal-pick');
+    const anyInp = bodyWrap.querySelector('.inp-any-pick');
+    const linkInp = bodyWrap.querySelector('.inp-ext-file-link');
     const txtInp = bodyWrap.querySelector('.opt-text-ans');
+    const dropZone = bodyWrap.querySelector('.drop-attach-zone') || bodyWrap.querySelector('.camera-capture-box');
 
-    camInp?.addEventListener('click', activateCameraGrace);
-    galInp?.addEventListener('click', activateCameraGrace);
+    // Aktifkan tempoh kebal Anti-Curang SEBELUM dialog Windows/Android dibuka (mousedown & pointerdown berlaku sebelum window blur!)
+    const armFilePickerGrace = () => activateCameraGrace(180000);
+    bodyWrap.querySelectorAll('.btn-file-trigger, label').forEach((el) => {
+        el.addEventListener('pointerdown', armFilePickerGrace);
+        el.addEventListener('mousedown', armFilePickerGrace);
+        el.addEventListener('click', armFilePickerGrace);
+    });
+    [camInp, galInp, anyInp].forEach((inp) => {
+        inp?.addEventListener('pointerdown', armFilePickerGrace);
+        inp?.addEventListener('click', armFilePickerGrace);
+    });
 
-    const handleFileSelected = async (ev) => {
-        const file = ev.target.files?.[0];
+    const processChosenFile = async (file) => {
         if (!file) return;
         const prevBox = document.getElementById(`snapprev_${q.id}`);
-        prevBox.classList.remove('hidden');
-        prevBox.innerHTML = '<div style="font-size:12px;font-weight:700;color:#0969da;">⏳ Mengecilkan saiz gambar...</div>';
+        if (prevBox) {
+            prevBox.classList.remove('hidden');
+            prevBox.innerHTML = `<div style="font-size:12px;font-weight:700;color:#0969da;">⏳ Memproses &amp; melampirkan fail "${escapeHtml(file.name)}"...</div>`;
+        }
 
         try {
             const existingTxt = answersMap[q.id]?.answer_text || '';
-            const fNameLower = String(file.name || '').toLowerCase();
-            const isOfficeDoc = /\.(docx|doc|xlsx|xls|csv)$/i.test(fNameLower);
+            const fName = String(file.name || 'Dokumen').trim();
+            const fNameLower = fName.toLowerCase();
+            const fMime = String(file.type || '').toLowerCase();
+            const kb = Math.max(1, Math.round(file.size / 1024));
 
-            if (file.type === 'application/pdf' || fNameLower.endsWith('.pdf')) {
-                if (file.size > 8000000) {
-                    window.alert('Saiz fail PDF melebihi 8 MB. Sila kecilkan resolusi imbasan terlebih dahulu.');
-                    prevBox.classList.add('hidden');
-                    return;
+            const isPdf = fMime === 'application/pdf' || fNameLower.endsWith('.pdf');
+            const isImage = (fMime.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp)$/i.test(fNameLower)) && !isPdf;
+            const isOfficeOrDoc = !isPdf && !isImage; // Semua .docx, .doc, .xlsx, .xls, .pptx, .csv, .txt, .zip, dll.
+
+            // Had maksimum dinaikkan kepada 25 MB supaya laporan Word bergambar penuh tidak ditolak!
+            const MAX_BYTES = 25 * 1024 * 1024;
+            if (file.size > MAX_BYTES) {
+                const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+                window.alert(`Saiz fail ini ialah ${sizeMb} MB (melebihi had muat naik terus 25 MB). Sila muat naik ke Google Drive dan tampal pautannya di kotak Pautan Google Drive di bawah.`);
+                if (prevBox) prevBox.classList.add('hidden');
+                return;
+            }
+
+            if (isImage) {
+                const { dataUrl, approxKb } = await compressImageToDataUrl(file, 1300, 0.78);
+                answersMap[q.id] = {
+                    fileDataUrl: dataUrl,
+                    fileMime: 'image/jpeg',
+                    fileName: fName,
+                    sizeKb: approxKb,
+                    answer_text: existingTxt
+                };
+                if (prevBox) {
+                    prevBox.innerHTML = `
+                        <img src="${dataUrl}" alt="Kertas Jawapan">
+                        <div style="font-size:12px;font-weight:700;color:#1a7f37;">✓ Gambar dilampirkan: ${escapeHtml(fName)} (${approxKb} KB)</div>
+                    `;
                 }
-                const pdfUrl = await new Promise((res, rej) => {
-                    const r = new FileReader();
-                    r.onload = () => res(r.result);
-                    r.onerror = rej;
-                    r.readAsDataURL(file);
-                });
-                const kb = Math.round(file.size / 1024);
-                answersMap[q.id] = { fileDataUrl: pdfUrl, fileMime: 'application/pdf', fileName: file.name, sizeKb: kb, answer_text: existingTxt };
-                prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12px;">✓ Fail PDF Dilampirkan: ${escapeHtml(file.name)} (${kb} KB)</div>`;
-            } else if (isOfficeDoc) {
-                if (file.size > 5000000) {
-                    window.alert('Saiz fail dokumen/hamparan melebihi 5 MB.');
-                    prevBox.classList.add('hidden');
-                    return;
-                }
+            } else {
+                // Ekstrak teks daripada .docx / .xlsx / .csv / .txt untuk membantu Auto-Marking AI (jika boleh)
                 let extractedDocText = '';
                 try {
                     if (fNameLower.endsWith('.docx') && window.mammoth) {
@@ -1891,56 +1958,152 @@ function bindTextAndSnapInputs(q, bodyWrap) {
                         extractedDocText = (mRes.value || '').trim();
                     } else if (/\.(xlsx|xls|csv)$/i.test(fNameLower) && window.XLSX) {
                         const wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' });
-                        extractedDocText = wb.SheetNames.map((shName) => {
-                            const csvTxt = XLSX.utils.sheet_to_csv(wb.Sheets[shName]);
-                            return `[Sheet: ${shName}]\n` + csvTxt;
-                        }).join('\n\n').trim();
+                        extractedDocText = wb.SheetNames.map((shName) => `[Sheet: ${shName}]\n` + XLSX.utils.sheet_to_csv(wb.Sheets[shName])).join('\n\n').trim();
+                    } else if (/\.(txt|md)$/i.test(fNameLower)) {
+                        extractedDocText = (await file.text()).trim();
                     } else if (fNameLower.endsWith('.doc')) {
                         const bytes = new Uint8Array(await file.arrayBuffer());
                         let acc = '';
-                        for (let i = 0; i < bytes.length; i++) {
+                        for (let i = 0; i < Math.min(bytes.length, 600000); i++) {
                             const b = bytes[i];
-                            if ((b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9) acc += String.fromCharCode(b);
-                            else acc += ' ';
+                            acc += ((b >= 32 && b <= 126) || b === 10 || b === 13 || b === 9) ? String.fromCharCode(b) : ' ';
                         }
                         extractedDocText = acc.replace(/\s{3,}/g, ' ').trim().slice(0, 12000);
                     }
                 } catch (_) {}
 
-                const fileDataUrl = await new Promise((res, rej) => {
-                    const r = new FileReader();
-                    r.onload = () => res(r.result);
-                    r.onerror = rej;
-                    r.readAsDataURL(file);
-                });
-                const kb = Math.round(file.size / 1024);
-                const mimeResolved = file.type || (fNameLower.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : (fNameLower.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/octet-stream'));
+                const resolvedMime = file.type || (
+                    isPdf ? 'application/pdf'
+                    : fNameLower.endsWith('.docx') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+                    : fNameLower.endsWith('.doc') ? 'application/msword'
+                    : fNameLower.endsWith('.xlsx') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+                    : fNameLower.endsWith('.xls') ? 'application/vnd.ms-excel'
+                    : fNameLower.endsWith('.pptx') ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                    : 'application/octet-stream'
+                );
+
+                // Jika fail agak besar (> 2.5 MB) dan peranti sedang online, muat naik terus sebagai Binary File ke Supabase Storage supaya pantas & tidak membebankan memori pelayar!
+                let directCloudUrl = '';
+                let fileDataUrl = '';
+                if (file.size > 2.5 * 1024 * 1024 && navigator.onLine && studentProfile?.ic_number && activeExam?.id) {
+                    if (prevBox) {
+                        prevBox.innerHTML = `<div style="font-size:12px;font-weight:700;color:#0969da;">☁️ Memuat naik fail (${(file.size / (1024 * 1024)).toFixed(1)} MB) terus ke pelayan...</div>`;
+                    }
+                    const extMatch = fNameLower.match(/\.([a-z0-9]{2,5})$/);
+                    const ext = extMatch ? extMatch[1] : (isPdf ? 'pdf' : 'docx');
+                    const cloudPath = `jawapan_pelajar/${studentProfile.ic_number}_${activeExam.id}_${q.id}_${Date.now()}.${ext}`;
+                    const { error: upErr } = await supabaseClient.storage
+                        .from('evidens-sas')
+                        .upload(cloudPath, file, { contentType: resolvedMime, upsert: true });
+                    if (!upErr) {
+                        directCloudUrl = supabaseClient.storage.from('evidens-sas').getPublicUrl(cloudPath).data.publicUrl;
+                    }
+                }
+
+                if (!directCloudUrl) {
+                    fileDataUrl = await new Promise((res, rej) => {
+                        const r = new FileReader();
+                        r.onload = () => res(r.result);
+                        r.onerror = rej;
+                        r.readAsDataURL(file);
+                    });
+                }
+
                 answersMap[q.id] = {
-                    fileDataUrl,
-                    fileMime: mimeResolved,
-                    fileName: file.name,
+                    fileDataUrl: fileDataUrl || '',
+                    uploadedUrl: directCloudUrl || '',
+                    fileMime: resolvedMime,
+                    fileName: fName,
                     extractedText: extractedDocText.slice(0, 14000),
                     sizeKb: kb,
                     answer_text: existingTxt
                 };
-                prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12px;">✓ Fail ${escapeHtml(file.name)} dilampirkan (${kb} KB)${extractedDocText ? ' • Kandungan sedia untuk Auto-Marking AI' : ''}</div>`;
-            } else {
-                const { dataUrl, approxKb } = await compressImageToDataUrl(file, 1200, 0.74);
-                answersMap[q.id] = { fileDataUrl: dataUrl, fileMime: 'image/jpeg', fileName: file.name, sizeKb: approxKb, answer_text: existingTxt };
-                prevBox.innerHTML = `
-                    <img src="${dataUrl}" alt="Kertas Jawapan">
-                    <div style="font-size:11.5px;font-weight:700;color:#1a7f37;">✓ Gambar disimpan (${approxKb} KB)</div>
-                `;
+
+                if (linkInp) linkInp.value = '';
+                if (prevBox) {
+                    const icon = isPdf ? '📄' : '📘';
+                    prevBox.innerHTML = `
+                        <div style="font-weight:800;color:#1a7f37;font-size:12.5px;">
+                            ${icon} ✓ Fail Berjaya Dilampirkan: ${escapeHtml(fName)} (${kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : kb + ' KB'})
+                        </div>
+                        <div style="font-size:11.5px;color:#15803d;margin-top:2px;">
+                            ${directCloudUrl ? '☁️ Telah disimpan selamat di awan • ' : ''}${extractedDocText ? '🤖 Kandungan teks dikesan & sedia disemak' : 'Sedia untuk dihantar'}
+                        </div>
+                    `;
+                }
             }
+
             saveLocalDraft({ immediate: true });
             clearQuestionError(q.id);
         } catch (err) {
-            window.alert('Gagal memproses fail: ' + err.message);
+            window.alert('Gagal melampirkan fail: ' + (err?.message || err));
         }
     };
 
-    camInp?.addEventListener('change', handleFileSelected);
-    galInp?.addEventListener('change', handleFileSelected);
+    const handleFileInputEvent = async (ev) => {
+        const f = ev.target.files?.[0];
+        if (f) await processChosenFile(f);
+        ev.target.value = ''; // Benarkan pilih semula fail yang sama jika dikemas kini
+    };
+
+    camInp?.addEventListener('change', handleFileInputEvent);
+    galInp?.addEventListener('change', handleFileInputEvent);
+    anyInp?.addEventListener('change', handleFileInputEvent);
+
+    // Sokongan Drag & Drop terus dari Windows Explorer / Desktop ke dalam kotak biru (tanpa perlu buka tetingkap Open File!)
+    if (dropZone) {
+        ['dragenter', 'dragover'].forEach((evtName) => {
+            dropZone.addEventListener(evtName, (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                dropZone.classList.add('drag-over-active');
+            });
+        });
+        ['dragleave', 'drop'].forEach((evtName) => {
+            dropZone.addEventListener(evtName, (ev) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                dropZone.classList.remove('drag-over-active');
+            });
+        });
+        dropZone.addEventListener('drop', async (ev) => {
+            const droppedFile = ev.dataTransfer?.files?.[0];
+            if (droppedFile) {
+                activateCameraGrace(15000);
+                await processChosenFile(droppedFile);
+            }
+        });
+    }
+
+    // Sokongan Pautan Google Drive / Google Docs / OneDrive secara terus
+    if (linkInp) {
+        const syncExtLink = (immediate = false) => {
+            const rawUrl = linkInp.value.trim();
+            const cur = answersMap[q.id] || {};
+            const prevBox = document.getElementById(`snapprev_${q.id}`);
+            if (rawUrl) {
+                const normalized = /^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`;
+                cur.externalLinkUrl = normalized;
+                cur.uploadedUrl = normalized;
+                answersMap[q.id] = cur;
+                if (prevBox) {
+                    prevBox.classList.remove('hidden');
+                    prevBox.innerHTML = `<div style="font-weight:700;color:#1a7f37;font-size:12.5px;">🔗 ✓ Pautan Laporan Disimpan: <a href="${escapeHtml(normalized)}" target="_blank" rel="noopener" style="color:#0969da;text-decoration:underline;">Uji Buka Pautan ↗</a></div>`;
+                }
+                clearQuestionError(q.id);
+            } else if (cur.externalLinkUrl) {
+                delete cur.externalLinkUrl;
+                if (!cur.fileDataUrl) delete cur.uploadedUrl;
+                answersMap[q.id] = cur;
+                if (prevBox && !cur.fileDataUrl && !cur.uploadedUrl) prevBox.classList.add('hidden');
+                updateAnswerProgress();
+            }
+            saveLocalDraft({ immediate });
+        };
+        linkInp.addEventListener('input', () => syncExtLink(false));
+        linkInp.addEventListener('blur', () => syncExtLink(true));
+    }
+
     txtInp?.addEventListener('input', () => {
         const cur = answersMap[q.id] || {};
         cur.answer_text = txtInp.value;
@@ -2716,7 +2879,7 @@ async function submitFinalExam(reason = 'NORMAL') {
         const TPL_REF = window.SAS_PAPER_TEMPLATES;
         const resolveUploadExt = (ansObj) => {
             const fn = String(ansObj?.fileName || '').toLowerCase();
-            const m = fn.match(/\.(pdf|docx|doc|xlsx|xls|csv|png|jpg|jpeg|webp)$/);
+            const m = fn.match(/\.(pdf|docx|doc|xlsx|xls|csv|pptx|ppt|txt|zip|png|jpg|jpeg|webp)$/);
             if (m) return m[1];
             if (ansObj?.fileMime === 'application/pdf') return 'pdf';
             if (String(ansObj?.fileMime || '').includes('spreadsheetml')) return 'xlsx';
