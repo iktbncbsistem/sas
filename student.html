@@ -145,6 +145,10 @@
         /* Kotak Snap Kamera Jawapan Bertulis Fizikal */
         .camera-capture-box {
             background: #f0f8ff; border: 1.5px dashed #0969da; border-radius: 10px; padding: 14px; text-align: center;
+            transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+        }
+        .camera-capture-box.drag-over-active {
+            background: #dbeafe; border: 2px solid #1d4ed8; box-shadow: 0 0 0 4px rgba(29, 78, 216, 0.15);
         }
         .btn-snap-camera {
             background: #0969da; color: #fff; border: none; border-radius: 8px; padding: 11px 18px;
@@ -405,6 +409,6 @@
 
     <script src="js/supabase-config.js"></script>
     <script src="js/paper-templates.js?v=34"></script>
-    <script src="js/student.js?v=25"></script>
+    <script src="js/student.js?v=26"></script>
 </body>
 </html>
